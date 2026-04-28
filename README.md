@@ -53,6 +53,8 @@ nix run .#build-hw
 
 `compile_commands.json` is maintained from `sw/.build/compile_commands.json`.
 
+`verible.filelist` is auto-maintained from tracked HDL sources via `scripts/gen-verible-filelist.sh` (disable with `QCOS_SKIP_AUTO_VERIBLE_FILELIST=1`).
+
 ## Repository Layout
 
 ```text
