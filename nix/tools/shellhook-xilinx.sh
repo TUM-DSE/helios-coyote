@@ -1,3 +1,21 @@
+host="$(hostname -s 2>/dev/null || hostname)"
+
+if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1; then
+  if [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
+    shell_cmd="${SHELL:-}"
+    if [ -z "$shell_cmd" ]; then
+      shell_name="$(ps -p $$ -o comm= 2>/dev/null || true)"
+      shell_cmd="$(command -v "$shell_name" 2>/dev/null || true)"
+    fi
+    if [ -z "$shell_cmd" ]; then
+      shell_cmd="$(command -v sh)"
+    fi
+
+    export QCOS_IN_XILINX_SHELL=1
+    exec xilinx-shell -c "$shell_cmd"
+  fi
+fi
+
 if ! command -v vivado >/dev/null 2>&1; then
   if [ -d /share/xilinx/Vivado/2023.2 ] && [ -d /share/xilinx/Vitis_HLS/2023.2 ]; then
     export XILINX_VIVADO=/share/xilinx/Vivado/2023.2
@@ -11,6 +29,8 @@ if ! command -v vivado >/dev/null 2>&1; then
 fi
 
 if ! check-xilinx-env >/dev/null 2>&1; then
-  echo "ERROR: cannot enter Xilinx env because Vivado is missing." >&2
-  exit 1
+  if ! { [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1; }; then
+    echo "ERROR: cannot enter Xilinx env because required Xilinx tools are not available." >&2
+    exit 1
+  fi
 fi

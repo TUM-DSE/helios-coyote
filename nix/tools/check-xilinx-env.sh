@@ -24,8 +24,7 @@ fi
 if command -v vitis_hls >/dev/null 2>&1; then
   vitis_hls -version 2>/dev/null | head -n 1 || true
 else
-  echo "vitis_hls: not in PATH" >&2
-  missing=1
+  echo "vitis_hls: not in PATH (optional)" >&2
 fi
 
 cmake --version | head -n 1
