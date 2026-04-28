@@ -49,3 +49,8 @@ target_link_libraries(${EXEC} PUBLIC
     Boost::program_options
 )
 
+enable_testing()
+add_executable(helios-protocol-test ${CMAKE_SOURCE_DIR}/tests/helios_protocol_test.cpp)
+target_link_libraries(helios-protocol-test PRIVATE helios_protocol)
+add_test(NAME helios-protocol-test COMMAND helios-protocol-test)
+

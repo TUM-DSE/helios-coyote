@@ -5,6 +5,7 @@ This directory contains host-side software for driving the Helios hardware path 
 ## Targets
 
 - `helios-host`: end-to-end runner (encode -> transport -> decode)
+- `helios-protocol-test`: protocol codec test (from `sw/tests/`)
 
 ## Build
 

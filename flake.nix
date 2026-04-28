@@ -286,6 +286,16 @@
           touch $out
         '';
 
+        checks.sw-protocol-test = heliosHost.overrideAttrs (old: {
+          pname = "sw-protocol-test";
+          doCheck = true;
+          checkPhase = (old.checkPhase or "") + ''
+            runHook preCheck
+            ctest --output-on-failure -R helios-protocol-test
+            runHook postCheck
+          '';
+        });
+
         formatter = pkgs.nixfmt-rfc-style;
       }
     );
