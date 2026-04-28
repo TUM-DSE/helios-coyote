@@ -1,0 +1,40 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 23,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "sw-default",
+      "displayName": "SW default (.build)",
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/.build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_POLICY_VERSION_MINIMUM": "3.10",
+        "EN_SIM": "OFF"
+      }
+    },
+    {
+      "name": "sw-sim",
+      "displayName": "SW simulation (.build)",
+      "inherits": "sw-default",
+      "cacheVariables": {
+        "EN_SIM": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "sw-default",
+      "configurePreset": "sw-default"
+    },
+    {
+      "name": "sw-sim",
+      "configurePreset": "sw-sim"
+    }
+  ]
+}

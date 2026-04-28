@@ -1,0 +1,84 @@
+if [ $# -gt 1 ]; then
+  echo "Usage: program-cli [image.bit]" >&2
+  exit 1
+fi
+
+project_root="$(resolve_project_root)"
+default_image="$project_root/hw/build_u280/bitstreams/cyt_top.bit"
+image="${1:-$default_image}"
+part_hint="xcu280"
+
+case "$image" in
+  *.bit) ;;
+  *)
+    echo "U280 expects a .bit image." >&2
+    exit 1
+    ;;
+esac
+
+if [ \! -f "$image" ] && [ -f "$project_root/$image" ]; then
+  image="$project_root/$image"
+fi
+if [ \! -f "$image" ]; then
+  echo "Image not found: $image" >&2
+  echo "Default path checked: $default_image" >&2
+  exit 1
+fi
+
+activate_xilinx
+require_cmd vivado
+require_cmd hw_server
+
+if \! pgrep -x hw_server >/dev/null 2>&1; then
+  hw_server -s tcp::3121 >/tmp/hw_server.log 2>&1 &
+  sleep 2
+fi
+
+tcl_file="$(mktemp /tmp/coyote_program.XXXXXX.tcl)"
+cat > "$tcl_file" <<'TCL'
+if {$argc < 2} {
+  puts "Usage: vivado -mode batch -source <tcl> -tclargs <image> <part_hint>"
+  exit 1
+}
+set image  [lindex $argv 0]
+set needle [string tolower [lindex $argv 1]]
+
+open_hw_manager
+connect_hw_server -url localhost:3121
+open_hw_target
+
+set matches {}
+foreach d [get_hw_devices] {
+  set part [string tolower [get_property PART $d]]
+  puts "Found device: $d  PART=$part"
+  if {[string first $needle $part] >= 0} {
+    lappend matches $d
+  }
+}
+
+if {[llength $matches] \!= 1} {
+  puts "Expected exactly one device matching '$needle', got [llength $matches]"
+  exit 2
+}
+
+set dev [lindex $matches 0]
+current_hw_device $dev
+refresh_hw_device $dev
+set_property PROGRAM.FILE $image $dev
+program_hw_devices $dev
+refresh_hw_device $dev
+puts "OK: programmed $dev with $image"
+
+close_hw_target
+disconnect_hw_server
+close_hw_manager
+exit 0
+TCL
+
+vivado -mode batch -source "$tcl_file" -tclargs "$image" "$part_hint"
+rm -f "$tcl_file"
+
+echo
+echo "Programming finished. Next step (usually):"
+echo "  echo 1 | sudo tee /sys/bus/pci/rescan"
+echo "  sudo insmod $COYOTE_ROOT/driver/build/coyote_driver.ko"

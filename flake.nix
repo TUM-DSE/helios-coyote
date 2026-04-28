@@ -1,0 +1,277 @@
+{
+  description = "Helios-in-Coyote integration flake (QCOS workspace, doctor-cluster-friendly Vivado workflow)";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    flake-utils.url = "github:numtide/flake-utils";
+    coyote = {
+      url = "github:fpgasystems/Coyote";
+      flake = false;
+    };
+  };
+
+  outputs = { nixpkgs, flake-utils, coyote, ... }:
+    let
+      linuxSystems = builtins.filter (system: builtins.match ".*-linux" system != null) flake-utils.lib.defaultSystems;
+
+      mkTools =
+        { pkgs
+        , platforms
+        , coyoteRoot
+        }:
+        let
+          common = ./nix/tools/coyote-common.sh;
+
+          mkTool =
+            { name
+            , description
+            , body
+            }:
+            pkgs.writeShellApplication {
+              inherit name;
+              inheritPath = true;
+              runtimeInputs =
+                (with pkgs; [
+                  bash
+                  coreutils
+                  findutils
+                  gnugrep
+                  gawk
+                  gnused
+                  git
+                  cmake
+                  gnumake
+                  gcc
+                  pkg-config
+                  boost
+                  which
+                  nix
+                ])
+                ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+                  pkgs.numactl
+                  pkgs.pciutils
+                  pkgs.kmod
+                  pkgs.procps
+                ];
+              text = ''
+                # shellcheck source=/dev/null
+                source ${common}
+                export COYOTE_ROOT="${coyoteRoot}"
+                ${body}
+              '';
+              meta = {
+                description = description;
+                mainProgram = name;
+                platforms = platforms;
+              };
+            };
+        in
+        rec {
+          checkXilinxEnv = mkTool {
+            name = "check-xilinx-env";
+            description = "Print environment and FPGA checks (Vivado, hugepages, PCI devices).";
+            body = builtins.readFile ./nix/tools/check-xilinx-env.sh;
+          };
+
+          build-hw = mkTool {
+            name = "build-hw";
+            description = "Build hardware for U280 (default: hw/build_u280).";
+            body = builtins.readFile ./nix/tools/build-hw.sh;
+          };
+
+          build-driver = mkTool {
+            name = "build-driver";
+            description = "Build U280 kernel driver (TARGET_PLATFORM=ultrascale_plus) with auto KERNELDIR detection.";
+            body = builtins.readFile ./nix/tools/build-driver.sh;
+          };
+
+          program-cli = mkTool {
+            name = "program-cli";
+            description = "Program U280 FPGA via Vivado batch. Default: hw/build_u280/bitstreams/cyt_top.bit.";
+            body = builtins.readFile ./nix/tools/program-cli.sh;
+          };
+
+          unload-driver = mkTool {
+            name = "unload-driver";
+            description = "Unload kernel driver if present.";
+            body = builtins.readFile ./nix/tools/unload-driver.sh;
+          };
+
+          hot-reset = mkTool {
+            name = "hot-reset";
+            description = "Run PCIe hot reset flow: hot-reset [bdf]. Uses hot_reset.sh if available, otherwise PCI rescan.";
+            body = builtins.readFile ./nix/tools/hot-reset.sh;
+          };
+
+          insert-driver = mkTool {
+            name = "insert-driver";
+            description = "Insert driver with optional network args: insert-driver [ko_path] [image_hint].";
+            body = builtins.readFile ./nix/tools/insert-driver.sh;
+          };
+
+          set-hugepages = mkTool {
+            name = "set-hugepages";
+            description = "Set vm.nr_hugepages (default 1024): set-hugepages [count].";
+            body = builtins.readFile ./nix/tools/set-hugepages.sh;
+          };
+
+          mark-programmer = mkTool {
+            name = "mark-programmer";
+            description = "Write /tmp/fpga_programmed_by marker file.";
+            body = builtins.readFile ./nix/tools/mark-programmer.sh;
+          };
+
+          reload-driver = mkTool {
+            name = "reload-driver";
+            description = "Reload kernel driver after programming: reload-driver [ko_path].";
+            body = builtins.readFile ./nix/tools/reload-driver.sh;
+          };
+
+          all = [
+            checkXilinxEnv
+            build-hw
+            build-driver
+            program-cli
+            unload-driver
+            hot-reset
+            insert-driver
+            set-hugepages
+            mark-programmer
+            reload-driver
+          ];
+        };
+
+      mkApp = drv: bin: {
+        type = "app";
+        program = "${drv}/bin/${bin}";
+      };
+    in
+    flake-utils.lib.eachSystem linuxSystems (
+      system:
+      let
+        pkgs = import nixpkgs { inherit system; };
+        tools = mkTools {
+          inherit pkgs;
+          platforms = linuxSystems;
+          coyoteRoot = coyote;
+        };
+
+        heliosHost = pkgs.stdenv.mkDerivation {
+          pname = "helios-coyote-host";
+          version = "0.1.0";
+          src = ./sw;
+
+          nativeBuildInputs = with pkgs; [ cmake gnumake pkg-config patchelf ];
+          buildInputs = with pkgs; [ boost ];
+
+          COYOTE_ROOT = coyote;
+          cmakeFlags = [
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
+            "-DCMAKE_POLICY_DEFAULT_CMP0167=OLD"
+          ] ++ pkgs.lib.optionals (!pkgs.stdenv.hostPlatform.isx86_64) [ "-DEN_AVX=0" ];
+
+          installPhase = ''
+            runHook preInstall
+
+            mkdir -p $out/bin $out/lib
+            install -m755 helios-host $out/bin/helios-host
+
+            # Copy Coyote shared libraries built as part of this CMake tree.
+            copied=0
+            while IFS= read -r -d $'\0' lib; do
+              cp -d "$lib" $out/lib/
+              copied=$((copied + 1))
+            done < <(find . \( -type f -o -type l \) -path '*/coyote/*.so*' -print0)
+
+            if [ "$copied" -eq 0 ]; then
+              echo "ERROR: no Coyote shared libraries were found under the build tree." >&2
+              exit 1
+            fi
+
+            # Ensure runtime linking resolves from the package output, not /build.
+            lib_path="$out/lib:${pkgs.lib.makeLibraryPath [ pkgs.boost pkgs.stdenv.cc.cc ]}"
+            patchelf --set-rpath "$lib_path" $out/bin/helios-host
+
+            for so in $out/lib/*.so*; do
+              [ -e "$so" ] || continue
+              if [ -f "$so" ]; then
+                patchelf --set-rpath "$lib_path" "$so" || true
+              fi
+            done
+
+            runHook postInstall
+          '';
+
+          meta = {
+            description = "QCOS software build (Helios-in-Coyote)";
+            mainProgram = "helios-host";
+            platforms = linuxSystems;
+          };
+        };
+
+        shellPackages =
+          (with pkgs; [
+            bash
+            coreutils
+            findutils
+            gnugrep
+            gawk
+            gnused
+            git
+            cmake
+            gnumake
+            gcc
+            pkg-config
+            boost
+            which
+            clang-tools
+            asm-lsp
+            nixfmt-rfc-style
+            verible
+          ])
+          ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
+            pkgs.numactl
+            pkgs.pciutils
+            pkgs.kmod
+            pkgs.procps
+          ];
+
+        shellHookCommon = builtins.replaceStrings
+          [ "@COYOTE_ROOT@" ]
+          [ (toString coyote) ]
+          (builtins.readFile ./nix/tools/shellhook-common.sh);
+
+        shellHookXilinx = builtins.readFile ./nix/tools/shellhook-xilinx.sh;
+      in
+      {
+        devShells.default = pkgs.mkShell {
+          packages = shellPackages ++ [ tools.checkXilinxEnv ];
+          shellHook = shellHookCommon;
+        };
+
+        devShells.xilinx = pkgs.mkShell {
+          packages = shellPackages ++ tools.all;
+          shellHook = shellHookXilinx + "\n" + shellHookCommon;
+        };
+
+        packages = {
+          helios-host = heliosHost;
+        };
+
+        apps = {
+          build-hw = mkApp tools.build-hw "build-hw";
+          build-driver = mkApp tools.build-driver "build-driver";
+          program-cli = mkApp tools.program-cli "program-cli";
+          unload-driver = mkApp tools.unload-driver "unload-driver";
+          hot-reset = mkApp tools.hot-reset "hot-reset";
+          insert-driver = mkApp tools.insert-driver "insert-driver";
+          set-hugepages = mkApp tools.set-hugepages "set-hugepages";
+          mark-programmer = mkApp tools.mark-programmer "mark-programmer";
+          reload-driver = mkApp tools.reload-driver "reload-driver";
+          helios-host = mkApp heliosHost "helios-host";
+        };
+
+        formatter = pkgs.nixfmt-rfc-style;
+      }
+    );
+}
