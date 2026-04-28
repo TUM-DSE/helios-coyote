@@ -226,6 +226,7 @@
             which
             clang-tools
             asm-lsp
+            bash-language-server
             nixfmt-rfc-style
             verible
           ])
