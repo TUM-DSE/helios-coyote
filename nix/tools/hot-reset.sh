@@ -16,7 +16,7 @@ if [ -z "$script_path" ]; then
 fi
 
 if [ -n "$script_path" ]; then
-  if [ \! -f "$script_path" ]; then
+  if [ ! -f "$script_path" ]; then
     echo "ERROR: hot reset script not found: $script_path" >&2
     exit 1
   fi

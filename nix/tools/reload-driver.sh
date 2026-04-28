@@ -3,7 +3,7 @@ if [ $# -ge 1 ]; then
   ko_path="$1"
 fi
 
-if [ \! -f "$ko_path" ]; then
+if [ ! -f "$ko_path" ]; then
   echo "ERROR: driver module not found: $ko_path" >&2
   exit 1
 fi

@@ -8,7 +8,7 @@ fi
 
 hw_dir="$project_root/hw"
 mkdir -p "$hw_dir/$build_dir"
-cd "$hw_dir/$build_dir"
+cd "$hw_dir/$build_dir" || exit
 
 extra_flags="${CMAKE_EXTRA_FLAGS:-}"
 # shellcheck disable=SC2086

@@ -4,7 +4,7 @@ if [ $# -ge 1 ]; then
 fi
 
 image_hint="${2:-${IMAGE_HINT:-}}"
-if [ \! -f "$ko_path" ]; then
+if [ ! -f "$ko_path" ]; then
   echo "ERROR: driver module not found: $ko_path" >&2
   exit 1
 fi

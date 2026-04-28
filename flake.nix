@@ -1,5 +1,5 @@
 {
-  description = "Helios-in-Coyote integration flake (QCOS workspace, doctor-cluster-friendly Vivado workflow)";
+  description = "Coyote integration for the Helios QEC decoder";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
@@ -203,7 +203,7 @@
           '';
 
           meta = {
-            description = "QCOS software build (Helios-in-Coyote)";
+            description = "Helios-in-Coyote";
             mainProgram = "helios-host";
             platforms = linuxSystems;
           };
@@ -270,6 +270,12 @@
           reload-driver = mkApp tools.reload-driver "reload-driver";
           helios-host = mkApp heliosHost "helios-host";
         };
+
+        checks.shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+          cd ${./.}
+          shellcheck -s bash nix/tools/*.sh
+          touch $out
+        '';
 
         formatter = pkgs.nixfmt-rfc-style;
       }

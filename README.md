@@ -1,8 +1,6 @@
-# Helios-in-Coyote (QCOS Integration Workspace)
+# Helios-in-Coyote
 
 This repository packages **Helios** into the **Coyote** workflow, including host-side build/program/driver support.
-
-It is an implementation-focused integration repo, not the full QCOS control-plane codebase. It is part of the broader **QCOS** project roadmap.
 
 ## Scope
 
@@ -11,8 +9,6 @@ This repo is responsible for:
 - integrating Helios-oriented hardware/software flow into Coyote,
 - providing reproducible developer workflows via Nix flakes,
 - supporting host-side operations (build, programming, driver lifecycle, run/debug).
-
-This repo is not intended to contain the full QCOS control-plane implementation and evaluation stack.
 
 ## Current Base
 
@@ -84,13 +80,4 @@ Use `nix flake show` for the exact package/app outputs.
 ## aarch64 Note
 
 Coyote software defaults to AVX-oriented flags. The `helios-host` package build sets `-DEN_AVX=0` automatically on non-`x86_64` systems.
-
-## Relation to QCOS
-
-This repository is one integration building block in the broader QCOS effort:
-
-- **Here:** Helios packaged into Coyote + host operational workflow.
-
-- **Elsewhere (future/other repos):** QCOS control-plane runtime, DSI integration, and system-level
-  evaluation.
 
