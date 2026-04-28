@@ -37,7 +37,7 @@ if [ -f "$project_root/sw/CMakeLists.txt" ] && [ "${QCOS_SKIP_AUTO_SW_CONFIGURE:
 
   if [ ! -f "$db_path" ] || [ "$fingerprint" != "$old_fingerprint" ]; then
     (
-      cd "$sw_dir"
+      cd "$sw_dir" || exit
       cmake --preset "$preset" -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null
     )
     printf '%s\n' "$fingerprint" > "$stamp_path"

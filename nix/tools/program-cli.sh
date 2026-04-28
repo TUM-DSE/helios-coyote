@@ -16,10 +16,10 @@ case "$image" in
     ;;
 esac
 
-if [ \! -f "$image" ] && [ -f "$project_root/$image" ]; then
+if [ ! -f "$image" ] && [ -f "$project_root/$image" ]; then
   image="$project_root/$image"
 fi
-if [ \! -f "$image" ]; then
+if [ ! -f "$image" ]; then
   echo "Image not found: $image" >&2
   echo "Default path checked: $default_image" >&2
   exit 1

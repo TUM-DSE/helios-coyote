@@ -271,6 +271,12 @@
           helios-host = mkApp heliosHost "helios-host";
         };
 
+        checks.shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+          cd ${./.}
+          shellcheck -s bash nix/tools/*.sh
+          touch $out
+        '';
+
         formatter = pkgs.nixfmt-rfc-style;
       }
     );

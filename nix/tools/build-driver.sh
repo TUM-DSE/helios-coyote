@@ -1,4 +1,4 @@
-cd "$COYOTE_ROOT/driver"
+cd "$COYOTE_ROOT/driver" || exit
 
 kerneldir="$(resolve_kernel_build_dir)"
 echo "Using KERNELDIR=$kerneldir"

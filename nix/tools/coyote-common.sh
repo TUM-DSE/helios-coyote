@@ -21,13 +21,15 @@ resolve_kernel_build_dir() {
     return 0
   fi
 
-  local running_kdir="/run/current-system/kernel-modules/lib/modules/$(uname -r)/build"
+  local running_kdir
+  running_kdir="/run/current-system/kernel-modules/lib/modules/$(uname -r)/build"
   if [ -d "$running_kdir" ]; then
     echo "$running_kdir"
     return 0
   fi
 
-  local modules_kdir="/lib/modules/$(uname -r)/build"
+  local modules_kdir
+  modules_kdir="/lib/modules/$(uname -r)/build"
   if [ -d "$modules_kdir" ]; then
     echo "$modules_kdir"
     return 0
