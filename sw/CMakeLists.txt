@@ -1,9 +1,7 @@
 # Starting code based on the Coyote example; adapted here for QCOS out-of-tree development.
 
-# CMake configuration
-# This uses the Coyote internal software build components from the Coyote repository.
 cmake_minimum_required(VERSION 3.10...4.1)
-project(example_01_hello_world)
+project(helios_host_runner)
 
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 NEW)
@@ -27,14 +25,27 @@ else()
     add_subdirectory(${CYT_DIR}/sw ${CMAKE_BINARY_DIR}/coyote)
 endif()
 
-# Directory containing the executable(s) to be compiled
-set(TARGET_DIR "${CMAKE_SOURCE_DIR}/src/")
-
-# Create build targets and link against required libraries
-set(EXEC helios-host)
-add_executable(${EXEC} ${TARGET_DIR}/main.cpp)
-
-target_link_libraries(${EXEC} PUBLIC Coyote)
+set(TARGET_DIR "${CMAKE_SOURCE_DIR}/src")
+set(INCLUDE_DIR "${CMAKE_SOURCE_DIR}/include")
 
 find_package(Boost CONFIG REQUIRED COMPONENTS program_options)
-target_link_libraries(${EXEC} PUBLIC Boost::program_options)
+
+add_library(helios_protocol STATIC
+    ${TARGET_DIR}/helios_protocol.cpp
+)
+target_include_directories(helios_protocol PUBLIC ${INCLUDE_DIR})
+
+add_library(helios_transport_coyote STATIC
+    ${TARGET_DIR}/helios_transport_coyote.cpp
+)
+target_include_directories(helios_transport_coyote PUBLIC ${INCLUDE_DIR})
+target_link_libraries(helios_transport_coyote PUBLIC Coyote)
+
+set(EXEC helios-host)
+add_executable(${EXEC} ${TARGET_DIR}/main.cpp)
+target_link_libraries(${EXEC} PUBLIC
+    helios_protocol
+    helios_transport_coyote
+    Boost::program_options
+)
+
