@@ -8,3 +8,7 @@ compile_commands.json
 
 # Nix outputs
 result
+
+# Misc
+.pi
+.plans
