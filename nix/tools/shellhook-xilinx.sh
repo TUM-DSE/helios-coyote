@@ -2,7 +2,10 @@ host="$(hostname -s 2>/dev/null || hostname)"
 
 if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1; then
   if [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
-    shell_cmd="${SHELL:-}"
+    shell_cmd="$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)"
+    if [ -z "$shell_cmd" ]; then
+      shell_cmd="${SHELL:-}"
+    fi
     if [ -z "$shell_cmd" ]; then
       shell_name="$(ps -p $$ -o comm= 2>/dev/null || true)"
       shell_cmd="$(command -v "$shell_name" 2>/dev/null || true)"
