@@ -151,6 +151,9 @@
       mkApp = drv: bin: {
         type = "app";
         program = "${drv}/bin/${bin}";
+        meta = (drv.meta or { }) // {
+          mainProgram = bin;
+        };
       };
     in
     flake-utils.lib.eachSystem linuxSystems (
