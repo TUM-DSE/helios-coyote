@@ -127,6 +127,12 @@
             body = builtins.readFile ./nix/tools/reload-driver.sh;
           };
 
+          gen-verible-filelist = mkTool {
+            name = "gen-verible-filelist";
+            description = "Generate verible.filelist from tracked HDL sources.";
+            body = builtins.readFile ./scripts/gen-verible-filelist.sh;
+          };
+
           all = [
             checkXilinxEnv
             build-hw
@@ -138,6 +144,7 @@
             set-hugepages
             mark-programmer
             reload-driver
+            gen-verible-filelist
           ];
         };
 
@@ -269,12 +276,13 @@
           set-hugepages = mkApp tools.set-hugepages "set-hugepages";
           mark-programmer = mkApp tools.mark-programmer "mark-programmer";
           reload-driver = mkApp tools.reload-driver "reload-driver";
+          gen-verible-filelist = mkApp tools.gen-verible-filelist "gen-verible-filelist";
           helios-host = mkApp heliosHost "helios-host";
         };
 
         checks.shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
           cd ${./.}
-          shellcheck -s bash nix/tools/*.sh
+          shellcheck -s bash nix/tools/*.sh scripts/*.sh
           touch $out
         '';
 
