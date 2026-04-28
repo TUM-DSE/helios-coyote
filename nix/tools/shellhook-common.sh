@@ -38,7 +38,12 @@ if [ -f "$project_root/sw/CMakeLists.txt" ] && [ "${QCOS_SKIP_AUTO_SW_CONFIGURE:
   if [ ! -f "$db_path" ] || [ "$fingerprint" != "$old_fingerprint" ]; then
     (
       cd "$sw_dir" || exit
-      cmake --preset "$preset" -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null
+      if ! cmake --preset "$preset" -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null; then
+        # Recover from stale CMake cache when the repository path changed.
+        rm -rf "$build_dir"
+        mkdir -p "$build_dir"
+        cmake --preset "$preset" -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null
+      fi
     )
     printf '%s\n' "$fingerprint" > "$stamp_path"
   fi
