@@ -17,8 +17,9 @@ mkdir -p "$build_dir"
 cd "$build_dir" || exit
 
 extra_flags="${CMAKE_EXTRA_FLAGS:-}"
+comp_cores="${QCOS_HW_CORES:-$(nproc)}"
 # shellcheck disable=SC2086
-cmake "$hw_src_dir" -DFDEV_NAME="$platform" $extra_flags
+cmake "$hw_src_dir" -DFDEV_NAME="$platform" -DCOMP_CORES="$comp_cores" $extra_flags
 
 if [ -f base.tcl ]; then
   # shellcheck disable=SC2016
