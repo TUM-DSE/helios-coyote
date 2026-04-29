@@ -35,7 +35,7 @@ export TERM="${TERM:-xterm-256color}"
 make project
 
 if [ "$platform" = "u280" ]; then
-  shell_xpr="$(find "$build_dir" -type f -path '*/_shell/*.xpr' | head -n1)"
+  shell_xpr="$(find "$build_dir" -type f -path '*_shell/*.xpr' | head -n1)"
   if [ -n "$shell_xpr" ] && [ -f "$project_root/hw/constraints/u280-hbm-clock.xdc" ]; then
     vivado -mode batch -notrace -source /dev/stdin -tclargs "$shell_xpr" "$project_root/hw/constraints/u280-hbm-clock.xdc" <<'TCL'
 set xpr [lindex $argv 0]
