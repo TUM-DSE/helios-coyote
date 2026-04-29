@@ -28,6 +28,21 @@ fi
 export TERM="${TERM:-xterm-256color}"
 make project
 
+if [ "$platform" = "u280" ]; then
+  shell_xpr="$(find "$build_dir" -type f -path '*/_shell/*.xpr' | head -n1)"
+  if [ -n "$shell_xpr" ] && [ -f "$project_root/hw/constraints/u280-hbm-clock.xdc" ]; then
+    vivado -mode batch -notrace -source /dev/stdin -tclargs "$shell_xpr" "$project_root/hw/constraints/u280-hbm-clock.xdc" <<'TCL'
+set xpr [lindex $argv 0]
+set xdc [lindex $argv 1]
+open_project $xpr
+add_files -norecurse -fileset [get_filesets constrs_1] $xdc
+set_property used_in_synthesis false [get_files $xdc]
+set_property used_in_implementation true [get_files $xdc]
+close_project
+TCL
+  fi
+fi
+
 if [ "${SKIP_BITGEN:-0}" = "1" ]; then
   echo "SKIP_BITGEN=1, skipping make bitgen"
 else
