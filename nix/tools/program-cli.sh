@@ -26,7 +26,7 @@ if [ ! -f "$image" ]; then
   exit 1
 fi
 
-activate_xilinx
+activate_xilinx "$@"
 require_cmd vivado
 require_cmd hw_server
 

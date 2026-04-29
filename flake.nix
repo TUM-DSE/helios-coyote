@@ -256,7 +256,19 @@
       in
       {
         devShells.default = pkgs.mkShell {
-          packages = shellPackages ++ [ tools.checkXilinxEnv ];
+          packages = shellPackages ++ [
+            tools.checkXilinxEnv
+            tools.build-hw
+            tools.program-cli
+            tools.build-driver
+            tools.unload-driver
+            tools.hot-reset
+            tools.insert-driver
+            tools.set-hugepages
+            tools.mark-programmer
+            tools.reload-driver
+            tools.gen-verible-filelist
+          ];
           shellHook = shellHookCommon;
         };
 

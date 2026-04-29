@@ -70,6 +70,20 @@ resolve_kernel_build_dir() {
 }
 
 activate_xilinx() {
+  local host
+  host="$(hostname -s 2>/dev/null || hostname)"
+
+  if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1 && [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
+    local script
+    script="${BASH_SOURCE[1]:-$0}"
+    local argv=()
+    local a
+    for a in "$@"; do
+      argv+=("$(printf '%q' "$a")")
+    done
+    exec xilinx-shell -c "QCOS_IN_XILINX_SHELL=1 $(printf '%q' "$script") ${argv[*]}"
+  fi
+
   if command -v vivado >/dev/null 2>&1 && command -v vitis_hls >/dev/null 2>&1; then
     return 0
   fi

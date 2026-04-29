@@ -1,15 +1,5 @@
 project_root="$(resolve_project_root)"
-host="$(hostname -s 2>/dev/null || hostname)"
-
-if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1 && [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
-  argv=()
-  for a in "$@"; do
-    argv+=("$(printf '%q' "$a")")
-  done
-  exec xilinx-shell -c "QCOS_IN_XILINX_SHELL=1 $(printf '%q' "$0") ${argv[*]}"
-fi
-
-activate_xilinx
+activate_xilinx "$@"
 
 platform="${FDEV_NAME:-u280}"
 build_dir="$project_root/.build/hw-$platform"
