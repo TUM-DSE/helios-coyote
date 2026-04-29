@@ -21,13 +21,17 @@ fi
 
 if ! command -v vivado >/dev/null 2>&1; then
   if [ -d /share/xilinx/Vivado/2023.2 ] && [ -d /share/xilinx/Vitis_HLS/2023.2 ]; then
+    path_before="$PATH"
+
     export XILINX_VIVADO=/share/xilinx/Vivado/2023.2
     export XILINX_HLS=/share/xilinx/Vitis_HLS/2023.2
     export PATH=/share/xilinx/Vivado/2023.2/bin:/share/xilinx/Vitis_HLS/2023.2/bin:$PATH
     if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then
-      # shellcheck source=/dev/null
       source /share/xilinx/Vivado/2023.2/settings64.sh
     fi
+
+    export PATH="$path_before:$PATH"
+    hash -r 2>/dev/null || true
   fi
 fi
 
