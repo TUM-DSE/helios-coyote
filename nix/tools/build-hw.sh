@@ -35,17 +35,21 @@ export TERM="${TERM:-xterm-256color}"
 make project
 
 if [ "$platform" = "u280" ]; then
-  shell_xpr="$(find "$build_dir" -type f -path '*_shell/*.xpr' | head -n1)"
-  if [ -n "$shell_xpr" ] && [ -f "$project_root/hw/constraints/u280-hbm-clock.xdc" ]; then
-    vivado -mode batch -notrace -source /dev/stdin -tclargs "$shell_xpr" "$project_root/hw/constraints/u280-hbm-clock.xdc" <<'TCL'
-set xpr [lindex $argv 0]
-set xdc [lindex $argv 1]
-open_project $xpr
-add_files -norecurse -fileset [get_filesets constrs_1] $xdc
-set_property used_in_synthesis false [get_files $xdc]
-set_property used_in_implementation true [get_files $xdc]
-close_project
-TCL
+  shell_local_xdc="$(find "$build_dir" -type f -path '*_shell/*.srcs/constrs_1/local.xdc' | head -n1)"
+  if [ -n "$shell_local_xdc" ]; then
+    tmp_xdc="$shell_local_xdc.tmp"
+    awk '
+      $0 !~ /hbm_clk_clk_[pn]\[0\]/ &&
+      $0 !~ /name hbm_clk_clk_p/ { print }
+    ' "$shell_local_xdc" > "$tmp_xdc"
+    cat >> "$tmp_xdc" <<'XDC'
+set_property PACKAGE_PIN BJ44 [get_ports {hbm_clk_clk_n[0]}]
+set_property PACKAGE_PIN BJ43 [get_ports {hbm_clk_clk_p[0]}]
+set_property IOSTANDARD LVDS [get_ports {hbm_clk_clk_n[0]}]
+set_property IOSTANDARD LVDS [get_ports {hbm_clk_clk_p[0]}]
+create_clock -period 10.000 -name hbm_clk_clk_p [get_ports {hbm_clk_clk_p[0]}]
+XDC
+    mv "$tmp_xdc" "$shell_local_xdc"
   fi
 fi
 
