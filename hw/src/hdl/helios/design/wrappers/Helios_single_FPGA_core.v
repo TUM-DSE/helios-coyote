@@ -25,6 +25,9 @@ localparam Z_BIT_WIDTH = $clog2(GRID_WIDTH_Z);
 localparam U_BIT_WIDTH = $clog2(GRID_WIDTH_U);
 localparam ADDRESS_WIDTH = X_BIT_WIDTH + Z_BIT_WIDTH + U_BIT_WIDTH;
 
+localparam BYTES_PER_ROUND = ((GRID_WIDTH_X * GRID_WIDTH_Z + 7) >> 3);
+localparam ALIGNED_PU_PER_ROUND = (BYTES_PER_ROUND << 3);
+
 localparam PU_COUNT_PER_ROUND = GRID_WIDTH_X * GRID_WIDTH_Z;
 localparam PU_COUNT = PU_COUNT_PER_ROUND * GRID_WIDTH_U;
 
@@ -48,7 +51,7 @@ wire [(ADDRESS_WIDTH * PU_COUNT)-1:0] roots;
 wire [STAGE_WIDTH-1:0] global_stage;
 wire [CORRECTION_COUNT_PER_ROUND - 1 : 0] correction;
 
-wire [PU_COUNT_PER_ROUND-1:0] measurements;
+wire [ALIGNED_PU_PER_ROUND-1:0] measurements;
 wire [PU_COUNT - 1 : 0] odd_clusters;
 wire [PU_COUNT - 1 : 0] busy;
 
@@ -60,7 +63,7 @@ single_FPGA_decoding_graph_dynamic_rsc #(
 ) decoding_graph_rsc (
     .clk(clk),
     .reset(reset),
-    .measurements(measurements),
+    .measurements(measurements[PU_COUNT_PER_ROUND-1:0]),
     .odd_clusters(odd_clusters),
     .roots(roots),
     .correction(correction),
