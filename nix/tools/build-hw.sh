@@ -25,6 +25,11 @@ if [ -f base.tcl ]; then
   sed -i 's|^set device_ip_dir   "\$ip_dir/dev"$|set device_ip_dir   "\$build_dir/ip/dev"|' base.tcl
 fi
 
+# Coyote's project-generation Tcl copies hdl directory trees with `file copy -force`.
+# On reruns, Tcl fails when destination directories already exist (non-idempotent behavior).
+# We pre-clean the copied Helios subtree to keep repeated `build-hw` runs incremental and reliable.
+find "$build_dir" -type d -path '*/hdl/ext/raw/helios' -prune -exec rm -rf {} + 2>/dev/null || true
+
 export TERM="${TERM:-xterm-256color}"
 make project
 
