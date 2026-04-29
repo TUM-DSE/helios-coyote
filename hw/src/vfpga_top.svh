@@ -60,7 +60,7 @@ ila_perf_host inst_ila_perf_host (
     .probe5(dbg_rx_byte_ready),
     .probe6(dbg_tx_byte_valid),
     .probe7({
-        495'd0,
+        489'd0,
         dbg_stage,
         dbg_tx_byte,
         dbg_rx_byte,
