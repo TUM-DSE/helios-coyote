@@ -3,15 +3,15 @@
     "coyote": {
       "flake": false,
       "locked": {
-        "lastModified": 1775742866,
-        "narHash": "sha256-E39MybkC81Mk/ZFQ3wmWtU8IxB6u5UEGYGmYHOkPUfs=",
-        "owner": "fpgasystems",
+        "lastModified": 1777474825,
+        "narHash": "sha256-PDZbNZ6/Gcjyo5P91XDnKQ+u+uoTZeGH0sepYaGS9KQ=",
+        "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "0b49d628fa8dc6091f8ef78519a3033e563c62d1",
+        "rev": "de905b116e3138ea961f1b9d4c93c8283ef85397",
         "type": "github"
       },
       "original": {
-        "owner": "fpgasystems",
+        "owner": "taugoust",
         "repo": "Coyote",
         "type": "github"
       }

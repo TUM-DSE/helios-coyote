@@ -34,23 +34,6 @@ find "$build_dir" -type d -path '*/hdl/ext/raw/helios' -prune -exec rm -rf {} + 
 export TERM="${TERM:-xterm-256color}"
 make project
 
-if [ "$platform" = "u280" ]; then
-  repo_hbm_xdc="$project_root/hw/constraints/u280/dynamic/impl/u280_shell_hbm.xdc"
-  if [ -f "$repo_hbm_xdc" ]; then
-    for tcl in "$build_dir/link.tcl" "$build_dir/flow_dyn.tcl"; do
-      [ -f "$tcl" ] || continue
-      chmod u+w "$tcl" 2>/dev/null || true
-      if ! grep -Fq "$repo_hbm_xdc" "$tcl"; then
-        sed -i "s|add_files -fileset \[get_filesets constrs_1\] \"\$hw_dir/constraints/\$cfg(fdev)/dynamic/impl\"|&\nadd_files -fileset [get_filesets constrs_1] \"$repo_hbm_xdc\"|" "$tcl"
-      fi
-      if ! grep -Fq 'set_property used_in_implementation true [get_files -of_objects [get_filesets constrs_1]]' "$tcl"; then
-        # shellcheck disable=SC2016
-        sed -i 's|add_files -fileset \[get_filesets constrs_1\] "\$hw_dir/constraints/\$cfg(fdev)/dynamic/impl"|&\nset_property used_in_synthesis false [get_files -of_objects [get_filesets constrs_1]]\nset_property used_in_implementation true [get_files -of_objects [get_filesets constrs_1]]|' "$tcl"
-      fi
-    done
-  fi
-fi
-
 if [ "${SKIP_BITGEN:-0}" = "1" ]; then
   echo "SKIP_BITGEN=1, skipping make bitgen"
 else

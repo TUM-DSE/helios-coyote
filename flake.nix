@@ -5,7 +5,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     flake-utils.url = "github:numtide/flake-utils";
     coyote = {
-      url = "github:fpgasystems/Coyote";
+      url = "github:taugoust/Coyote";
       flake = false;
     };
   };
