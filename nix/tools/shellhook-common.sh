@@ -1,16 +1,17 @@
 export COYOTE_ROOT="@COYOTE_ROOT@"
 
 project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 
 if [ -f "$project_root/sw/CMakeLists.txt" ] && [ "${QCOS_SKIP_AUTO_SW_CONFIGURE:-0}" != "1" ]; then
   sw_dir="$project_root/sw"
-  build_dir="$project_root/.build/sw"
+  build_dir="$build_root/sw"
   db_path="$build_dir/compile_commands.json"
   stamp_path="$build_dir/.qcos-config-fingerprint"
-  preset="sw-default"
+  en_sim_cmake="OFF"
 
   if [ "${EN_SIM:-0}" = "1" ]; then
-    preset="sw-sim"
+    en_sim_cmake="ON"
   fi
 
   mkdir -p "$build_dir"
@@ -19,7 +20,7 @@ if [ -f "$project_root/sw/CMakeLists.txt" ] && [ "${QCOS_SKIP_AUTO_SW_CONFIGURE:
   arch="$(uname -m)"
 
   fingerprint="$({
-    echo "preset=$preset"
+    echo "build_dir=$build_dir"
     echo "cmake=$cmake_version"
     echo "arch=$arch"
     echo "en_sim=${EN_SIM:-0}"
@@ -37,12 +38,20 @@ if [ -f "$project_root/sw/CMakeLists.txt" ] && [ "${QCOS_SKIP_AUTO_SW_CONFIGURE:
 
   if [ ! -f "$db_path" ] || [ "$fingerprint" != "$old_fingerprint" ]; then
     (
-      cd "$sw_dir" || exit
-      if ! cmake --preset "$preset" -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null; then
-        # Recover from stale CMake cache when the repository path changed.
+      if ! cmake -S "$sw_dir" -B "$build_dir" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+        -DCMAKE_POLICY_VERSION_MINIMUM=3.10 \
+        -DEN_SIM="$en_sim_cmake" \
+        -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null; then
         rm -rf "$build_dir"
         mkdir -p "$build_dir"
-        cmake --preset "$preset" -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null
+        cmake -S "$sw_dir" -B "$build_dir" \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+          -DCMAKE_POLICY_VERSION_MINIMUM=3.10 \
+          -DEN_SIM="$en_sim_cmake" \
+          -DCMAKE_POLICY_DEFAULT_CMP0167=OLD >/dev/null
       fi
     )
     printf '%s\n' "$fingerprint" > "$stamp_path"

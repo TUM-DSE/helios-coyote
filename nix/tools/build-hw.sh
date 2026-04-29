@@ -2,7 +2,8 @@ project_root="$(resolve_project_root)"
 activate_xilinx "$@"
 
 platform="${FDEV_NAME:-u280}"
-build_dir="$project_root/.build/hw-$platform"
+build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
+build_dir="$build_root/hw-$platform"
 if [ $# -ge 1 ]; then
   build_dir="$1"
   case "$build_dir" in

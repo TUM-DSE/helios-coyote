@@ -1,9 +1,10 @@
 project_root="$(resolve_project_root)"
 platform="${TARGET_PLATFORM:-ultrascale_plus}"
+build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 driver_dir="$COYOTE_ROOT/driver"
 
 if [[ "$COYOTE_ROOT" == /nix/store/* ]]; then
-  driver_dir="$project_root/.build/driver-$platform"
+  driver_dir="$build_root/driver-$platform"
   rm -rf "$driver_dir"
   mkdir -p "$driver_dir"
   cp -a "$COYOTE_ROOT/driver/." "$driver_dir/"

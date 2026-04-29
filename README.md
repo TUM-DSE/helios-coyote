@@ -47,7 +47,9 @@ nix run .#build-hw
 
 `check-xilinx-env` is available inside `nix develop`.
 
-`compile_commands.json` is maintained from `.build/sw/compile_commands.json`.
+`compile_commands.json` is maintained from `${QCOS_BUILD_ROOT:-.build}/sw/compile_commands.json`.
+
+You can relocate all build outputs (sw/hw/driver) by setting `QCOS_BUILD_ROOT`, e.g. `export QCOS_BUILD_ROOT=/scratch/theo/helios-coyote-build`.
 
 `verible.filelist` is auto-maintained from tracked HDL sources via `scripts/gen-verible-filelist.sh` (disable with `QCOS_SKIP_AUTO_VERIBLE_FILELIST=1`).
 
