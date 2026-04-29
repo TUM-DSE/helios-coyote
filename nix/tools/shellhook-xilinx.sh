@@ -27,6 +27,7 @@ if ! command -v vivado >/dev/null 2>&1; then
     export XILINX_HLS=/share/xilinx/Vitis_HLS/2023.2
     export PATH=/share/xilinx/Vivado/2023.2/bin:/share/xilinx/Vitis_HLS/2023.2/bin:$PATH
     if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then
+      # shellcheck source=/dev/null
       source /share/xilinx/Vivado/2023.2/settings64.sh
     fi
 
