@@ -4,7 +4,7 @@ project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
 if [ -f "$project_root/sw/CMakeLists.txt" ] && [ "${QCOS_SKIP_AUTO_SW_CONFIGURE:-0}" != "1" ]; then
   sw_dir="$project_root/sw"
-  build_dir="$sw_dir/.build"
+  build_dir="$project_root/.build/sw"
   db_path="$build_dir/compile_commands.json"
   stamp_path="$build_dir/.qcos-config-fingerprint"
   preset="sw-default"

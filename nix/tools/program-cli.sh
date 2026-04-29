@@ -4,7 +4,8 @@ if [ $# -gt 1 ]; then
 fi
 
 project_root="$(resolve_project_root)"
-default_image="$project_root/hw/build_u280/bitstreams/cyt_top.bit"
+platform="${FDEV_NAME:-u280}"
+default_image="$project_root/.build/hw-$platform/bitstreams/cyt_top.bit"
 image="${1:-$default_image}"
 part_hint="xcu280"
 

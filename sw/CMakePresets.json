@@ -10,7 +10,7 @@
       "name": "sw-default",
       "displayName": "SW default (.build)",
       "generator": "Unix Makefiles",
-      "binaryDir": "${sourceDir}/.build",
+      "binaryDir": "${sourceDir}/../.build/sw",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",

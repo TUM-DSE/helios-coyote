@@ -75,7 +75,7 @@
 
           build-hw = mkTool {
             name = "build-hw";
-            description = "Build hardware for U280 (default: hw/build_u280).";
+            description = "Build hardware for selected FPGA (default: .build/hw-<FDEV_NAME>, FDEV_NAME=u280).";
             body = builtins.readFile ./nix/tools/build-hw.sh;
           };
 
@@ -87,7 +87,7 @@
 
           program-cli = mkTool {
             name = "program-cli";
-            description = "Program U280 FPGA via Vivado batch. Default: hw/build_u280/bitstreams/cyt_top.bit.";
+            description = "Program FPGA via Vivado batch. Default: .build/hw-<FDEV_NAME>/bitstreams/cyt_top.bit (FDEV_NAME=u280).";
             body = builtins.readFile ./nix/tools/program-cli.sh;
           };
 

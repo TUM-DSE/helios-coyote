@@ -47,7 +47,7 @@ nix run .#build-hw
 
 `check-xilinx-env` is available inside `nix develop`.
 
-`compile_commands.json` is maintained from `sw/.build/compile_commands.json`.
+`compile_commands.json` is maintained from `.build/sw/compile_commands.json`.
 
 `verible.filelist` is auto-maintained from tracked HDL sources via `scripts/gen-verible-filelist.sh` (disable with `QCOS_SKIP_AUTO_VERIBLE_FILELIST=1`).
 
