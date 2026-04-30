@@ -1,4 +1,11 @@
+project_root="$(resolve_project_root)"
+platform="${TARGET_PLATFORM:-ultrascale_plus}"
+build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
+
 ko_path="$COYOTE_ROOT/driver/build/coyote_driver.ko"
+if [[ "$COYOTE_ROOT" == /nix/store/* ]]; then
+  ko_path="$build_root/driver-$platform/build/coyote_driver.ko"
+fi
 if [ $# -ge 1 ]; then
   ko_path="$1"
 fi
