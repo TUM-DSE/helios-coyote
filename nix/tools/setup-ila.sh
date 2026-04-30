@@ -34,9 +34,13 @@ if ! pgrep -x hw_server >/dev/null 2>&1; then
 fi
 
 tcl_file="$(mktemp /tmp/setup_ila.XXXXXX.tcl)"
-cat > "$tcl_file" <<TCL
-set bit "$bitstream"
-set ltx "$ltx"
+cat > "$tcl_file" <<'TCL'
+if {$argc < 2} {
+  puts "Usage: vivado -mode tcl -source <tcl> -tclargs <bit> <ltx>"
+  exit 1
+}
+set bit [lindex $argv 0]
+set ltx [lindex $argv 1]
 
 open_hw_manager
 connect_hw_server -url localhost:3121
@@ -73,4 +77,4 @@ puts "  display_hw_ila_data [get_hw_ila_data *]"
 puts ""
 TCL
 
-exec vivado -mode tcl -source "$tcl_file"
+exec vivado -mode tcl -source "$tcl_file" -tclargs "$bitstream" "$ltx"
