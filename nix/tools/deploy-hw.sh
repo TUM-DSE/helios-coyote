@@ -8,6 +8,12 @@ platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 default_image="$build_root/hw-$platform-app/bitstreams/cyt_top.bit"
 image="${1:-$default_image}"
+bdf="${FPGA_BDF:-}"
+
+if [ -z "$bdf" ]; then
+  echo "ERROR: FPGA_BDF is required (set it to your device BDF)." >&2
+  exit 1
+fi
 
 if [ ! -f "$image" ] && [ -f "$project_root/$image" ]; then
   image="$project_root/$image"
@@ -25,7 +31,7 @@ echo "[2/5] programming FPGA"
 program-cli "$image"
 
 echo "[3/5] hot reset"
-hot-reset c1:00.0
+hot-reset "$bdf"
 
 echo "[4/5] setting hugepages"
 set-hugepages

@@ -8,12 +8,17 @@ platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
 image="${1:-$default_image}"
-part_hint="xcu280"
+part_hint="${FPGA_PART_HINT:-}"
+
+if [ -z "$part_hint" ]; then
+  echo "ERROR: FPGA_PART_HINT is required (e.g. export FPGA_PART_HINT=<device-part-substring>)." >&2
+  exit 1
+fi
 
 case "$image" in
   *.bit) ;;
   *)
-    echo "U280 expects a .bit image." >&2
+    echo "Bitstream must be a .bit image." >&2
     exit 1
     ;;
 esac

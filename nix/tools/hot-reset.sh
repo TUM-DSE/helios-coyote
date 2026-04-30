@@ -1,14 +1,8 @@
-host="$(uname -a)"
-if [[ "$host" == *"rose"* ]]; then
-  default_bdf="c1:00.0"
-else
-  default_bdf="e1:00.0"
-fi
-bdf="${1:-${COYOTE_BDF:-$default_bdf}}"
+bdf="${1:-${FPGA_BDF:-}}"
 
 dev="$bdf"
 if [ -z "$dev" ]; then
-  echo "Error: no device specified" >&2
+  echo "ERROR: missing BDF. Pass it as argument or set FPGA_BDF." >&2
   exit 1
 fi
 
