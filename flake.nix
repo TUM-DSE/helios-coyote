@@ -103,6 +103,12 @@
             body = builtins.readFile ./nix/tools/program-cli.sh;
           };
 
+          setup-ila = mkTool {
+            name = "setup-ila";
+            description = "Open Vivado Tcl, program bitstream+ltx, and arm ILA for manual trigger capture.";
+            body = builtins.readFile ./nix/tools/setup-ila.sh;
+          };
+
           unload-driver = mkTool {
             name = "unload-driver";
             description = "Unload kernel driver if present.";
@@ -146,6 +152,7 @@
             build-hw-app
             build-driver
             program-cli
+            setup-ila
             unload-driver
             hot-reset
             insert-driver
@@ -269,6 +276,7 @@
             tools.build-hw-static
             tools.build-hw-app
             tools.program-cli
+            tools.setup-ila
             tools.build-driver
             tools.unload-driver
             tools.hot-reset
@@ -295,6 +303,7 @@
           build-hw-app = mkApp tools.build-hw-app "build-hw-app";
           build-driver = mkApp tools.build-driver "build-driver";
           program-cli = mkApp tools.program-cli "program-cli";
+          setup-ila = mkApp tools.setup-ila "setup-ila";
           unload-driver = mkApp tools.unload-driver "unload-driver";
           hot-reset = mkApp tools.hot-reset "hot-reset";
           insert-driver = mkApp tools.insert-driver "insert-driver";
