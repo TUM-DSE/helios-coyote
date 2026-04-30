@@ -79,6 +79,18 @@
             body = builtins.readFile ./nix/tools/build-hw.sh;
           };
 
+          build-hw-static = mkTool {
+            name = "build-hw-static";
+            description = "Build static U280 shell baseline (default: .build/hw-<FDEV_NAME>).";
+            body = builtins.readFile ./nix/tools/build-hw-static.sh;
+          };
+
+          build-hw-app = mkTool {
+            name = "build-hw-app";
+            description = "Build shell/app against static baseline into separate app build dir (default: .build/hw-<FDEV_NAME>-app).";
+            body = builtins.readFile ./nix/tools/build-hw-app.sh;
+          };
+
           build-driver = mkTool {
             name = "build-driver";
             description = "Build U280 kernel driver (TARGET_PLATFORM=ultrascale_plus) with auto KERNELDIR detection.";
@@ -130,6 +142,8 @@
           all = [
             checkXilinxEnv
             build-hw
+            build-hw-static
+            build-hw-app
             build-driver
             program-cli
             unload-driver
@@ -252,6 +266,8 @@
           packages = shellPackages ++ [
             tools.checkXilinxEnv
             tools.build-hw
+            tools.build-hw-static
+            tools.build-hw-app
             tools.program-cli
             tools.build-driver
             tools.unload-driver
@@ -275,6 +291,8 @@
 
         apps = {
           build-hw = mkApp tools.build-hw "build-hw";
+          build-hw-static = mkApp tools.build-hw-static "build-hw-static";
+          build-hw-app = mkApp tools.build-hw-app "build-hw-app";
           build-driver = mkApp tools.build-driver "build-driver";
           program-cli = mkApp tools.program-cli "program-cli";
           unload-driver = mkApp tools.unload-driver "unload-driver";
