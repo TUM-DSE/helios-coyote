@@ -81,7 +81,7 @@ activate_xilinx() {
     for a in "$@"; do
       argv+=("$(printf '%q' "$a")")
     done
-    exec xilinx-shell -c "QCOS_IN_XILINX_SHELL=1 $(printf '%q' "$script") ${argv[*]}"
+    exec xilinx-shell -c "path_before=\"\$PATH\"; if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then source /share/xilinx/Vivado/2023.2/settings64.sh; fi; export PATH=\"\$path_before:\$PATH\"; hash -r 2>/dev/null || true; QCOS_IN_XILINX_SHELL=1 $(printf '%q' "$script") ${argv[*]}"
   fi
 
   if command -v vivado >/dev/null 2>&1 && command -v vitis_hls >/dev/null 2>&1; then
@@ -89,6 +89,8 @@ activate_xilinx() {
   fi
 
   if [ -d /share/xilinx/Vivado/2023.2 ] && [ -d /share/xilinx/Vitis_HLS/2023.2 ]; then
+    path_before="$PATH"
+
     export XILINX_VIVADO=/share/xilinx/Vivado/2023.2
     export XILINX_HLS=/share/xilinx/Vitis_HLS/2023.2
     export PATH=/share/xilinx/Vivado/2023.2/bin:/share/xilinx/Vitis_HLS/2023.2/bin:$PATH
@@ -97,6 +99,9 @@ activate_xilinx() {
       # shellcheck source=/dev/null
       source /share/xilinx/Vivado/2023.2/settings64.sh
     fi
+
+    export PATH="$path_before:$PATH"
+    hash -r 2>/dev/null || true
   fi
 
   if ! command -v vivado >/dev/null 2>&1; then

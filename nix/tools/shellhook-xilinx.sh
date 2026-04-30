@@ -15,7 +15,7 @@ if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1; then
     fi
 
     export QCOS_IN_XILINX_SHELL=1
-    exec xilinx-shell -c "$shell_cmd"
+    exec xilinx-shell -c "path_before=\"\$PATH\"; if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then source /share/xilinx/Vivado/2023.2/settings64.sh; fi; export PATH=\"\$path_before:\$PATH\"; hash -r 2>/dev/null || true; exec $shell_cmd"
   fi
 fi
 
