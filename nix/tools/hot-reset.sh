@@ -6,22 +6,29 @@ else
 fi
 bdf="${1:-${COYOTE_BDF:-$default_bdf}}"
 
-script_path="${HOT_RESET_SCRIPT:-}"
-if [ -z "$script_path" ]; then
-  if [ -f "$COYOTE_ROOT/sw/util/hot_reset.sh" ]; then
-    script_path="$COYOTE_ROOT/sw/util/hot_reset.sh"
-  elif [ -f "$COYOTE_ROOT/util/hot_reset.sh" ]; then
-    script_path="$COYOTE_ROOT/util/hot_reset.sh"
-  fi
+dev="$bdf"
+if [ -z "$dev" ]; then
+  echo "Error: no device specified" >&2
+  exit 1
 fi
 
-if [ -n "$script_path" ]; then
-  if [ ! -f "$script_path" ]; then
-    echo "ERROR: hot reset script not found: $script_path" >&2
-    exit 1
-  fi
-  sudo bash "$script_path" "$bdf"
-else
-  echo "hot_reset.sh not found; using PCIe rescan fallback."
-  echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
+if [ ! -e "/sys/bus/pci/devices/$dev" ]; then
+  dev="0000:$dev"
 fi
+
+if [ ! -e "/sys/bus/pci/devices/$dev" ]; then
+  echo "Error: device $dev not found" >&2
+  exit 1
+fi
+
+port="$(basename "$(dirname "$(readlink "/sys/bus/pci/devices/$dev")")")"
+if [ ! -e "/sys/bus/pci/devices/$port" ]; then
+  echo "Error: upstream port $port not found" >&2
+  exit 1
+fi
+
+echo "Removing $dev..."
+echo 1 | sudo tee "/sys/bus/pci/devices/$dev/remove" >/dev/null
+sleep 1
+echo "Rescan PCIe devices..."
+echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
