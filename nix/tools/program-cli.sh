@@ -58,7 +58,7 @@ foreach d [get_hw_devices] {
   }
 }
 
-if {[llength $matches] \!= 1} {
+if {[llength $matches] != 1} {
   puts "Expected exactly one device matching '$needle', got [llength $matches]"
   exit 2
 }
