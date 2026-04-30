@@ -78,21 +78,13 @@ logic [7:0] helios_output_data;
 logic helios_output_valid;
 logic helios_output_ready;
 
-Helios_single_FPGA #(
-    .GRID_WIDTH_X(GRID_WIDTH_X),
-    .GRID_WIDTH_Z(GRID_WIDTH_Z),
-    .GRID_WIDTH_U(GRID_WIDTH_U),
-    .MAX_WEIGHT(MAX_WEIGHT)
-) inst_helios (
-    .clk(aclk),
-    .reset(reset),
-    .input_data(helios_input_data),
-    .input_valid(helios_input_valid),
-    .input_ready(helios_input_ready),
-    .output_data(helios_output_data),
-    .output_valid(helios_output_valid),
-    .output_ready(helios_output_ready)
-);
+// Temporary loopback mode for transport-path bring-up:
+// echo every received byte back to host immediately.
+always_comb begin
+    helios_output_data  = helios_input_data;
+    helios_output_valid = helios_input_valid;
+    helios_input_ready  = helios_output_ready;
+end
 
 logic [AXIS_DATA_W-1:0] tx_data_reg;
 logic [AXIS_KEEP_W-1:0] tx_keep_reg;
@@ -157,6 +149,6 @@ assign dbg_tx_byte_valid = helios_output_valid;
 assign dbg_tx_byte_ready = helios_output_ready;
 assign dbg_rx_byte = helios_input_data;
 assign dbg_tx_byte = helios_output_data;
-assign dbg_stage = inst_helios.global_stage;
+assign dbg_stage = 3'b111;
 
 endmodule
