@@ -72,6 +72,10 @@ Exposed command-style tools include:
 
 - `check-xilinx-env` (dev shell tool)
 - `build-hw`
+- `build-hw-static`
+- `build-hw-app`
+- `deploy-hw`
+- `setup-ila`
 - `helios-host` (build with `nix build .#helios-host`)
 - `build-driver`
 - `program-cli`
@@ -80,6 +84,41 @@ Exposed command-style tools include:
 - `reload-driver`
 
 Use `nix flake show` for the exact package/app outputs.
+
+## Platform-Aware Build/Deploy Behavior
+
+`build-hw` is unified and platform-aware:
+
+- `FDEV_NAME=u280` (default): runs static+app flow (`build-hw-static` then `build-hw-app`).
+- other platforms (e.g. `v80`): runs the normal single-stage hardware build flow.
+
+`deploy-hw` is also platform-aware for default bitstream selection:
+
+- `u280`: `${QCOS_BUILD_ROOT:-.build}/hw-u280-app/bitstreams/cyt_top.bit`
+- others: `${QCOS_BUILD_ROOT:-.build}/hw-<FDEV_NAME>/bitstreams/cyt_top.bit`
+
+## Required Environment Variables
+
+To avoid host-specific hardcoded defaults, deployment/programming requires explicit environment configuration:
+
+- `FPGA_BDF`: PCIe BDF of the card (used by `hot-reset` / `deploy-hw`)
+- `FPGA_PART_HINT`: substring used by `program-cli` to select the target FPGA part in Vivado
+
+Example:
+
+```bash
+export FDEV_NAME=u280
+export FPGA_BDF=0000:c1:00.0
+export FPGA_PART_HINT=xcu280
+```
+
+For an alternative platform (example):
+
+```bash
+export FDEV_NAME=v80
+export FPGA_BDF=0000:xx:yy.z
+export FPGA_PART_HINT=<your-v80-part-hint>
+```
 
 ## aarch64 Note
 
