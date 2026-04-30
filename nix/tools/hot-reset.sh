@@ -27,8 +27,19 @@ if [ ! -e "/sys/bus/pci/devices/$port" ]; then
   exit 1
 fi
 
-echo "Removing $dev..."
-echo 1 | sudo tee "/sys/bus/pci/devices/$dev/remove" >/dev/null
-sleep 1
-echo "Rescan PCIe devices..."
-echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
+if [ -e "/sys/bus/pci/devices/$dev/remove" ]; then
+  echo "Removing $dev..."
+  echo 1 | sudo tee "/sys/bus/pci/devices/$dev/remove" >/dev/null
+  sleep 1
+  echo "Rescan PCIe devices..."
+  echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
+elif [ -e "/sys/bus/pci/devices/$dev/reset" ]; then
+  echo "Resetting $dev..."
+  echo 1 | sudo tee "/sys/bus/pci/devices/$dev/reset" >/dev/null
+  sleep 1
+  echo "Rescan PCIe devices..."
+  echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
+else
+  echo "Error: neither remove nor reset is available for $dev" >&2
+  exit 1
+fi
