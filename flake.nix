@@ -103,6 +103,12 @@
             body = builtins.readFile ./nix/tools/program-cli.sh;
           };
 
+          deploy-hw = mkTool {
+            name = "deploy-hw";
+            description = "Unload driver, program app bitstream, reset, set hugepages, and insert driver.";
+            body = builtins.readFile ./nix/tools/deploy-hw.sh;
+          };
+
           setup-ila = mkTool {
             name = "setup-ila";
             description = "Open Vivado Tcl, program bitstream+ltx, and arm ILA for manual trigger capture.";
@@ -152,6 +158,7 @@
             build-hw-app
             build-driver
             program-cli
+            deploy-hw
             setup-ila
             unload-driver
             hot-reset
@@ -276,6 +283,7 @@
             tools.build-hw-static
             tools.build-hw-app
             tools.program-cli
+            tools.deploy-hw
             tools.setup-ila
             tools.build-driver
             tools.unload-driver
@@ -303,6 +311,7 @@
           build-hw-app = mkApp tools.build-hw-app "build-hw-app";
           build-driver = mkApp tools.build-driver "build-driver";
           program-cli = mkApp tools.program-cli "program-cli";
+          deploy-hw = mkApp tools.deploy-hw "deploy-hw";
           setup-ila = mkApp tools.setup-ila "setup-ila";
           unload-driver = mkApp tools.unload-driver "unload-driver";
           hot-reset = mkApp tools.hot-reset "hot-reset";
