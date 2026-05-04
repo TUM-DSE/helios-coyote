@@ -291,7 +291,6 @@
           set-hugepages = mkApp tools.set-hugepages "set-hugepages";
           mark-programmer = mkApp tools.mark-programmer "mark-programmer";
           reload-driver = mkApp tools.reload-driver "reload-driver";
-          gen-verible-filelist = mkApp tools.gen-verible-filelist "gen-verible-filelist";
           helios-host = mkApp heliosHost "helios-host";
         };
 
