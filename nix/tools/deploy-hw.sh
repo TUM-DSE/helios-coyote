@@ -13,7 +13,7 @@ else
   default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
 fi
 
-image="${1:-$default_image}"
+image="${1:-${FPGA_BITSTREAM:-$default_image}}"
 bdf="${FPGA_BDF:-}"
 
 if [ -z "$bdf" ]; then

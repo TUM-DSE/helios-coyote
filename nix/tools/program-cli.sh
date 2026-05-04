@@ -7,7 +7,7 @@ project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
-image="${1:-$default_image}"
+image="${1:-${FPGA_BITSTREAM:-$default_image}}"
 part_hint="${FPGA_PART_HINT:-}"
 
 if [ -z "$part_hint" ]; then

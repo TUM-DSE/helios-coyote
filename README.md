@@ -105,6 +105,11 @@ To avoid host-specific hardcoded defaults, deployment/programming requires expli
 - `FPGA_BDF`: PCIe BDF of the card (used by `hot-reset` / `deploy-hw`)
 - `FPGA_PART_HINT`: substring used by `program-cli` to select the target FPGA part in Vivado
 
+Optional shared path variables:
+
+- `FPGA_BITSTREAM`: overrides default `.bit` path for `program-cli` and `deploy-hw`
+- `FPGA_LTX`: probe file path (used by `xdb program`)
+
 Example:
 
 ```bash
