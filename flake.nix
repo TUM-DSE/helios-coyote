@@ -115,12 +115,6 @@
             body = builtins.readFile ./nix/tools/set-hugepages.sh;
           };
 
-          mark-programmer = mkTool {
-            name = "mark-programmer";
-            description = "Write /tmp/fpga_programmed_by marker file.";
-            body = builtins.readFile ./nix/tools/mark-programmer.sh;
-          };
-
           reload-driver = mkTool {
             name = "reload-driver";
             description = "Reload kernel driver after programming: reload-driver [ko_path].";
@@ -142,7 +136,6 @@
             hot-reset
             insert-driver
             set-hugepages
-            mark-programmer
             reload-driver
             gen-verible-filelist
           ];
@@ -265,7 +258,6 @@
             tools.hot-reset
             tools.insert-driver
             tools.set-hugepages
-            tools.mark-programmer
             tools.reload-driver
             tools.gen-verible-filelist
           ];
@@ -289,7 +281,6 @@
           hot-reset = mkApp tools.hot-reset "hot-reset";
           insert-driver = mkApp tools.insert-driver "insert-driver";
           set-hugepages = mkApp tools.set-hugepages "set-hugepages";
-          mark-programmer = mkApp tools.mark-programmer "mark-programmer";
           reload-driver = mkApp tools.reload-driver "reload-driver";
           helios-host = mkApp heliosHost "helios-host";
         };
