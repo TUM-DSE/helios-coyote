@@ -8,9 +8,10 @@
       url = "github:taugoust/Coyote";
       flake = false;
     };
+    xdb.url = "github:taugoust/xdb";
   };
 
-  outputs = { nixpkgs, flake-utils, coyote, ... }:
+  outputs = { nixpkgs, flake-utils, coyote, xdb, ... }:
     let
       linuxSystems = builtins.filter (system: builtins.match ".*-linux" system != null) flake-utils.lib.defaultSystems;
 
@@ -109,12 +110,6 @@
             body = builtins.readFile ./nix/tools/deploy-hw.sh;
           };
 
-          setup-ila = mkTool {
-            name = "setup-ila";
-            description = "Open Vivado Tcl, program bitstream+ltx, and arm ILA for manual trigger capture.";
-            body = builtins.readFile ./nix/tools/setup-ila.sh;
-          };
-
           unload-driver = mkTool {
             name = "unload-driver";
             description = "Unload kernel driver if present.";
@@ -159,7 +154,6 @@
             build-driver
             program-cli
             deploy-hw
-            setup-ila
             unload-driver
             hot-reset
             insert-driver
@@ -284,7 +278,6 @@
             tools.build-hw-app
             tools.program-cli
             tools.deploy-hw
-            tools.setup-ila
             tools.build-driver
             tools.unload-driver
             tools.hot-reset
@@ -297,7 +290,7 @@
         };
 
         devShells.xilinx = pkgs.mkShell {
-          packages = shellPackages ++ tools.all;
+          packages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
           shellHook = shellHookXilinx + "\n" + shellHookCommon;
         };
 
@@ -312,7 +305,6 @@
           build-driver = mkApp tools.build-driver "build-driver";
           program-cli = mkApp tools.program-cli "program-cli";
           deploy-hw = mkApp tools.deploy-hw "deploy-hw";
-          setup-ila = mkApp tools.setup-ila "setup-ila";
           unload-driver = mkApp tools.unload-driver "unload-driver";
           hot-reset = mkApp tools.hot-reset "hot-reset";
           insert-driver = mkApp tools.insert-driver "insert-driver";

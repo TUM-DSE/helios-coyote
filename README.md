@@ -70,12 +70,13 @@ You can relocate all build outputs (sw/hw/driver) by setting `QCOS_BUILD_ROOT`, 
 
 Exposed command-style tools include:
 
+- `xdb` (from the standalone `fpgas/xdb` toolkit, available in `nix develop`)
+
 - `check-xilinx-env` (dev shell tool)
 - `build-hw`
 - `build-hw-static`
 - `build-hw-app`
 - `deploy-hw`
-- `setup-ila`
 - `helios-host` (build with `nix build .#helios-host`)
 - `build-driver`
 - `program-cli`
