@@ -1,7 +1,35 @@
-if [ $# -gt 1 ]; then
-  echo "Usage: deploy-hw [image.bit]" >&2
-  exit 1
-fi
+program_cmd="program-cli"
+image_arg=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --program-cmd)
+      if [ $# -lt 2 ]; then
+        echo "ERROR: --program-cmd requires a value" >&2
+        exit 1
+      fi
+      program_cmd="$2"
+      shift 2
+      ;;
+    -h|--help)
+      echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit]" >&2
+      exit 0
+      ;;
+    --*)
+      echo "ERROR: unknown option: $1" >&2
+      exit 1
+      ;;
+    *)
+      if [ -n "$image_arg" ]; then
+        echo "ERROR: too many positional arguments" >&2
+        echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit]" >&2
+        exit 1
+      fi
+      image_arg="$1"
+      shift
+      ;;
+  esac
+done
 
 project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
@@ -13,7 +41,7 @@ else
   default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
 fi
 
-image="${1:-${FPGA_BITSTREAM:-$default_image}}"
+image="${image_arg:-${FPGA_BITSTREAM:-$default_image}}"
 bdf="${FPGA_BDF:-}"
 
 if [ -z "$bdf" ]; then
@@ -34,7 +62,7 @@ echo "[1/5] unloading driver"
 sudo unload-driver || true
 
 echo "[2/5] programming FPGA"
-program-cli "$image"
+PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
 
 echo "[3/5] hot reset"
 hot-reset "$bdf"
