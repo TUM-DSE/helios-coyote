@@ -161,6 +161,20 @@
             };
           };
 
+          hw_server = pkgs.writeShellApplication {
+            name = "hw_server";
+            runtimeInputs = [ pkgs.bash ];
+            text = builtins.replaceStrings
+              [ "@XILINX_WRAPPER_LIB@" ]
+              [ "${./nix/tools/xilinx-wrapper-lib.sh}" ]
+              (builtins.readFile ./nix/tools/hw_server-wrapper.sh);
+            meta = {
+              description = "Run hw_server inside xilinx-shell.";
+              mainProgram = "hw_server";
+              platforms = platforms;
+            };
+          };
+
           vitis_hls = pkgs.writeShellApplication {
             name = "vitis_hls";
             runtimeInputs = [ pkgs.bash ];
@@ -190,6 +204,7 @@
             reload-driver
             gen-verible-filelist
             vivado
+            hw_server
             vitis_hls
           ];
         };
