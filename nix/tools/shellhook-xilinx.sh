@@ -1,5 +1,7 @@
-host="$(hostname)"
-license_file="/share/xilinx/licenses/Xilinx_${host}.lic"
+# shellcheck source=/dev/null
+source "@XILINX_WRAPPER_LIB@"
+
+license_file="$(qcos_license_file)"
 
 export QCOS_IN_XILINX_DEVSHELL=1
 export QCOS_NCURSES6_LIB="@NCURSES6_LIB@"
@@ -9,89 +11,22 @@ if [ -n "${QCOS_NCURSES6_LIB:-}" ] && [ -e "${QCOS_NCURSES6_LIB}" ]; then
   export LD_LIBRARY_PATH="$ncurses6_libdir:${LD_LIBRARY_PATH:-}"
 fi
 
-resolve_vivado_root_by_version() {
-  local v="$1"
-  local p
-  for p in \
-    "/share/xilinx/$v/Vivado" \
-    "/share/xilinx/Vivado/$v"
-  do
-    if [ -d "$p" ]; then
-      echo "$p"
-      return 0
-    fi
-  done
-  return 1
-}
-
-resolve_hls_root_by_version() {
-  local v="$1"
-  local p
-  for p in \
-    "/share/xilinx/$v/Vitis_HLS" \
-    "/share/xilinx/Vitis_HLS/$v"
-  do
-    if [ -d "$p" ]; then
-      echo "$p"
-      return 0
-    fi
-  done
-  return 1
-}
-
-strip_xilinx_from_path() {
-  PATH="$(printf '%s' "$PATH" | tr ':' '\n' | awk '$0 !~ /^\/share\/xilinx\//' | paste -sd: -)"
-}
-
-pick_xilinx_version() {
-  if [ -n "${QCOS_XILINX_VERSION:-}" ] && resolve_vivado_root_by_version "${QCOS_XILINX_VERSION}" >/dev/null 2>&1; then
-    echo "${QCOS_XILINX_VERSION}"
-    return 0
-  fi
-
-  # Platform-aware defaults: keep legacy U280 flow on 2023.2, use 2025.1 for V80.
-  case "${FDEV_NAME:-}" in
-    v80|*v80*|versal|*versal*)
-      if resolve_vivado_root_by_version "2025.1" >/dev/null 2>&1; then
-        echo "2025.1"
-        return 0
-      fi
-      ;;
-    u280|*u280*|ultrascale*|*ultrascale*)
-      if resolve_vivado_root_by_version "2023.2" >/dev/null 2>&1; then
-        echo "2023.2"
-        return 0
-      fi
-      ;;
-  esac
-
-  # Safe fallback for unspecified targets.
-  for v in 2023.2 2025.1; do
-    if resolve_vivado_root_by_version "$v" >/dev/null 2>&1; then
-      echo "$v"
-      return 0
-    fi
-  done
-
-  return 1
-}
-
 setup_xilinx_env() {
   local version vivado_root hls_root
 
-  version="$(pick_xilinx_version 2>/dev/null || true)"
+  version="$(qcos_pick_xilinx_version 2>/dev/null || true)"
   if [ -z "$version" ]; then
     return 1
   fi
 
-  vivado_root="$(resolve_vivado_root_by_version "$version" 2>/dev/null || true)"
-  hls_root="$(resolve_hls_root_by_version "$version" 2>/dev/null || true)"
+  vivado_root="$(qcos_resolve_vivado_root_by_version "$version" 2>/dev/null || true)"
+  hls_root="$(qcos_resolve_hls_root_by_version "$version" 2>/dev/null || true)"
 
   if [ -z "$vivado_root" ]; then
     return 1
   fi
 
-  strip_xilinx_from_path
+  qcos_strip_xilinx_from_path
   unset XILINX_HLS XILINX_VITIS XILINX_VIVADO XILINX_VITIS_HLS
 
   export XILINX_VIVADO="$vivado_root"
@@ -125,7 +60,7 @@ setup_xilinx_env() {
   fi
 
   # settings64.sh may re-introduce mismatched Xilinx paths.
-  strip_xilinx_from_path
+  qcos_strip_xilinx_from_path
   if [ -n "$hls_root" ]; then
     export XILINX_HLS="$hls_root"
     export PATH="$vivado_root/bin:$hls_root/bin:$PATH"

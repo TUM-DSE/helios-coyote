@@ -299,8 +299,8 @@
           (builtins.readFile ./nix/tools/shellhook-common.sh);
 
         shellHookXilinx = builtins.replaceStrings
-          [ "@NCURSES6_LIB@" ]
-          [ "${pkgs.ncurses6}/lib/libtinfo.so.6" ]
+          [ "@NCURSES6_LIB@" "@XILINX_WRAPPER_LIB@" ]
+          [ "${pkgs.ncurses6}/lib/libtinfo.so.6" "${./nix/tools/xilinx-wrapper-lib.sh}" ]
           (builtins.readFile ./nix/tools/shellhook-xilinx.sh);
 
         shellHookUltrascale = shellHookXilinx + "\n"
