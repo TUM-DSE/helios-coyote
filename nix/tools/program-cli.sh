@@ -46,10 +46,18 @@ fi
 require_cmd vivado
 require_cmd hw_server
 
-if \! pgrep -x hw_server >/dev/null 2>&1; then
-  hw_server -s tcp::3121 >/tmp/hw_server.log 2>&1 &
-  sleep 2
+# Vivado and hw_server major versions must match. Restart any existing user-owned
+# hw_server so this invocation uses the shell-selected version.
+existing_hw_server_pids="$(pgrep -u "$(id -u)" -x hw_server || true)"
+if [ -n "$existing_hw_server_pids" ]; then
+  echo "Stopping existing hw_server process(es): $existing_hw_server_pids"
+  # shellcheck disable=SC2086
+  kill $existing_hw_server_pids 2>/dev/null || true
+  sleep 1
 fi
+
+hw_server -s tcp::3121 >/tmp/hw_server.log 2>&1 &
+sleep 2
 
 tcl_file="$(mktemp /tmp/coyote_program.XXXXXX.tcl)"
 cat > "$tcl_file" <<'TCL'
