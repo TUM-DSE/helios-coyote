@@ -11,6 +11,10 @@ if [ -n "${QCOS_NCURSES6_LIB:-}" ] && [ -e "${QCOS_NCURSES6_LIB}" ]; then
   export LD_LIBRARY_PATH="$ncurses6_libdir:${LD_LIBRARY_PATH:-}"
 fi
 
+mkdir -p "$HOME/bin"
+ln -sf "$(command -v make)" "$HOME/bin/gmake"
+export PATH="$HOME/bin:$PATH"
+
 setup_xilinx_env() {
   local version vivado_root hls_root
 
@@ -67,10 +71,6 @@ setup_xilinx_env() {
   else
     export PATH="$vivado_root/bin:$PATH"
   fi
-
-  mkdir -p "$HOME/bin"
-  ln -sf "$(command -v make)" "$HOME/bin/gmake"
-  export PATH="$HOME/bin:$PATH"
 
   if [ -f "$license_file" ]; then
     export XILINXD_LICENSE_FILE="$license_file"
