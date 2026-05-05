@@ -11,6 +11,3 @@ fi
 sudo rmmod coyote_driver 2>/dev/null || true
 echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
 sudo insmod "$ko_path"
-
-echo
-dmesg | tail -n 120
