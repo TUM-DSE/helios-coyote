@@ -1,5 +1,5 @@
 if [ $# -gt 1 ]; then
-  echo "Usage: program-cli [image.bit]" >&2
+  echo "Usage: program-cli [image.bit|image.pdi]" >&2
   exit 1
 fi
 
@@ -8,7 +8,16 @@ activate_xilinx program-cli "$@"
 project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
-default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
+
+case "$platform" in
+  v80|*v80*|versal|*versal*)
+    default_image="$build_root/hw-$platform/bitstreams/cyt_top.pdi"
+    ;;
+  *)
+    default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
+    ;;
+esac
+
 image="${1:-${FPGA_BITSTREAM:-$default_image}}"
 part_hint="${FPGA_PART_HINT:-}"
 
@@ -18,9 +27,9 @@ if [ -z "$part_hint" ]; then
 fi
 
 case "$image" in
-  *.bit) ;;
+  *.bit|*.pdi) ;;
   *)
-    echo "Bitstream must be a .bit image." >&2
+    echo "Image must be a .bit or .pdi file." >&2
     exit 1
     ;;
 esac

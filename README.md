@@ -96,10 +96,11 @@ Use `nix flake show` for the exact package/app outputs.
 - `FDEV_NAME=u280` (default): runs static+app flow (`build-hw-static` then `build-hw-app`).
 - other platforms (e.g. `v80`): runs the normal single-stage hardware build flow.
 
-`deploy-hw` is also platform-aware for default bitstream selection:
+`deploy-hw` is also platform-aware for default image selection:
 
 - `u280`: `${QCOS_BUILD_ROOT:-.build}/hw-u280-app/bitstreams/cyt_top.bit`
-- others: `${QCOS_BUILD_ROOT:-.build}/hw-<FDEV_NAME>/bitstreams/cyt_top.bit`
+- `v80`/Versal: `${QCOS_BUILD_ROOT:-.build}/hw-v80/bitstreams/cyt_top.pdi`
+- other platforms: `${QCOS_BUILD_ROOT:-.build}/hw-<FDEV_NAME>/bitstreams/cyt_top.bit`
 
 ## Required Environment Variables
 
@@ -110,7 +111,7 @@ To avoid host-specific hardcoded defaults, deployment/programming requires expli
 
 Optional shared path variables:
 
-- `FPGA_BITSTREAM`: overrides default `.bit` path for `program-cli` and `deploy-hw`
+- `FPGA_BITSTREAM`: overrides default image path for `program-cli` and `deploy-hw` (`.bit` on UltraScale+, `.pdi` on Versal)
 - `FPGA_LTX`: probe file path (used by `xdb program`)
 
 Example:

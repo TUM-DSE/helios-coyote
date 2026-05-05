@@ -339,7 +339,7 @@
             if [ -d "$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams" ]; then
               export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams"
             fi
-            export FPGA_BITSTREAM="$FPGA_BITSTREAM_DIR/cyt_top.bit"
+            export FPGA_BITSTREAM="$FPGA_BITSTREAM_DIR/cyt_top.pdi"
             export FPGA_LTX="$FPGA_BITSTREAM_DIR/cyt_top.ltx"
           '';
       in

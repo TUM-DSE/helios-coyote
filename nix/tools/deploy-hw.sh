@@ -12,7 +12,7 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit]" >&2
+      echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
       exit 0
       ;;
     --*)
@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
     *)
       if [ -n "$image_arg" ]; then
         echo "ERROR: too many positional arguments" >&2
-        echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit]" >&2
+        echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
         exit 1
       fi
       image_arg="$1"
@@ -35,11 +35,17 @@ project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 
-if [ "$platform" = "u280" ]; then
-  default_image="$build_root/hw-$platform-app/bitstreams/cyt_top.bit"
-else
-  default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
-fi
+case "$platform" in
+  u280)
+    default_image="$build_root/hw-$platform-app/bitstreams/cyt_top.bit"
+    ;;
+  v80|*v80*|versal|*versal*)
+    default_image="$build_root/hw-$platform/bitstreams/cyt_top.pdi"
+    ;;
+  *)
+    default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
+    ;;
+esac
 
 image="${image_arg:-${FPGA_BITSTREAM:-$default_image}}"
 bdf="${FPGA_BDF:-}"
