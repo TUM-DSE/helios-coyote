@@ -76,7 +76,26 @@ hot-reset "$bdf"
 echo "[4/5] setting hugepages"
 set-hugepages
 
-echo "[5/5] inserting driver"
-sudo insert-driver
+driver_platform="${TARGET_PLATFORM:-}"
+if [ -z "$driver_platform" ]; then
+  case "$platform" in
+    v80|*v80*|versal|*versal*) driver_platform="versal" ;;
+    *) driver_platform="ultrascale_plus" ;;
+  esac
+fi
+
+driver_ko="$COYOTE_ROOT/driver/build/coyote_driver.ko"
+if [[ "$COYOTE_ROOT" == /nix/store/* ]]; then
+  driver_ko="$build_root/driver-$driver_platform/build/coyote_driver.ko"
+fi
+
+if [ ! -f "$driver_ko" ]; then
+  echo "ERROR: expected driver module not found: $driver_ko" >&2
+  echo "Build it first with: TARGET_PLATFORM=$driver_platform build-driver" >&2
+  exit 1
+fi
+
+echo "[5/5] inserting driver ($driver_platform): $driver_ko"
+sudo insert-driver "$driver_ko" "$image"
 
 echo "Deploy complete."
