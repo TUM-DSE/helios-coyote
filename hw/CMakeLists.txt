@@ -1,5 +1,3 @@
-# Starting code based on the Coyote example; adapted here for QCOS out-of-tree development.
-
 # CMake configuration
 # This uses the Coyote internal hardware build system via find_package(CoyoteHW REQUIRED).
 cmake_minimum_required(VERSION 3.5)
@@ -11,8 +9,8 @@ endif()
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CYT_DIR}/cmake)
 find_package(CoyoteHW REQUIRED)
 
-project(example_01_hello_world)
-message("*** Coyote Example 1: Hello World! [Hardware] ***")
+project(helios-coyote)
+message("*** Helios QEC decoder in Coyote ***")
 
 # Enables streams from host memory (CPU DDR) and card memory (FPGA HBM or DDR)
 set(EN_STRM 1)

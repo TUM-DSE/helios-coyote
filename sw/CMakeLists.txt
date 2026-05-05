@@ -1,5 +1,3 @@
-# Starting code based on the Coyote example; adapted here for QCOS out-of-tree development.
-
 cmake_minimum_required(VERSION 3.10...4.1)
 project(helios_host_runner)
 
