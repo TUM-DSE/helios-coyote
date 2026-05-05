@@ -73,6 +73,71 @@ activate_xilinx() {
   local host
   host="$(hostname -s 2>/dev/null || hostname)"
 
+  resolve_vivado_root_by_version() {
+    local v="$1"
+    local p
+    for p in \
+      "/share/xilinx/$v/Vivado" \
+      "/share/xilinx/Vivado/$v"
+    do
+      if [ -d "$p" ]; then
+        echo "$p"
+        return 0
+      fi
+    done
+    return 1
+  }
+
+  resolve_hls_root_by_version() {
+    local v="$1"
+    local p
+    for p in \
+      "/share/xilinx/$v/Vitis_HLS" \
+      "/share/xilinx/Vitis_HLS/$v"
+    do
+      if [ -d "$p" ]; then
+        echo "$p"
+        return 0
+      fi
+    done
+    return 1
+  }
+
+  strip_xilinx_from_path() {
+    PATH="$(printf '%s' "$PATH" | tr ':' '\n' | awk '$0 !~ /^\/share\/xilinx\//' | paste -sd: -)"
+  }
+
+  pick_xilinx_version() {
+    if [ -n "${QCOS_XILINX_VERSION:-}" ] && resolve_vivado_root_by_version "${QCOS_XILINX_VERSION}" >/dev/null 2>&1; then
+      echo "${QCOS_XILINX_VERSION}"
+      return 0
+    fi
+
+    case "${FDEV_NAME:-}" in
+      v80|*v80*|versal|*versal*)
+        if resolve_vivado_root_by_version "2025.1" >/dev/null 2>&1; then
+          echo "2025.1"
+          return 0
+        fi
+        ;;
+      u280|*u280*|ultrascale*|*ultrascale*)
+        if resolve_vivado_root_by_version "2023.2" >/dev/null 2>&1; then
+          echo "2023.2"
+          return 0
+        fi
+        ;;
+    esac
+
+    for v in 2023.2 2025.1; do
+      if resolve_vivado_root_by_version "$v" >/dev/null 2>&1; then
+        echo "$v"
+        return 0
+      fi
+    done
+
+    return 1
+  }
+
   if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1 && [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
     local script
     script="${BASH_SOURCE[1]:-$0}"
@@ -81,37 +146,75 @@ activate_xilinx() {
     for a in "$@"; do
       argv+=("$(printf '%q' "$a")")
     done
-    exec xilinx-shell -c "path_before=\"\$PATH\"; if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then source /share/xilinx/Vivado/2023.2/settings64.sh; fi; export PATH=\"\$path_before:\$PATH\"; hash -r 2>/dev/null || true; QCOS_IN_XILINX_SHELL=1 $(printf '%q' "$script") ${argv[*]}"
+    exec xilinx-shell -c "QCOS_IN_XILINX_SHELL=1 $(printf '%q' "$script") ${argv[*]}"
   fi
 
-  if command -v vivado >/dev/null 2>&1 && command -v vitis_hls >/dev/null 2>&1; then
-    return 0
-  fi
+  local version vivado_root hls_root
+  version="$(pick_xilinx_version 2>/dev/null || true)"
 
-  if [ -d /share/xilinx/Vivado/2023.2 ] && [ -d /share/xilinx/Vitis_HLS/2023.2 ]; then
-    path_before="$PATH"
-
-    export XILINX_VIVADO=/share/xilinx/Vivado/2023.2
-    export XILINX_HLS=/share/xilinx/Vitis_HLS/2023.2
-    export PATH=/share/xilinx/Vivado/2023.2/bin:/share/xilinx/Vitis_HLS/2023.2/bin:$PATH
-
-    if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then
-      # shellcheck source=/dev/null
-      source /share/xilinx/Vivado/2023.2/settings64.sh
-    fi
-
-    export PATH="$path_before:$PATH"
-    hash -r 2>/dev/null || true
-  fi
-
-  if ! command -v vivado >/dev/null 2>&1; then
+  if [ -z "$version" ]; then
     echo "ERROR: Vivado not found." >&2
     echo "On doctor-cluster, either enter xilinx-shell first, or ensure /share/xilinx is mounted." >&2
     exit 1
   fi
 
-  if ! command -v vitis_hls >/dev/null 2>&1; then
-    echo "ERROR: vitis_hls not found (required by Coyote hardware flow)." >&2
+  vivado_root="$(resolve_vivado_root_by_version "$version" 2>/dev/null || true)"
+  hls_root="$(resolve_hls_root_by_version "$version" 2>/dev/null || true)"
+
+  if [ -z "$vivado_root" ]; then
+    echo "ERROR: Vivado not found after environment setup." >&2
+    exit 1
+  fi
+
+  strip_xilinx_from_path
+  unset XILINX_HLS XILINX_VITIS XILINX_VIVADO XILINX_VITIS_HLS
+
+  export XILINX_VIVADO="$vivado_root"
+  if [ -n "$hls_root" ]; then
+    export XILINX_HLS="$hls_root"
+    export PATH="$vivado_root/bin:$hls_root/bin:$PATH"
+  else
+    export PATH="$vivado_root/bin:$PATH"
+  fi
+
+  if [ -n "${QCOS_NCURSES6_LIB:-}" ] && [ -e "${QCOS_NCURSES6_LIB}" ]; then
+    local ncurses6_libdir
+    ncurses6_libdir="$(dirname "${QCOS_NCURSES6_LIB}")"
+    export LD_LIBRARY_PATH="$ncurses6_libdir:${LD_LIBRARY_PATH:-}"
+  fi
+
+  if [ -f "$vivado_root/settings64.sh" ]; then
+    _qcos_restore_u=0
+    case $- in
+      *u*) _qcos_restore_u=1; set +u ;;
+    esac
+    # shellcheck source=/dev/null
+    source "$vivado_root/settings64.sh"
+    if [ "$_qcos_restore_u" -eq 1 ]; then
+      set -u
+    fi
+    unset _qcos_restore_u
+  fi
+
+  # settings64.sh may re-introduce mismatched Xilinx paths.
+  strip_xilinx_from_path
+  if [ -n "$hls_root" ]; then
+    export XILINX_HLS="$hls_root"
+    export PATH="$vivado_root/bin:$hls_root/bin:$PATH"
+  else
+    export PATH="$vivado_root/bin:$PATH"
+  fi
+
+  if [ -f /share/xilinx/licenses/Xilinx_rose.lic ]; then
+    export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+    export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+    export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+  fi
+
+  hash -r 2>/dev/null || true
+
+  if ! command -v vivado >/dev/null 2>&1; then
+    echo "ERROR: Vivado not found after environment setup." >&2
     exit 1
   fi
 }

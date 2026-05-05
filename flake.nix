@@ -58,6 +58,7 @@
                 # shellcheck source=/dev/null
                 source ${common}
                 export COYOTE_ROOT="${coyoteRoot}"
+                export QCOS_NCURSES6_LIB="${pkgs.ncurses6}/lib/libtinfo.so.6"
                 ${body}
               '';
               meta = {
@@ -149,10 +150,7 @@
           vivado = pkgs.writeShellApplication {
             name = "vivado";
             runtimeInputs = [ pkgs.bash ];
-            text = ''
-              set -euo pipefail
-              exec xilinx-shell -c 'exec /share/xilinx/Vivado/2023.2/bin/vivado "$@"' -- "$@"
-            '';
+            text = builtins.readFile ./nix/tools/vivado-wrapper.sh;
             meta = {
               description = "Run Vivado inside xilinx-shell.";
               mainProgram = "vivado";
@@ -163,10 +161,7 @@
           vitis_hls = pkgs.writeShellApplication {
             name = "vitis_hls";
             runtimeInputs = [ pkgs.bash ];
-            text = ''
-              set -euo pipefail
-              exec xilinx-shell -c 'exec /share/xilinx/Vitis_HLS/2023.2/bin/vitis_hls "$@"' -- "$@"
-            '';
+            text = builtins.readFile ./nix/tools/vitis_hls-wrapper.sh;
             meta = {
               description = "Run Vitis HLS inside xilinx-shell.";
               mainProgram = "vitis_hls";
@@ -297,7 +292,10 @@
           [ (toString coyote) ]
           (builtins.readFile ./nix/tools/shellhook-common.sh);
 
-        shellHookXilinx = builtins.readFile ./nix/tools/shellhook-xilinx.sh;
+        shellHookXilinx = builtins.replaceStrings
+          [ "@NCURSES6_LIB@" ]
+          [ "${pkgs.ncurses6}/lib/libtinfo.so.6" ]
+          (builtins.readFile ./nix/tools/shellhook-xilinx.sh);
       in
       {
         devShells.default = pkgs.mkShell {

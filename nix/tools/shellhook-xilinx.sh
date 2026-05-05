@@ -1,44 +1,153 @@
 host="$(hostname -s 2>/dev/null || hostname)"
+export QCOS_NCURSES6_LIB="@NCURSES6_LIB@"
 
-if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1; then
-  if [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
-    # `nix develop -c <cmd>` runs a non-interactive shell. Do not `exec`
-    # into xilinx-shell there, or <cmd> will never run.
-    if [[ $- == *i* ]]; then
-      shell_cmd="$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)"
-      if [ -z "$shell_cmd" ]; then
-        shell_cmd="${SHELL:-}"
-      fi
-      if [ -z "$shell_cmd" ]; then
-        shell_name="$(ps -p $$ -o comm= 2>/dev/null || true)"
-        shell_cmd="$(command -v "$shell_name" 2>/dev/null || true)"
-      fi
-      if [ -z "$shell_cmd" ]; then
-        shell_cmd="$(command -v sh)"
-      fi
-
-      export QCOS_IN_XILINX_SHELL=1
-      exec xilinx-shell -c "path_before=\"\$PATH\"; if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then source /share/xilinx/Vivado/2023.2/settings64.sh; fi; export PATH=\"\$path_before:\$PATH\"; hash -r 2>/dev/null || true; exec $shell_cmd"
+resolve_vivado_root_by_version() {
+  local v="$1"
+  local p
+  for p in \
+    "/share/xilinx/$v/Vivado" \
+    "/share/xilinx/Vivado/$v"
+  do
+    if [ -d "$p" ]; then
+      echo "$p"
+      return 0
     fi
-  fi
-fi
+  done
+  return 1
+}
 
+resolve_hls_root_by_version() {
+  local v="$1"
+  local p
+  for p in \
+    "/share/xilinx/$v/Vitis_HLS" \
+    "/share/xilinx/Vitis_HLS/$v"
+  do
+    if [ -d "$p" ]; then
+      echo "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+
+strip_xilinx_from_path() {
+  PATH="$(printf '%s' "$PATH" | tr ':' '\n' | awk '$0 !~ /^\/share\/xilinx\//' | paste -sd: -)"
+}
+
+pick_xilinx_version() {
+  if [ -n "${QCOS_XILINX_VERSION:-}" ] && resolve_vivado_root_by_version "${QCOS_XILINX_VERSION}" >/dev/null 2>&1; then
+    echo "${QCOS_XILINX_VERSION}"
+    return 0
+  fi
+
+  # Platform-aware defaults: keep legacy U280 flow on 2023.2, use 2025.1 for V80.
+  case "${FDEV_NAME:-}" in
+    v80|*v80*|versal|*versal*)
+      if resolve_vivado_root_by_version "2025.1" >/dev/null 2>&1; then
+        echo "2025.1"
+        return 0
+      fi
+      ;;
+    u280|*u280*|ultrascale*|*ultrascale*)
+      if resolve_vivado_root_by_version "2023.2" >/dev/null 2>&1; then
+        echo "2023.2"
+        return 0
+      fi
+      ;;
+  esac
+
+  # Safe fallback for unspecified targets.
+  for v in 2023.2 2025.1; do
+    if resolve_vivado_root_by_version "$v" >/dev/null 2>&1; then
+      echo "$v"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
+setup_xilinx_env() {
+  local version vivado_root hls_root
+
+  version="$(pick_xilinx_version 2>/dev/null || true)"
+  if [ -z "$version" ]; then
+    return 1
+  fi
+
+  vivado_root="$(resolve_vivado_root_by_version "$version" 2>/dev/null || true)"
+  hls_root="$(resolve_hls_root_by_version "$version" 2>/dev/null || true)"
+
+  if [ -z "$vivado_root" ]; then
+    return 1
+  fi
+
+  strip_xilinx_from_path
+  unset XILINX_HLS XILINX_VITIS XILINX_VIVADO XILINX_VITIS_HLS
+
+  export XILINX_VIVADO="$vivado_root"
+  if [ -n "$hls_root" ]; then
+    export XILINX_HLS="$hls_root"
+    export PATH="$vivado_root/bin:$hls_root/bin:$PATH"
+  else
+    export PATH="$vivado_root/bin:$PATH"
+  fi
+
+  if [ -n "${QCOS_NCURSES6_LIB:-}" ] && [ -e "${QCOS_NCURSES6_LIB}" ]; then
+    ncurses6_libdir="$(dirname "${QCOS_NCURSES6_LIB}")"
+    export LD_LIBRARY_PATH="$ncurses6_libdir:${LD_LIBRARY_PATH:-}"
+  fi
+
+  if [ -d "$HOME/.local/cmake/bin" ]; then
+    export PATH="$HOME/.local/cmake/bin:$PATH"
+  fi
+
+  if [ -f "$vivado_root/settings64.sh" ]; then
+    _qcos_restore_u=0
+    case $- in
+      *u*) _qcos_restore_u=1; set +u ;;
+    esac
+    # shellcheck source=/dev/null
+    source "$vivado_root/settings64.sh"
+    if [ "$_qcos_restore_u" -eq 1 ]; then
+      set -u
+    fi
+    unset _qcos_restore_u
+  fi
+
+  # settings64.sh may re-introduce mismatched Xilinx paths.
+  strip_xilinx_from_path
+  if [ -n "$hls_root" ]; then
+    export XILINX_HLS="$hls_root"
+    export PATH="$vivado_root/bin:$hls_root/bin:$PATH"
+  else
+    export PATH="$vivado_root/bin:$PATH"
+  fi
+
+  mkdir -p "$HOME/bin"
+  ln -sf "$(command -v make)" "$HOME/bin/gmake"
+  export PATH="$HOME/bin:$PATH"
+
+  if [ -f /share/xilinx/licenses/Xilinx_rose.lic ]; then
+    export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+    export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+    export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+  fi
+
+  export QCOS_XILINX_VERSION_ACTIVE="$version"
+}
 
 if ! command -v vivado >/dev/null 2>&1; then
-  if [ -d /share/xilinx/Vivado/2023.2 ] && [ -d /share/xilinx/Vitis_HLS/2023.2 ]; then
-    path_before="$PATH"
+  setup_xilinx_env || true
+fi
 
-    export XILINX_VIVADO=/share/xilinx/Vivado/2023.2
-    export XILINX_HLS=/share/xilinx/Vitis_HLS/2023.2
-    export PATH=/share/xilinx/Vivado/2023.2/bin:/share/xilinx/Vitis_HLS/2023.2/bin:$PATH
-    if [ -f /share/xilinx/Vivado/2023.2/settings64.sh ]; then
-      # shellcheck source=/dev/null
-      source /share/xilinx/Vivado/2023.2/settings64.sh
-    fi
-
-    export PATH="$path_before:$PATH"
-    hash -r 2>/dev/null || true
-  fi
+# License should be exported even when vivado is provided via wrapper and
+# setup_xilinx_env is not invoked.
+if [ -f /share/xilinx/licenses/Xilinx_rose.lic ]; then
+  export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+  export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+  export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
 fi
 
 if ! check-xilinx-env >/dev/null 2>&1; then
