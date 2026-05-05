@@ -15,6 +15,24 @@ resolve_project_root() {
   echo "$PWD"
 }
 
+ensure_xilinx_devshell() {
+  local cmd="$1"
+  shift || true
+
+  if [ "${QCOS_IN_XILINX_DEVSHELL:-0}" = "1" ]; then
+    return 0
+  fi
+
+  local project_root flake_ref
+  project_root="$(resolve_project_root)"
+  flake_ref="."
+  if [ -f "$project_root/flake.nix" ]; then
+    flake_ref="$project_root"
+  fi
+
+  exec nix develop "$flake_ref#xilinx" -c env QCOS_IN_XILINX_DEVSHELL=1 "$cmd" "$@"
+}
+
 resolve_kernel_build_dir() {
   if [ -n "${KERNELDIR:-}" ]; then
     echo "${KERNELDIR}"

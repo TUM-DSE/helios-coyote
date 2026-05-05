@@ -1,7 +1,13 @@
 host="$(hostname)"
 license_file="/share/xilinx/licenses/Xilinx_${host}.lic"
 
+export QCOS_IN_XILINX_DEVSHELL=1
 export QCOS_NCURSES6_LIB="@NCURSES6_LIB@"
+
+if [ -n "${QCOS_NCURSES6_LIB:-}" ] && [ -e "${QCOS_NCURSES6_LIB}" ]; then
+  ncurses6_libdir="$(dirname "${QCOS_NCURSES6_LIB}")"
+  export LD_LIBRARY_PATH="$ncurses6_libdir:${LD_LIBRARY_PATH:-}"
+fi
 
 resolve_vivado_root_by_version() {
   local v="$1"

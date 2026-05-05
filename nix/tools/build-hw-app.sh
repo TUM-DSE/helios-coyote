@@ -1,6 +1,6 @@
-project_root="$(resolve_project_root)"
-activate_xilinx "$@"
+ensure_xilinx_devshell build-hw-app "$@"
 
+project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 static_dir="$build_root/hw-$platform"

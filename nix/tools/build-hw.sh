@@ -1,6 +1,6 @@
-project_root="$(resolve_project_root)"
-activate_xilinx "$@"
+ensure_xilinx_devshell build-hw "$@"
 
+project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
 
 if [ "$platform" = "u280" ]; then
