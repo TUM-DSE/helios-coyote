@@ -23,14 +23,21 @@ ensure_xilinx_devshell() {
     return 0
   fi
 
-  local project_root flake_ref
+  local project_root flake_ref shell_name selector
   project_root="$(resolve_project_root)"
   flake_ref="."
   if [ -f "$project_root/flake.nix" ]; then
     flake_ref="$project_root"
   fi
 
-  exec nix develop "$flake_ref#xilinx" -c env QCOS_IN_XILINX_DEVSHELL=1 "$cmd" "$@"
+  selector="${QCOS_PLATFORM:-${FDEV_NAME:-}}"
+  case "$selector" in
+    v80|*v80*|versal|*versal*) shell_name="versal" ;;
+    u280|*u280*|ultrascale|*ultrascale*) shell_name="ultrascale" ;;
+    *) shell_name="ultrascale" ;;
+  esac
+
+  exec nix develop "$flake_ref#$shell_name" -c env QCOS_IN_XILINX_DEVSHELL=1 "$cmd" "$@"
 }
 
 resolve_kernel_build_dir() {

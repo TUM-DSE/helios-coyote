@@ -296,6 +296,46 @@
           [ "@NCURSES6_LIB@" ]
           [ "${pkgs.ncurses6}/lib/libtinfo.so.6" ]
           (builtins.readFile ./nix/tools/shellhook-xilinx.sh);
+
+        shellHookUltrascale = shellHookXilinx + "\n"
+          + ''
+            export QCOS_PLATFORM=ultrascale
+            export FDEV_NAME=u280
+            export QCOS_XILINX_VERSION=2023.2
+            export FPGA_PART_HINT=xcu280
+
+            qcos_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+            export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
+
+            export FPGA_BDF="''${FPGA_BDF:-}"
+
+            export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME/bitstreams"
+            if [ -d "$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams" ]; then
+              export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams"
+            fi
+            export FPGA_BITSTREAM="$FPGA_BITSTREAM_DIR/cyt_top.bit"
+            export FPGA_LTX="$FPGA_BITSTREAM_DIR/cyt_top.ltx"
+          '';
+
+        shellHookVersal = shellHookXilinx + "\n"
+          + ''
+            export QCOS_PLATFORM=versal
+            export FDEV_NAME=v80
+            export QCOS_XILINX_VERSION=2025.1
+            export FPGA_PART_HINT=xcv80
+
+            qcos_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+            export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
+
+            export FPGA_BDF="''${FPGA_BDF:-}"
+
+            export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME/bitstreams"
+            if [ -d "$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams" ]; then
+              export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams"
+            fi
+            export FPGA_BITSTREAM="$FPGA_BITSTREAM_DIR/cyt_top.bit"
+            export FPGA_LTX="$FPGA_BITSTREAM_DIR/cyt_top.ltx"
+          '';
       in
       {
         devShells.default = pkgs.mkShell {
@@ -317,9 +357,20 @@
           shellHook = shellHookCommon;
         };
 
+        devShells.ultrascale = pkgs.mkShell {
+          packages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
+          shellHook = shellHookUltrascale + "\n" + shellHookCommon;
+        };
+
+        devShells.versal = pkgs.mkShell {
+          packages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
+          shellHook = shellHookVersal + "\n" + shellHookCommon;
+        };
+
+        # Backward-compatible alias; prefer .#ultrascale or .#versal.
         devShells.xilinx = pkgs.mkShell {
           packages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
-          shellHook = shellHookXilinx + "\n" + shellHookCommon;
+          shellHook = shellHookUltrascale + "\n" + shellHookCommon;
         };
 
         packages = {

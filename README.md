@@ -26,8 +26,9 @@ The project is currently bootstrapped from Coyote `examples/01_hello_world` and 
 # enter default dev shell
 nix develop
 
-# or enter Xilinx-oriented shell
-nix develop .#xilinx
+# or enter platform-specific Xilinx shells
+nix develop .#ultrascale  # default u280-oriented env
+nix develop .#versal      # default v80-oriented env
 
 # inspect exported commands
 nix flake show
@@ -46,6 +47,8 @@ nix run .#build-hw
 ```
 
 `check-xilinx-env` is available inside `nix develop`.
+
+`devShells.xilinx` remains as a backward-compatible alias to `devShells.ultrascale`.
 
 `compile_commands.json` is maintained from `${QCOS_BUILD_ROOT:-.build}/sw/compile_commands.json`.
 
