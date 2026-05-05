@@ -3,6 +3,8 @@ if [ $# -gt 1 ]; then
   exit 1
 fi
 
+ensure_xilinx_devshell program-cli "$@"
+
 project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
@@ -32,7 +34,6 @@ if [ ! -f "$image" ]; then
   exit 1
 fi
 
-activate_xilinx "$@"
 require_cmd vivado
 require_cmd hw_server
 
