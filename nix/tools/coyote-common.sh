@@ -15,7 +15,7 @@ resolve_project_root() {
   echo "$PWD"
 }
 
-ensure_xilinx_devshell() {
+activate_xilinx() {
   local cmd="$1"
   shift || true
 
@@ -94,10 +94,3 @@ resolve_kernel_build_dir() {
   exit 1
 }
 
-activate_xilinx() {
-  # Backward-compatible alias: Xilinx commands now bootstrap via the xilinx devShell.
-  local script cmd
-  script="${BASH_SOURCE[1]:-$0}"
-  cmd="$(basename "$script")"
-  ensure_xilinx_devshell "$cmd" "$@"
-}

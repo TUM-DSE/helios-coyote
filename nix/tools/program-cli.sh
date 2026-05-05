@@ -3,7 +3,7 @@ if [ $# -gt 1 ]; then
   exit 1
 fi
 
-ensure_xilinx_devshell program-cli "$@"
+activate_xilinx program-cli "$@"
 
 project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"

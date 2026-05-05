@@ -1,4 +1,4 @@
-ensure_xilinx_devshell build-hw "$@"
+activate_xilinx build-hw "$@"
 
 project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
