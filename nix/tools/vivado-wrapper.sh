@@ -1,5 +1,12 @@
 set -euo pipefail
 
+host="$(hostname)"
+license_file="/share/xilinx/licenses/Xilinx_${host}.lic"
+license_exports=""
+if [ -f "$license_file" ]; then
+  license_exports="export XILINXD_LICENSE_FILE=$license_file; export XILINX_LICENSE_FILE=$license_file; export LM_LICENSE_FILE=$license_file;"
+fi
+
 preferred=""
 if [ -n "${QCOS_XILINX_VERSION:-}" ]; then
   preferred="${QCOS_XILINX_VERSION}"
@@ -49,9 +56,9 @@ for v in "$preferred" 2023.2 2025.1; do
   vivado_settings="$(find_vivado_settings "$v" 2>/dev/null || true)"
 
   if [ -n "$vivado_settings" ]; then
-    exec xilinx-shell -c "export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic; export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic; export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic; source $vivado_settings >/dev/null 2>&1 || true; exec $vivado_bin \"\$@\"" -- "$@"
+    exec xilinx-shell -c "$license_exports source $vivado_settings >/dev/null 2>&1 || true; exec $vivado_bin \"\$@\"" -- "$@"
   else
-    exec xilinx-shell -c "export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic; export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic; export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic; exec $vivado_bin \"\$@\"" -- "$@"
+    exec xilinx-shell -c "$license_exports exec $vivado_bin \"\$@\"" -- "$@"
   fi
 done
 

@@ -16,7 +16,7 @@ if [ ! -f "$ko_path" ]; then
   exit 1
 fi
 
-host="$(uname -a)"
+host="$(hostname)"
 mode="host"
 if [[ "$image_hint" == *"rdma"* ]] || [[ "$image_hint" == *"tcp"* ]]; then
   mode="network"

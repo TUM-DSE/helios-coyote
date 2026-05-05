@@ -1,4 +1,6 @@
-host="$(hostname -s 2>/dev/null || hostname)"
+host="$(hostname)"
+license_file="/share/xilinx/licenses/Xilinx_${host}.lic"
+
 export QCOS_NCURSES6_LIB="@NCURSES6_LIB@"
 
 resolve_vivado_root_by_version() {
@@ -129,10 +131,10 @@ setup_xilinx_env() {
   ln -sf "$(command -v make)" "$HOME/bin/gmake"
   export PATH="$HOME/bin:$PATH"
 
-  if [ -f /share/xilinx/licenses/Xilinx_rose.lic ]; then
-    export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
-    export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
-    export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+  if [ -f "$license_file" ]; then
+    export XILINXD_LICENSE_FILE="$license_file"
+    export XILINX_LICENSE_FILE="$license_file"
+    export LM_LICENSE_FILE="$license_file"
   fi
 
   export QCOS_XILINX_VERSION_ACTIVE="$version"
@@ -144,14 +146,14 @@ fi
 
 # License should be exported even when vivado is provided via wrapper and
 # setup_xilinx_env is not invoked.
-if [ -f /share/xilinx/licenses/Xilinx_rose.lic ]; then
-  export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
-  export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
-  export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+if [ -f "$license_file" ]; then
+  export XILINXD_LICENSE_FILE="$license_file"
+  export XILINX_LICENSE_FILE="$license_file"
+  export LM_LICENSE_FILE="$license_file"
 fi
 
 if ! check-xilinx-env >/dev/null 2>&1; then
-  if ! { [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1; }; then
+  if ! command -v xilinx-shell >/dev/null 2>&1; then
     echo "ERROR: cannot enter Xilinx env because required Xilinx tools are not available." >&2
     exit 1
   fi

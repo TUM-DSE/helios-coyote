@@ -70,8 +70,9 @@ resolve_kernel_build_dir() {
 }
 
 activate_xilinx() {
-  local host
-  host="$(hostname -s 2>/dev/null || hostname)"
+  local host license_file
+  host="$(hostname)"
+  license_file="/share/xilinx/licenses/Xilinx_${host}.lic"
 
   resolve_vivado_root_by_version() {
     local v="$1"
@@ -138,7 +139,7 @@ activate_xilinx() {
     return 1
   }
 
-  if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1 && [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
+  if command -v xilinx-shell >/dev/null 2>&1 && [ "${QCOS_IN_XILINX_SHELL:-0}" != "1" ]; then
     local script
     script="${BASH_SOURCE[1]:-$0}"
     local argv=()
@@ -205,10 +206,10 @@ activate_xilinx() {
     export PATH="$vivado_root/bin:$PATH"
   fi
 
-  if [ -f /share/xilinx/licenses/Xilinx_rose.lic ]; then
-    export XILINXD_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
-    export XILINX_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
-    export LM_LICENSE_FILE=/share/xilinx/licenses/Xilinx_rose.lic
+  if [ -f "$license_file" ]; then
+    export XILINXD_LICENSE_FILE="$license_file"
+    export XILINX_LICENSE_FILE="$license_file"
+    export LM_LICENSE_FILE="$license_file"
   fi
 
   hash -r 2>/dev/null || true
