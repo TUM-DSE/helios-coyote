@@ -70,23 +70,52 @@ set needle [string tolower [lindex $argv 1]]
 
 open_hw_manager
 connect_hw_server -url localhost:3121
-open_hw_target
+
+set tgts [get_hw_targets]
+if {[llength $tgts] == 0} {
+  puts "No hw targets found"
+  exit 3
+}
 
 set matches {}
-foreach d [get_hw_devices] {
-  set part [string tolower [get_property PART $d]]
-  puts "Found device: $d  PART=$part"
-  if {[string first $needle $part] >= 0} {
-    lappend matches $d
+set match_targets {}
+
+foreach t $tgts {
+  puts "Scanning target: $t"
+  set rc [catch {open_hw_target $t} open_msg]
+  if {$rc != 0} {
+    puts "Skipping target $t: $open_msg"
+    continue
   }
+
+  foreach d [get_hw_devices] {
+    set part [string tolower [get_property PART $d]]
+    puts "Found device: $d  PART=$part  TARGET=$t"
+    if {[string first $needle $part] >= 0} {
+      lappend matches $d
+      lappend match_targets $t
+    }
+  }
+
+  catch {close_hw_target $t}
 }
 
 if {[llength $matches] != 1} {
   puts "Expected exactly one device matching '$needle', got [llength $matches]"
+  for {set i 0} {$i < [llength $matches]} {incr i} {
+    puts "  match [expr {$i + 1}]: [lindex $matches $i] on [lindex $match_targets $i]"
+  }
   exit 2
 }
 
 set dev [lindex $matches 0]
+set tgt [lindex $match_targets 0]
+
+if {[catch {open_hw_target $tgt} open_msg] != 0} {
+  puts "Failed to reopen matching target $tgt: $open_msg"
+  exit 4
+}
+
 current_hw_device $dev
 refresh_hw_device $dev
 set_property PROGRAM.FILE $image $dev
@@ -94,7 +123,7 @@ program_hw_devices $dev
 refresh_hw_device $dev
 puts "OK: programmed $dev with $image"
 
-close_hw_target
+catch {close_hw_target $tgt}
 disconnect_hw_server
 close_hw_manager
 exit 0
