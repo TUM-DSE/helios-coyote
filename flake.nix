@@ -150,7 +150,10 @@
           vivado = pkgs.writeShellApplication {
             name = "vivado";
             runtimeInputs = [ pkgs.bash ];
-            text = builtins.readFile ./nix/tools/vivado-wrapper.sh;
+            text = builtins.replaceStrings
+              [ "@XILINX_WRAPPER_LIB@" ]
+              [ "${./nix/tools/xilinx-wrapper-lib.sh}" ]
+              (builtins.readFile ./nix/tools/vivado-wrapper.sh);
             meta = {
               description = "Run Vivado inside xilinx-shell.";
               mainProgram = "vivado";
@@ -161,7 +164,10 @@
           vitis_hls = pkgs.writeShellApplication {
             name = "vitis_hls";
             runtimeInputs = [ pkgs.bash ];
-            text = builtins.readFile ./nix/tools/vitis_hls-wrapper.sh;
+            text = builtins.replaceStrings
+              [ "@XILINX_WRAPPER_LIB@" ]
+              [ "${./nix/tools/xilinx-wrapper-lib.sh}" ]
+              (builtins.readFile ./nix/tools/vitis_hls-wrapper.sh);
             meta = {
               description = "Run Vitis HLS inside xilinx-shell.";
               mainProgram = "vitis_hls";
