@@ -23,27 +23,6 @@ if [ "$host" = "rose" ] && command -v xilinx-shell >/dev/null 2>&1; then
   fi
 fi
 
-# Provide wrappers so `nix develop .#xilinx -c vivado`/`vitis_hls` run inside
-# the real FHS Xilinx environment (needed because vendor scripts use /bin/bash).
-if command -v xilinx-shell >/dev/null 2>&1; then
-  wrap_dir="${TMPDIR:-/tmp}/qcos-xilinx-wrap-${USER}"
-  mkdir -p "$wrap_dir"
-
-  cat >"$wrap_dir/vivado" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-exec xilinx-shell -c 'exec /share/xilinx/Vivado/2023.2/bin/vivado "$@"' -- "$@"
-EOF
-
-  cat >"$wrap_dir/vitis_hls" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-exec xilinx-shell -c 'exec /share/xilinx/Vitis_HLS/2023.2/bin/vitis_hls "$@"' -- "$@"
-EOF
-
-  chmod +x "$wrap_dir/vivado" "$wrap_dir/vitis_hls"
-  export PATH="$wrap_dir:$PATH"
-fi
 
 if ! command -v vivado >/dev/null 2>&1; then
   if [ -d /share/xilinx/Vivado/2023.2 ] && [ -d /share/xilinx/Vitis_HLS/2023.2 ]; then

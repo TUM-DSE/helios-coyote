@@ -146,6 +146,34 @@
             body = builtins.readFile ./scripts/gen-verible-filelist.sh;
           };
 
+          vivado = pkgs.writeShellApplication {
+            name = "vivado";
+            runtimeInputs = [ pkgs.bash ];
+            text = ''
+              set -euo pipefail
+              exec xilinx-shell -c 'exec /share/xilinx/Vivado/2023.2/bin/vivado "$@"' -- "$@"
+            '';
+            meta = {
+              description = "Run Vivado inside xilinx-shell.";
+              mainProgram = "vivado";
+              platforms = platforms;
+            };
+          };
+
+          vitis_hls = pkgs.writeShellApplication {
+            name = "vitis_hls";
+            runtimeInputs = [ pkgs.bash ];
+            text = ''
+              set -euo pipefail
+              exec xilinx-shell -c 'exec /share/xilinx/Vitis_HLS/2023.2/bin/vitis_hls "$@"' -- "$@"
+            '';
+            meta = {
+              description = "Run Vitis HLS inside xilinx-shell.";
+              mainProgram = "vitis_hls";
+              platforms = platforms;
+            };
+          };
+
           all = [
             checkXilinxEnv
             build-hw
@@ -160,6 +188,8 @@
             set-hugepages
             reload-driver
             gen-verible-filelist
+            vivado
+            vitis_hls
           ];
         };
 
