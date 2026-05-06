@@ -108,12 +108,6 @@
             body = builtins.readFile ./nix/tools/check-xilinx-env.sh;
           };
 
-          build-driver = mkTool {
-            name = "build-driver";
-            description = "Build the packaged Coyote kernel driver for TARGET_PLATFORM (default: ultrascale_plus).";
-            body = builtins.readFile ./nix/tools/build-driver.sh;
-          };
-
           program-cli = mkTool {
             name = "program-cli";
             description = "Program FPGA via Vivado batch. Defaults to the packaged hardware output for the selected platform.";
@@ -182,7 +176,6 @@
 
           all = [
             checkXilinxEnv
-            build-driver
             program-cli
             deploy-hw
             unload-driver
@@ -599,7 +592,6 @@
             tools.checkXilinxEnv
             tools.program-cli
             tools.deploy-hw
-            tools.build-driver
             tools.unload-driver
             tools.hot-reset
             tools.insert-driver
@@ -634,7 +626,6 @@
         } // heliosHwPackages // coyoteDriverPackages;
 
         apps = {
-          build-driver = mkApp tools.build-driver "build-driver";
           program-cli = mkApp tools.program-cli "program-cli";
           deploy-hw = mkApp tools.deploy-hw "deploy-hw";
           unload-driver = mkApp tools.unload-driver "unload-driver";

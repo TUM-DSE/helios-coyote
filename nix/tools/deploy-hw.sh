@@ -194,7 +194,7 @@ if [ ! -f "$driver_ko" ]; then
   if [ -n "$default_driver_package" ]; then
     echo "Default driver package checked: $default_driver_package" >&2
   fi
-  echo "Build it first with: TARGET_PLATFORM=$TARGET_PLATFORM build-driver" >&2
+  echo "Build it first with: nix build .#${default_driver_package:-coyote-driver-<target-platform>-<host>}" >&2
   exit 1
 fi
 

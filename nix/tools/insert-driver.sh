@@ -17,7 +17,7 @@ if [ ! -f "$ko_path" ]; then
   if [ -n "$default_driver_package" ]; then
     echo "Default driver package checked: $default_driver_package" >&2
   fi
-  echo "Hint: pass an explicit .ko path, set COYOTE_DRIVER_PACKAGE=<package>, or run build-driver." >&2
+  echo "Hint: pass an explicit .ko path, set COYOTE_DRIVER_PACKAGE=<package>, or build the driver package with nix build .#coyote-driver-<target-platform>-<host>." >&2
   exit 1
 fi
 
