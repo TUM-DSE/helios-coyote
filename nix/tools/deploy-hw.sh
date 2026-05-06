@@ -64,16 +64,19 @@ if [ ! -f "$image" ]; then
   exit 1
 fi
 
-echo "[1/5] unloading driver"
+echo "[1/6] unloading driver"
 sudo unload-driver || true
 
-echo "[2/5] programming FPGA"
-PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
-
-echo "[3/5] hot reset"
+echo "[2/6] hot reset (pre-program)"
 hot-reset "$bdf"
 
-echo "[4/5] setting hugepages"
+echo "[3/6] programming FPGA"
+PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
+
+echo "[4/6] hot reset (post-program)"
+hot-reset "$bdf"
+
+echo "[5/6] setting hugepages"
 set-hugepages
 
 driver_platform="${TARGET_PLATFORM:-}"
@@ -95,7 +98,7 @@ if [ ! -f "$driver_ko" ]; then
   exit 1
 fi
 
-echo "[5/5] inserting driver ($driver_platform): $driver_ko"
+echo "[6/6] inserting driver ($driver_platform): $driver_ko"
 sudo insert-driver "$driver_ko" "$image"
 
 echo "Deploy complete."
