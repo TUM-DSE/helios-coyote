@@ -41,7 +41,6 @@ nix build .#helios-versal
 nix build .#helios-u280-static
 nix build .#helios-u280-app
 nix run .#vivado -- -version
-build-hw
 ```
 
 Or directly:
@@ -52,7 +51,6 @@ nix build .#helios-versal
 nix build .#helios-u280-static
 nix build .#helios-u280-app
 nix run .#vivado -- -version
-nix run .#build-hw
 ```
 
 `check-xilinx-env` is available inside `nix develop`.
@@ -88,9 +86,6 @@ Exposed command-style tools include:
 - `hw_server` (`nix run .#hw_server -- ...`)
 - `vitis_hls` (`nix run .#vitis_hls -- ...`)
 - `check-xilinx-env` (dev shell tool)
-- `build-hw`
-- `build-hw-static`
-- `build-hw-app`
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`)
 - `helios-versal` (build with `nix build .#helios-versal`)
@@ -106,12 +101,7 @@ Use `nix flake show` for the exact package/app outputs.
 
 ## Platform-Aware Build/Deploy Behavior
 
-`build-hw` is unified and platform-aware:
-
-- `FDEV_NAME=u280` (default): runs static+app flow (`build-hw-static` then `build-hw-app`).
-- other platforms (e.g. `v80`): runs the normal single-stage hardware build flow.
-
-`deploy-hw` is also platform-aware for default image selection:
+`deploy-hw` is platform-aware for default image selection:
 
 - `u280`: `${QCOS_BUILD_ROOT:-.build}/hw-u280-app/bitstreams/cyt_top.bit`
 - `v80`/Versal: `${QCOS_BUILD_ROOT:-.build}/hw-v80/bitstreams/cyt_top.pdi`
