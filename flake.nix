@@ -128,7 +128,7 @@
 
           hot-reset = mkTool {
             name = "hot-reset";
-            description = "Run PCIe hot reset flow: hot-reset [bdf]. Uses hot_reset.sh if available, otherwise PCI rescan.";
+            description = "Run a PCIe secondary-bus hot reset on the FPGA's upstream bridge: hot-reset [bdf].";
             body = builtins.readFile ./nix/tools/hot-reset.sh;
           };
 
