@@ -213,12 +213,12 @@ log_v "Driver module: $driver_ko"
 log_v "Timeouts: step=${step_timeout_s}s program=${program_timeout_s}s"
 log_vv "Program command: $program_cmd"
 
-run_step "[1/7] unloading driver" "$step_timeout_s" bash -lc 'sudo unload-driver || true'
+run_step "[1/7] unloading driver" "$step_timeout_s" unload-driver
 run_step "[2/7] hot reset (pre-program)" "$step_timeout_s" hot-reset "$bdf"
 run_step "[3/7] programming FPGA" "$program_timeout_s" env PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
 run_step "[4/7] hot reset (post-program)" "$step_timeout_s" hot-reset "$bdf"
 run_step "[5/7] setting hugepages" "$step_timeout_s" set-hugepages
-run_step "[6/7] inserting driver" "$step_timeout_s" sudo insert-driver "$driver_ko" "$image"
+run_step "[6/7] inserting driver" "$step_timeout_s" insert-driver "$driver_ko" "$image"
 
 echo "[7/7] PCIe driver binding"
 if [ "$verbosity" -ge 1 ]; then

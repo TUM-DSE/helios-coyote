@@ -46,6 +46,29 @@ fi
 require_cmd vivado
 require_cmd hw_server
 
+hw_server_pid=""
+vivado_pid=""
+tcl_file=""
+
+cleanup_program_cli() {
+  if [ -n "$vivado_pid" ] && kill -0 "$vivado_pid" 2>/dev/null; then
+    kill "$vivado_pid" 2>/dev/null || true
+    wait "$vivado_pid" 2>/dev/null || true
+  fi
+
+  if [ -n "$hw_server_pid" ] && kill -0 "$hw_server_pid" 2>/dev/null; then
+    kill "$hw_server_pid" 2>/dev/null || true
+    wait "$hw_server_pid" 2>/dev/null || true
+  fi
+
+  if [ -n "$tcl_file" ] && [ -f "$tcl_file" ]; then
+    rm -f "$tcl_file"
+  fi
+}
+
+trap cleanup_program_cli EXIT
+trap 'exit 130' INT TERM
+
 # Vivado and hw_server major versions must match. Restart any existing user-owned
 # hw_server so this invocation uses the shell-selected version.
 existing_hw_server_pids="$(pgrep -u "$(id -u)" -x hw_server || true)"
@@ -57,6 +80,7 @@ if [ -n "$existing_hw_server_pids" ]; then
 fi
 
 hw_server -s tcp::3121 >/tmp/hw_server.log 2>&1 &
+hw_server_pid="$!"
 sleep 2
 
 tcl_file="$(mktemp /tmp/coyote_program.XXXXXX.tcl)"
@@ -137,8 +161,18 @@ vivado_jou="$log_dir/program-${stamp}.jou"
 
 echo "Vivado log: $vivado_log"
 echo "Vivado journal: $vivado_jou"
-vivado -mode batch -log "$vivado_log" -journal "$vivado_jou" -source "$tcl_file" -tclargs "$image" "$part_hint"
-rm -f "$tcl_file"
+vivado -mode batch -log "$vivado_log" -journal "$vivado_jou" -source "$tcl_file" -tclargs "$image" "$part_hint" &
+vivado_pid="$!"
+
+set +e
+wait "$vivado_pid"
+vivado_rc=$?
+set -e
+vivado_pid=""
+
+if [ "$vivado_rc" -ne 0 ]; then
+  exit "$vivado_rc"
+fi
 
 echo
 echo "Programming finished. Next step (usually):"
