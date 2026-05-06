@@ -101,11 +101,12 @@ Use `nix flake show` for the exact package/app outputs.
 
 ## Platform-Aware Build/Deploy Behavior
 
-`deploy-hw` is platform-aware for default image selection:
+`program-cli` and `deploy-hw` default to packaged hardware outputs when no explicit image path is provided:
 
-- `u280`: `${QCOS_BUILD_ROOT:-.build}/hw-u280-app/bitstreams/cyt_top.bit`
-- `v80`/Versal: `${QCOS_BUILD_ROOT:-.build}/hw-v80/bitstreams/cyt_top.pdi`
-- other platforms: `${QCOS_BUILD_ROOT:-.build}/hw-<FDEV_NAME>/bitstreams/cyt_top.bit`
+- `u280`: `nix build .#helios-u280-app`
+- `v80`/Versal: `nix build .#helios-versal`
+
+You can still override the image explicitly with a positional argument or `FPGA_BITSTREAM=/path/to/image.{bit,pdi}`.
 
 ## Required Environment Variables
 
@@ -116,6 +117,7 @@ To avoid host-specific hardcoded defaults, deployment/programming requires expli
 
 Optional shared path variables:
 
+- `FPGA_PACKAGE`: overrides which flake package `program-cli` and `deploy-hw` use by default
 - `FPGA_BITSTREAM`: overrides default image path for `program-cli` and `deploy-hw` (`.bit` on UltraScale+, `.pdi` on Versal)
 - `FPGA_LTX`: probe file path (used by `xdb program`)
 

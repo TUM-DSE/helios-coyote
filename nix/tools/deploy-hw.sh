@@ -137,17 +137,14 @@ project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
 build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 
-case "$platform" in
-  u280)
-    default_image="$build_root/hw-$platform-app/bitstreams/cyt_top.bit"
-    ;;
-  v80|*v80*|versal|*versal*)
-    default_image="$build_root/hw-$platform/bitstreams/cyt_top.pdi"
-    ;;
-  *)
-    default_image="$build_root/hw-$platform/bitstreams/cyt_top.bit"
-    ;;
-esac
+default_package=""
+default_image=""
+if [ -z "$image_arg" ] && [ -z "${FPGA_BITSTREAM:-}" ]; then
+  default_package="$(resolve_fpga_package_name "$platform" 2>/dev/null || true)"
+  if [ -n "$default_package" ]; then
+    default_image="$(resolve_default_fpga_image_from_package "$platform" 2>/dev/null || true)"
+  fi
+fi
 
 image="${image_arg:-${FPGA_BITSTREAM:-$default_image}}"
 
@@ -161,7 +158,12 @@ if [ ! -f "$image" ] && [ -f "$project_root/$image" ]; then
 fi
 if [ ! -f "$image" ]; then
   echo "ERROR: bitstream not found: $image" >&2
-  echo "Default path checked: $default_image" >&2
+  if [ -n "$default_image" ]; then
+    echo "Default packaged image checked: $default_image" >&2
+  elif [ -n "$default_package" ]; then
+    echo "Default package checked: $default_package" >&2
+  fi
+  echo "Hint: pass an explicit image path, or set FPGA_BITSTREAM=/path/to/image.{bit,pdi}." >&2
   exit 1
 fi
 

@@ -15,6 +15,76 @@ resolve_project_root() {
   echo "$PWD"
 }
 
+resolve_flake_ref() {
+  local project_root
+
+  project_root="$(resolve_project_root)"
+  if [ -f "$project_root/flake.nix" ]; then
+    echo "$project_root"
+  else
+    echo "."
+  fi
+}
+
+default_fpga_package_for_platform() {
+  case "$1" in
+    v80|*v80*|versal|*versal*)
+      echo "helios-versal"
+      ;;
+    u280|*u280*|ultrascale|*ultrascale*)
+      echo "helios-u280-app"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+default_fpga_artifact_for_platform() {
+  case "$1" in
+    v80|*v80*|versal|*versal*)
+      echo "cyt_top.pdi"
+      ;;
+    *)
+      echo "cyt_top.bit"
+      ;;
+  esac
+}
+
+resolve_fpga_package_name() {
+  local platform="$1"
+
+  if [ -n "${FPGA_PACKAGE:-}" ]; then
+    echo "$FPGA_PACKAGE"
+    return 0
+  fi
+
+  if [ -n "${QCOS_FPGA_PACKAGE:-}" ]; then
+    echo "$QCOS_FPGA_PACKAGE"
+    return 0
+  fi
+
+  default_fpga_package_for_platform "$platform"
+}
+
+resolve_fpga_package_output() {
+  local platform="$1"
+  local flake_ref package
+
+  flake_ref="$(resolve_flake_ref)"
+  package="$(resolve_fpga_package_name "$platform")" || return 1
+  nix build --no-link --print-out-paths "$flake_ref#$package"
+}
+
+resolve_default_fpga_image_from_package() {
+  local platform="$1"
+  local package_out artifact
+
+  package_out="$(resolve_fpga_package_output "$platform")" || return 1
+  artifact="$(default_fpga_artifact_for_platform "$platform")"
+  echo "$package_out/bitstreams/$artifact"
+}
+
 activate_xilinx() {
   local cmd="$1"
   shift || true

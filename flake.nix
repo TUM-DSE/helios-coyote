@@ -116,13 +116,13 @@
 
           program-cli = mkTool {
             name = "program-cli";
-            description = "Program FPGA via Vivado batch. Default: .build/hw-<FDEV_NAME>/bitstreams/cyt_top.bit (FDEV_NAME=u280).";
+            description = "Program FPGA via Vivado batch. Defaults to the packaged hardware output for the selected platform.";
             body = builtins.readFile ./nix/tools/program-cli.sh;
           };
 
           deploy-hw = mkTool {
             name = "deploy-hw";
-            description = "Unload driver, program app bitstream, reset, set hugepages, and insert driver.";
+            description = "Unload driver, program the packaged hardware output or explicit image, reset, set hugepages, and insert driver.";
             body = builtins.readFile ./nix/tools/deploy-hw.sh;
           };
 
@@ -502,13 +502,7 @@
             export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
 
             export FPGA_BDF="''${FPGA_BDF:-}"
-
-            export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME/bitstreams"
-            if [ -d "$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams" ]; then
-              export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams"
-            fi
-            export FPGA_BITSTREAM="$FPGA_BITSTREAM_DIR/cyt_top.bit"
-            export FPGA_LTX="$FPGA_BITSTREAM_DIR/cyt_top.ltx"
+            export FPGA_PACKAGE="helios-u280-app"
           '';
 
         shellHookVersal = shellHookXilinx + "\n"
@@ -522,13 +516,7 @@
             export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
 
             export FPGA_BDF="''${FPGA_BDF:-}"
-
-            export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME/bitstreams"
-            if [ -d "$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams" ]; then
-              export FPGA_BITSTREAM_DIR="$QCOS_BUILD_ROOT/hw-$FDEV_NAME-app/bitstreams"
-            fi
-            export FPGA_BITSTREAM="$FPGA_BITSTREAM_DIR/cyt_top.pdi"
-            export FPGA_LTX="$FPGA_BITSTREAM_DIR/cyt_top.ltx"
+            export FPGA_PACKAGE="helios-versal"
           '';
       in
       {
