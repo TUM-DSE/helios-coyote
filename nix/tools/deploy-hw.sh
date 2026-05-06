@@ -1,5 +1,55 @@
 program_cmd="program-cli"
 image_arg=""
+verbosity=0
+
+log_v() {
+  [ "$verbosity" -ge 1 ] && echo "$@"
+}
+
+log_vv() {
+  [ "$verbosity" -ge 2 ] && echo "$@"
+}
+
+run_step() {
+  local label="$1"
+  shift
+
+  echo "$label"
+
+  if [ "$verbosity" -eq 0 ]; then
+    local out rc
+    set +e
+    out="$("$@" 2>&1)"
+    rc=$?
+    set -e
+    if [ "$rc" -ne 0 ]; then
+      echo "ERROR: step failed: $label" >&2
+      [ -n "$out" ] && printf '%s\n' "$out" >&2
+      echo "Hint: rerun with -v or -vv for more output." >&2
+      exit "$rc"
+    fi
+    return 0
+  fi
+
+  local rc
+  if [ "$verbosity" -ge 2 ]; then
+    set -x
+  fi
+
+  set +e
+  "$@"
+  rc=$?
+  set -e
+
+  if [ "$verbosity" -ge 2 ]; then
+    set +x
+  fi
+
+  if [ "$rc" -ne 0 ]; then
+    echo "ERROR: step failed: $label (exit $rc)" >&2
+    exit "$rc"
+  fi
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -11,8 +61,16 @@ while [ $# -gt 0 ]; do
       program_cmd="$2"
       shift 2
       ;;
+    -v|--verbose)
+      verbosity=1
+      shift
+      ;;
+    -vv|--very-verbose)
+      verbosity=2
+      shift
+      ;;
     -h|--help)
-      echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
+      echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
       exit 0
       ;;
     --*)
@@ -22,7 +80,7 @@ while [ $# -gt 0 ]; do
     *)
       if [ -n "$image_arg" ]; then
         echo "ERROR: too many positional arguments" >&2
-        echo "Usage: deploy-hw [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
+        echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
         exit 1
       fi
       image_arg="$1"
@@ -64,21 +122,6 @@ if [ ! -f "$image" ]; then
   exit 1
 fi
 
-echo "[1/6] unloading driver"
-sudo unload-driver || true
-
-echo "[2/6] hot reset (pre-program)"
-hot-reset "$bdf"
-
-echo "[3/6] programming FPGA"
-PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
-
-echo "[4/6] hot reset (post-program)"
-hot-reset "$bdf"
-
-echo "[5/6] setting hugepages"
-set-hugepages
-
 driver_platform="${TARGET_PLATFORM:-}"
 if [ -z "$driver_platform" ]; then
   case "$platform" in
@@ -98,17 +141,33 @@ if [ ! -f "$driver_ko" ]; then
   exit 1
 fi
 
-echo "[6/7] inserting driver ($driver_platform): $driver_ko"
-sudo insert-driver "$driver_ko" "$image"
-
 lspci_bdf="$bdf"
 if ! lspci -nnk -s "$lspci_bdf" >/dev/null 2>&1 && [[ "$lspci_bdf" != 0000:* ]]; then
   lspci_bdf="0000:$lspci_bdf"
 fi
 
+log_v "Deploy config: platform=$platform driver_platform=$driver_platform"
+log_v "Image: $image"
+log_v "BDF: $bdf"
+log_v "Driver module: $driver_ko"
+log_vv "Program command: $program_cmd"
+
+run_step "[1/7] unloading driver" bash -lc 'sudo unload-driver || true'
+run_step "[2/7] hot reset (pre-program)" hot-reset "$bdf"
+run_step "[3/7] programming FPGA" env PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
+run_step "[4/7] hot reset (post-program)" hot-reset "$bdf"
+run_step "[5/7] setting hugepages" set-hugepages
+run_step "[6/7] inserting driver" sudo insert-driver "$driver_ko" "$image"
+
 echo "[7/7] PCIe driver binding"
-if ! lspci -nnk -s "$lspci_bdf"; then
-  echo "WARNING: could not query lspci for $lspci_bdf" >&2
+if [ "$verbosity" -ge 1 ]; then
+  if ! lspci -nnk -s "$lspci_bdf"; then
+    echo "WARNING: could not query lspci for $lspci_bdf" >&2
+  fi
+else
+  if ! lspci -nnk -s "$lspci_bdf" >/dev/null 2>&1; then
+    echo "WARNING: could not query lspci for $lspci_bdf" >&2
+  fi
 fi
 
 echo "Deploy complete."
