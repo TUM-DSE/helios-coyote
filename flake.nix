@@ -223,11 +223,17 @@
             }
           else
             null;
-        driverKernel =
+        driverKernels =
           if pkgs.stdenv.hostPlatform.isx86_64 then
-            doctor-cluster-config.nixosConfigurations.rose.config.boot.kernelPackages.kernel
+            pkgs.lib.mapAttrs
+              (_hostName: hostCfg: hostCfg.config.boot.kernelPackages.kernel)
+              (pkgs.lib.filterAttrs (
+                hostName: hostCfg:
+                  hostCfg.pkgs.stdenv.hostPlatform.system == system
+                  && !(pkgs.lib.hasPrefix "install-iso-" hostName)
+              ) doctor-cluster-config.nixosConfigurations)
           else
-            null;
+            { };
 
         heliosHost = pkgs.stdenv.mkDerivation {
           pname = "helios-coyote-host";
@@ -461,6 +467,8 @@
         mkCoyoteDriverPackage =
           { pname
           , targetPlatform
+          , driverKernel
+          , hostName
           }:
           pkgs.stdenv.mkDerivation {
             inherit pname;
@@ -487,21 +495,35 @@
             '';
 
             meta = {
-              description = "Coyote kernel driver for ${targetPlatform} built against the rose host kernel";
+              description = "Coyote kernel driver for ${targetPlatform} built against the ${hostName} host kernel";
               platforms = [ "x86_64-linux" ];
             };
           };
 
-        coyoteDriverPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
-          coyote-driver-ultrascale_plus = mkCoyoteDriverPackage {
-            pname = "coyote-driver-ultrascale_plus";
-            targetPlatform = "ultrascale_plus";
-          };
-          coyote-driver-versal = mkCoyoteDriverPackage {
-            pname = "coyote-driver-versal";
-            targetPlatform = "versal";
-          };
-        };
+        coyoteDriverPackages =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            builtins.listToAttrs (
+              pkgs.lib.concatMap (
+                hostName:
+                  map
+                    (
+                      targetPlatform:
+                        let
+                          pname = "coyote-driver-${targetPlatform}-${hostName}";
+                        in {
+                          name = pname;
+                          value = mkCoyoteDriverPackage {
+                            inherit pname targetPlatform hostName;
+                            driverKernel = driverKernels.${hostName};
+                          };
+                        }
+                    )
+                    [ "ultrascale_plus" "versal" ]
+              )
+              (builtins.attrNames driverKernels)
+            )
+          else
+            { };
 
         shellPackages =
           (with pkgs; [
@@ -554,7 +576,6 @@
 
             export FPGA_BDF="''${FPGA_BDF:-}"
             export FPGA_PACKAGE="helios-u280-app"
-            export COYOTE_DRIVER_PACKAGE="coyote-driver-ultrascale_plus"
           '';
 
         shellHookVersal = shellHookXilinx + "\n"
@@ -570,7 +591,6 @@
 
             export FPGA_BDF="''${FPGA_BDF:-}"
             export FPGA_PACKAGE="helios-versal"
-            export COYOTE_DRIVER_PACKAGE="coyote-driver-versal"
           '';
       in
       {

@@ -85,13 +85,25 @@ resolve_default_fpga_image_from_package() {
   echo "$package_out/bitstreams/$artifact"
 }
 
+current_host_name() {
+  if [ -n "${COYOTE_HOST_NAME:-}" ]; then
+    echo "$COYOTE_HOST_NAME"
+    return 0
+  fi
+
+  hostname -s 2>/dev/null || hostname
+}
+
 default_driver_package_for_target_platform() {
+  local host
+
+  host="$(current_host_name)"
   case "$1" in
     versal)
-      echo "coyote-driver-versal"
+      echo "coyote-driver-versal-$host"
       ;;
     ultrascale_plus)
-      echo "coyote-driver-ultrascale_plus"
+      echo "coyote-driver-ultrascale_plus-$host"
       ;;
     *)
       return 1
