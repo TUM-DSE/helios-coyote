@@ -556,35 +556,53 @@
           [ "${tools.xilinxWrapperLib}" ]
           (builtins.readFile ./nix/tools/shellhook-xilinx.sh);
 
-        shellHookUltrascale = shellHookXilinx + "\n"
-          + ''
-            export QCOS_PLATFORM=ultrascale
-            export FDEV_NAME=u280
-            export TARGET_PLATFORM=ultrascale_plus
-            export QCOS_XILINX_VERSION=2023.2
-            export FPGA_PART_HINT=xcu280
+        mkPlatformShellHook =
+          { qcosPlatform
+          , fdevName
+          , targetPlatform
+          , xilinxVersion
+          , fpgaPartHint
+          , fpgaPackage
+          }:
+          shellHookXilinx + "\n"
+            + ''
+              export QCOS_PLATFORM=${qcosPlatform}
+              export FDEV_NAME=${fdevName}
+              export TARGET_PLATFORM=${targetPlatform}
+              export QCOS_XILINX_VERSION=${xilinxVersion}
+              export FPGA_PART_HINT=${fpgaPartHint}
 
-            qcos_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-            export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
+              qcos_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+              export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
 
-            export FPGA_BDF="''${FPGA_BDF:-}"
-            export FPGA_PACKAGE="helios-u280-app"
-          '';
+              export FPGA_BDF="''${FPGA_BDF:-}"
+              export FPGA_PACKAGE=${fpgaPackage}
+            '';
 
-        shellHookVersal = shellHookXilinx + "\n"
-          + ''
-            export QCOS_PLATFORM=versal
-            export FDEV_NAME=v80
-            export TARGET_PLATFORM=versal
-            export QCOS_XILINX_VERSION=2025.1
-            export FPGA_PART_HINT=xcv80
+        shellHookUltrascale = mkPlatformShellHook {
+          qcosPlatform = "ultrascale";
+          fdevName = "u280";
+          targetPlatform = "ultrascale_plus";
+          xilinxVersion = "2023.2";
+          fpgaPartHint = "xcu280";
+          fpgaPackage = "helios-u280-app";
+        };
 
-            qcos_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-            export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
+        shellHookVersal = mkPlatformShellHook {
+          qcosPlatform = "versal";
+          fdevName = "v80";
+          targetPlatform = "versal";
+          xilinxVersion = "2025.1";
+          fpgaPartHint = "xcv80";
+          fpgaPackage = "helios-versal";
+        };
 
-            export FPGA_BDF="''${FPGA_BDF:-}"
-            export FPGA_PACKAGE="helios-versal"
-          '';
+        xilinxDevShellPackages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
+
+        mkXilinxDevShell = shellHook: pkgs.mkShell {
+          packages = xilinxDevShellPackages;
+          shellHook = shellHook + "\n" + shellHookCommon;
+        };
       in
       {
         devShells.default = pkgs.mkShell {
@@ -602,21 +620,12 @@
           shellHook = shellHookCommon;
         };
 
-        devShells.ultrascale = pkgs.mkShell {
-          packages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
-          shellHook = shellHookUltrascale + "\n" + shellHookCommon;
-        };
+        devShells.ultrascale = mkXilinxDevShell shellHookUltrascale;
 
-        devShells.versal = pkgs.mkShell {
-          packages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
-          shellHook = shellHookVersal + "\n" + shellHookCommon;
-        };
+        devShells.versal = mkXilinxDevShell shellHookVersal;
 
         # Backward-compatible alias; prefer .#ultrascale or .#versal.
-        devShells.xilinx = pkgs.mkShell {
-          packages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
-          shellHook = shellHookUltrascale + "\n" + shellHookCommon;
-        };
+        devShells.xilinx = mkXilinxDevShell shellHookUltrascale;
 
         packages = {
           helios-host = heliosHost;

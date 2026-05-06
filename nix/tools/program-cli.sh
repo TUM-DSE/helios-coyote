@@ -181,13 +181,16 @@ fi
 
 echo
 
-default_driver_package="$(resolve_driver_package_name "${TARGET_PLATFORM:-ultrascale_plus}" 2>/dev/null || true)"
-default_driver_ko="$(resolve_default_driver_ko_from_package "${TARGET_PLATFORM:-ultrascale_plus}" 2>/dev/null || true)"
+target_platform="$(resolve_target_platform 2>/dev/null || true)"
+default_driver_ko=""
+if [ -n "$target_platform" ]; then
+  default_driver_ko="$(resolve_default_driver_ko_from_package "$target_platform" 2>/dev/null || true)"
+fi
 
 echo "Programming finished. Next step (usually):"
 echo "  echo 1 | sudo tee /sys/bus/pci/rescan"
 if [ -n "$default_driver_ko" ]; then
-  echo "  sudo insmod $default_driver_ko"
-elif [ -n "$default_driver_package" ]; then
-  echo "  # build driver package: $default_driver_package"
+  echo "  insert-driver $default_driver_ko $image"
+elif [ -n "$target_platform" ]; then
+  echo "  # build driver package: $(driver_build_hint_for_target_platform "$target_platform")"
 fi

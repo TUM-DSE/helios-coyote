@@ -59,7 +59,7 @@ nix run .#vivado -- -version
 
 `compile_commands.json` is maintained from `${QCOS_BUILD_ROOT:-.build}/sw/compile_commands.json`.
 
-You can relocate all build outputs (sw/hw/driver) by setting `QCOS_BUILD_ROOT`, e.g. `export QCOS_BUILD_ROOT=/scratch/theo/helios-coyote-build`.
+`QCOS_BUILD_ROOT` controls mutable local outputs such as the auto-configured `sw` build tree and tool logs, e.g. `export QCOS_BUILD_ROOT=/scratch/theo/helios-coyote-build`.
 
 `verible.filelist` is auto-maintained from tracked HDL sources via `scripts/gen-verible-filelist.sh` (disable with `QCOS_SKIP_AUTO_VERIBLE_FILELIST=1`).
 
@@ -108,6 +108,8 @@ Use `nix flake show` for the exact package/app outputs.
 - `v80`/Versal: `nix build .#helios-versal`
 
 You can still override the image explicitly with a positional argument or `FPGA_BITSTREAM=/path/to/image.{bit,pdi}`.
+
+`insert-driver`, `reload-driver`, and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`.
 
 ## Required Environment Variables
 

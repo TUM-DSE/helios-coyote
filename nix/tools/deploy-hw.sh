@@ -180,20 +180,21 @@ case "$program_timeout_s" in
     ;;
 esac
 
-if [ -z "${TARGET_PLATFORM:-}" ]; then
-  echo "ERROR: TARGET_PLATFORM is required (e.g. versal or ultrascale_plus)." >&2
+target_platform="$(resolve_target_platform 2>/dev/null || true)"
+if [ -z "$target_platform" ]; then
+  echo "ERROR: could not determine TARGET_PLATFORM. Set TARGET_PLATFORM explicitly or use a platform devshell." >&2
   exit 1
 fi
 
-default_driver_package="$(resolve_driver_package_name "$TARGET_PLATFORM" 2>/dev/null || true)"
-driver_ko="$(resolve_default_driver_ko_from_package "$TARGET_PLATFORM" 2>/dev/null || true)"
+default_driver_package="$(resolve_driver_package_name "$target_platform" 2>/dev/null || true)"
+driver_ko="$(resolve_default_driver_ko_from_package "$target_platform" 2>/dev/null || true)"
 
 if [ ! -f "$driver_ko" ]; then
   echo "ERROR: expected driver module not found: $driver_ko" >&2
   if [ -n "$default_driver_package" ]; then
     echo "Default driver package checked: $default_driver_package" >&2
   fi
-  echo "Build it first with: nix build .#${default_driver_package:-coyote-driver-<target-platform>-<host>}" >&2
+  echo "Build it first with: $(driver_build_hint_for_target_platform "$target_platform")" >&2
   exit 1
 fi
 
@@ -206,7 +207,7 @@ if [ "${#program_cmd_argv[@]}" -eq 0 ] || [ -z "${program_cmd_argv[0]}" ]; then
   exit 1
 fi
 
-log_v "Deploy config: platform=$platform driver platform=$TARGET_PLATFORM"
+log_v "Deploy config: platform=$platform driver platform=$target_platform"
 log_v "Image: $image"
 log_v "BDF: $FPGA_BDF"
 log_v "Driver module: $driver_ko"
@@ -218,5 +219,5 @@ run_step "[2/7] hot reset (pre-program)" "$step_timeout_s" hot-reset
 run_step "[3/7] programming FPGA" "$program_timeout_s" "${program_cmd_argv[@]}" "$image"
 run_step "[4/7] hot reset (post-program)" "$step_timeout_s" hot-reset
 run_step "[5/7] setting hugepages" "$step_timeout_s" set-hugepages
-run_step "[6/7] inserting driver" "$step_timeout_s" insert-driver
+run_step "[6/7] inserting driver" "$step_timeout_s" insert-driver "$driver_ko" "$image"
 echo "[7/7] complete."
