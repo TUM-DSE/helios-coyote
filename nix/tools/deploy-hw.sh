@@ -114,7 +114,7 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     -h|--help)
-      echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--timeout <sec>] [--program-timeout <sec>] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
+      echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--timeout <sec>] [--program-timeout <sec>] [--program-cmd '<cmd ...>'] [image.bit|image.pdi]" >&2
       exit 0
       ;;
     --*)
@@ -124,7 +124,7 @@ while [ $# -gt 0 ]; do
     *)
       if [ -n "$image_arg" ]; then
         echo "ERROR: too many positional arguments" >&2
-        echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--timeout <sec>] [--program-timeout <sec>] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
+        echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--timeout <sec>] [--program-timeout <sec>] [--program-cmd '<cmd ...>'] [image.bit|image.pdi]" >&2
         exit 1
       fi
       image_arg="$1"
@@ -150,9 +150,8 @@ case "$platform" in
 esac
 
 image="${image_arg:-${FPGA_BITSTREAM:-$default_image}}"
-bdf="${FPGA_BDF:-}"
 
-if [ -z "$bdf" ]; then
+if [ -z "${FPGA_BDF:-}" ]; then
   echo "ERROR: FPGA_BDF is required (set it to your device BDF)." >&2
   exit 1
 fi
@@ -180,55 +179,42 @@ case "$program_timeout_s" in
     ;;
 esac
 
-driver_platform="${TARGET_PLATFORM:-}"
-if [ -z "$driver_platform" ]; then
-  case "$platform" in
-    v80|*v80*|versal|*versal*) driver_platform="versal" ;;
-    *) driver_platform="ultrascale_plus" ;;
-  esac
+if [ -z "${TARGET_PLATFORM:-}" ]; then
+  echo "ERROR: TARGET_PLATFORM is required (e.g. versal or ultrascale_plus)." >&2
+  exit 1
 fi
 
 driver_ko="$COYOTE_ROOT/driver/build/coyote_driver.ko"
 if [[ "$COYOTE_ROOT" == /nix/store/* ]]; then
-  driver_ko="$build_root/driver-$driver_platform/build/coyote_driver.ko"
+  driver_ko="$build_root/driver-$TARGET_PLATFORM/build/coyote_driver.ko"
 fi
 
 if [ ! -f "$driver_ko" ]; then
   echo "ERROR: expected driver module not found: $driver_ko" >&2
-  echo "Build it first with: TARGET_PLATFORM=$driver_platform build-driver" >&2
+  echo "Build it first with: TARGET_PLATFORM=$TARGET_PLATFORM build-driver" >&2
   exit 1
 fi
 
-lspci_bdf="$bdf"
-if ! lspci -nnk -s "$lspci_bdf" >/dev/null 2>&1; then
-  if [[ "$lspci_bdf" != 0000:* ]]; then
-    lspci_bdf="0000:$lspci_bdf"
-  fi
+program_cmd_argv=()
+# Split --program-cmd into argv without using a shell wrapper.
+# Example: --program-cmd "program-cli --flag value"
+read -r -a program_cmd_argv <<< "$program_cmd"
+if [ "${#program_cmd_argv[@]}" -eq 0 ] || [ -z "${program_cmd_argv[0]}" ]; then
+  echo "ERROR: --program-cmd resolved to an empty command." >&2
+  exit 1
 fi
 
-log_v "Deploy config: platform=$platform driver_platform=$driver_platform"
+log_v "Deploy config: platform=$platform driver platform=$TARGET_PLATFORM"
 log_v "Image: $image"
-log_v "BDF: $bdf"
+log_v "BDF: $FPGA_BDF"
 log_v "Driver module: $driver_ko"
 log_v "Timeouts: step=${step_timeout_s}s program=${program_timeout_s}s"
-log_vv "Program command: $program_cmd"
+log_vv "Program command: ${program_cmd_argv[*]}"
 
 run_step "[1/7] unloading driver" "$step_timeout_s" unload-driver
-run_step "[2/7] hot reset (pre-program)" "$step_timeout_s" hot-reset "$bdf"
-run_step "[3/7] programming FPGA" "$program_timeout_s" env PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
-run_step "[4/7] hot reset (post-program)" "$step_timeout_s" hot-reset "$bdf"
+run_step "[2/7] hot reset (pre-program)" "$step_timeout_s" hot-reset
+run_step "[3/7] programming FPGA" "$program_timeout_s" "${program_cmd_argv[@]}" "$image"
+run_step "[4/7] hot reset (post-program)" "$step_timeout_s" hot-reset
 run_step "[5/7] setting hugepages" "$step_timeout_s" set-hugepages
-run_step "[6/7] inserting driver" "$step_timeout_s" insert-driver "$driver_ko" "$image"
-
-echo "[7/7] PCIe driver binding"
-if [ "$verbosity" -ge 1 ]; then
-  if ! lspci -nnk -s "$lspci_bdf"; then
-    echo "WARNING: could not query lspci for $lspci_bdf" >&2
-  fi
-else
-  if ! lspci -nnk -s "$lspci_bdf" >/dev/null 2>&1; then
-    echo "WARNING: could not query lspci for $lspci_bdf" >&2
-  fi
-fi
-
-echo "Deploy complete."
+run_step "[6/7] inserting driver" "$step_timeout_s" insert-driver
+echo "[7/7] complete."
