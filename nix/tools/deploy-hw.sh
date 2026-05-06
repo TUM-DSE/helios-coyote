@@ -98,7 +98,17 @@ if [ ! -f "$driver_ko" ]; then
   exit 1
 fi
 
-echo "[6/6] inserting driver ($driver_platform): $driver_ko"
+echo "[6/7] inserting driver ($driver_platform): $driver_ko"
 sudo insert-driver "$driver_ko" "$image"
+
+lspci_bdf="$bdf"
+if ! lspci -nnk -s "$lspci_bdf" >/dev/null 2>&1 && [[ "$lspci_bdf" != 0000:* ]]; then
+  lspci_bdf="0000:$lspci_bdf"
+fi
+
+echo "[7/7] PCIe driver binding"
+if ! lspci -nnk -s "$lspci_bdf"; then
+  echo "WARNING: could not query lspci for $lspci_bdf" >&2
+fi
 
 echo "Deploy complete."
