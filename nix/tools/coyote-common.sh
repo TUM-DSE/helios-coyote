@@ -85,6 +85,53 @@ resolve_default_fpga_image_from_package() {
   echo "$package_out/bitstreams/$artifact"
 }
 
+default_driver_package_for_target_platform() {
+  case "$1" in
+    versal)
+      echo "coyote-driver-versal"
+      ;;
+    ultrascale_plus)
+      echo "coyote-driver-ultrascale_plus"
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+resolve_driver_package_name() {
+  local target_platform="$1"
+
+  if [ -n "${COYOTE_DRIVER_PACKAGE:-}" ]; then
+    echo "$COYOTE_DRIVER_PACKAGE"
+    return 0
+  fi
+
+  if [ -n "${QCOS_DRIVER_PACKAGE:-}" ]; then
+    echo "$QCOS_DRIVER_PACKAGE"
+    return 0
+  fi
+
+  default_driver_package_for_target_platform "$target_platform"
+}
+
+resolve_driver_package_output() {
+  local target_platform="$1"
+  local flake_ref package
+
+  flake_ref="$(resolve_flake_ref)"
+  package="$(resolve_driver_package_name "$target_platform")" || return 1
+  nix build --no-link --print-out-paths "$flake_ref#$package"
+}
+
+resolve_default_driver_ko_from_package() {
+  local target_platform="$1"
+  local package_out
+
+  package_out="$(resolve_driver_package_output "$target_platform")" || return 1
+  echo "$package_out/coyote_driver.ko"
+}
+
 activate_xilinx() {
   local cmd="$1"
   shift || true

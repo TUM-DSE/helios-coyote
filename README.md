@@ -91,6 +91,8 @@ Exposed command-style tools include:
 - `helios-versal` (build with `nix build .#helios-versal`)
 - `helios-u280-static` (build with `nix build .#helios-u280-static`)
 - `helios-u280-app` (build with `nix build .#helios-u280-app`)
+- `coyote-driver-ultrascale_plus` (build with `nix build .#coyote-driver-ultrascale_plus`)
+- `coyote-driver-versal` (build with `nix build .#coyote-driver-versal`)
 - `build-driver`
 - `program-cli`
 - `hot-reset`
@@ -118,6 +120,7 @@ To avoid host-specific hardcoded defaults, deployment/programming requires expli
 Optional shared path variables:
 
 - `FPGA_PACKAGE`: overrides which flake package `program-cli` and `deploy-hw` use by default
+- `COYOTE_DRIVER_PACKAGE`: overrides which flake package provides the default driver module for `build-driver`, `insert-driver`, `reload-driver`, and `deploy-hw`
 - `FPGA_BITSTREAM`: overrides default image path for `program-cli` and `deploy-hw` (`.bit` on UltraScale+, `.pdi` on Versal)
 - `FPGA_LTX`: probe file path (used by `xdb program`)
 

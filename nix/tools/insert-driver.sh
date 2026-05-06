@@ -1,18 +1,23 @@
-project_root="$(resolve_project_root)"
 platform="${TARGET_PLATFORM:-ultrascale_plus}"
-build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 
-ko_path="$COYOTE_ROOT/driver/build/coyote_driver.ko"
-if [[ "$COYOTE_ROOT" == /nix/store/* ]]; then
-  ko_path="$build_root/driver-$platform/build/coyote_driver.ko"
-fi
+default_driver_package=""
+ko_path=""
 if [ $# -ge 1 ]; then
   ko_path="$1"
+else
+  default_driver_package="$(resolve_driver_package_name "$platform" 2>/dev/null || true)"
+  if [ -n "$default_driver_package" ]; then
+    ko_path="$(resolve_default_driver_ko_from_package "$platform" 2>/dev/null || true)"
+  fi
 fi
 
 image_hint="${2:-${IMAGE_HINT:-}}"
 if [ ! -f "$ko_path" ]; then
   echo "ERROR: driver module not found: $ko_path" >&2
+  if [ -n "$default_driver_package" ]; then
+    echo "Default driver package checked: $default_driver_package" >&2
+  fi
+  echo "Hint: pass an explicit .ko path, set COYOTE_DRIVER_PACKAGE=<package>, or run build-driver." >&2
   exit 1
 fi
 

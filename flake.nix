@@ -110,7 +110,7 @@
 
           build-driver = mkTool {
             name = "build-driver";
-            description = "Build U280 kernel driver (TARGET_PLATFORM=ultrascale_plus) with auto KERNELDIR detection.";
+            description = "Build the packaged Coyote kernel driver for TARGET_PLATFORM (default: ultrascale_plus).";
             body = builtins.readFile ./nix/tools/build-driver.sh;
           };
 
@@ -221,6 +221,11 @@
               xilinxName = "xilinx-shell";
               runScript = "bash";
             }
+          else
+            null;
+        driverKernel =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            doctor-cluster-config.nixosConfigurations.rose.config.boot.kernelPackages.kernel
           else
             null;
 
@@ -453,6 +458,51 @@
           }
         );
 
+        mkCoyoteDriverPackage =
+          { pname
+          , targetPlatform
+          }:
+          pkgs.stdenv.mkDerivation {
+            inherit pname;
+            version = "0.1.0";
+            src = coyote + "/driver";
+
+            nativeBuildInputs = driverKernel.moduleBuildDependencies;
+            dontConfigure = true;
+            dontFixup = true;
+            dontStrip = true;
+            enableParallelBuilding = true;
+
+            buildPhase = ''
+              runHook preBuild
+              make TARGET_PLATFORM=${targetPlatform} KERNELDIR=${driverKernel.dev}/lib/modules/${driverKernel.modDirVersion}/build -j "$NIX_BUILD_CORES"
+              runHook postBuild
+            '';
+
+            installPhase = ''
+              runHook preInstall
+              install -Dm0644 build/coyote_driver.ko "$out/lib/modules/${driverKernel.modDirVersion}/extra/coyote_driver.ko"
+              ln -s "lib/modules/${driverKernel.modDirVersion}/extra/coyote_driver.ko" "$out/coyote_driver.ko"
+              runHook postInstall
+            '';
+
+            meta = {
+              description = "Coyote kernel driver for ${targetPlatform} built against the rose host kernel";
+              platforms = [ "x86_64-linux" ];
+            };
+          };
+
+        coyoteDriverPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
+          coyote-driver-ultrascale_plus = mkCoyoteDriverPackage {
+            pname = "coyote-driver-ultrascale_plus";
+            targetPlatform = "ultrascale_plus";
+          };
+          coyote-driver-versal = mkCoyoteDriverPackage {
+            pname = "coyote-driver-versal";
+            targetPlatform = "versal";
+          };
+        };
+
         shellPackages =
           (with pkgs; [
             bash
@@ -495,6 +545,7 @@
           + ''
             export QCOS_PLATFORM=ultrascale
             export FDEV_NAME=u280
+            export TARGET_PLATFORM=ultrascale_plus
             export QCOS_XILINX_VERSION=2023.2
             export FPGA_PART_HINT=xcu280
 
@@ -503,12 +554,14 @@
 
             export FPGA_BDF="''${FPGA_BDF:-}"
             export FPGA_PACKAGE="helios-u280-app"
+            export COYOTE_DRIVER_PACKAGE="coyote-driver-ultrascale_plus"
           '';
 
         shellHookVersal = shellHookXilinx + "\n"
           + ''
             export QCOS_PLATFORM=versal
             export FDEV_NAME=v80
+            export TARGET_PLATFORM=versal
             export QCOS_XILINX_VERSION=2025.1
             export FPGA_PART_HINT=xcv80
 
@@ -517,6 +570,7 @@
 
             export FPGA_BDF="''${FPGA_BDF:-}"
             export FPGA_PACKAGE="helios-versal"
+            export COYOTE_DRIVER_PACKAGE="coyote-driver-versal"
           '';
       in
       {
@@ -557,7 +611,7 @@
           vivado = tools.vivado;
           hw_server = tools.hw_server;
           vitis_hls = tools.vitis_hls;
-        } // heliosHwPackages;
+        } // heliosHwPackages // coyoteDriverPackages;
 
         apps = {
           build-driver = mkApp tools.build-driver "build-driver";

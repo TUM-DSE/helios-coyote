@@ -186,13 +186,14 @@ if [ -z "${TARGET_PLATFORM:-}" ]; then
   exit 1
 fi
 
-driver_ko="$COYOTE_ROOT/driver/build/coyote_driver.ko"
-if [[ "$COYOTE_ROOT" == /nix/store/* ]]; then
-  driver_ko="$build_root/driver-$TARGET_PLATFORM/build/coyote_driver.ko"
-fi
+default_driver_package="$(resolve_driver_package_name "$TARGET_PLATFORM" 2>/dev/null || true)"
+driver_ko="$(resolve_default_driver_ko_from_package "$TARGET_PLATFORM" 2>/dev/null || true)"
 
 if [ ! -f "$driver_ko" ]; then
   echo "ERROR: expected driver module not found: $driver_ko" >&2
+  if [ -n "$default_driver_package" ]; then
+    echo "Default driver package checked: $default_driver_package" >&2
+  fi
   echo "Build it first with: TARGET_PLATFORM=$TARGET_PLATFORM build-driver" >&2
   exit 1
 fi

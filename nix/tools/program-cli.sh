@@ -180,6 +180,14 @@ if [ "$vivado_rc" -ne 0 ]; then
 fi
 
 echo
+
+default_driver_package="$(resolve_driver_package_name "${TARGET_PLATFORM:-ultrascale_plus}" 2>/dev/null || true)"
+default_driver_ko="$(resolve_default_driver_ko_from_package "${TARGET_PLATFORM:-ultrascale_plus}" 2>/dev/null || true)"
+
 echo "Programming finished. Next step (usually):"
 echo "  echo 1 | sudo tee /sys/bus/pci/rescan"
-echo "  sudo insmod $COYOTE_ROOT/driver/build/coyote_driver.ko"
+if [ -n "$default_driver_ko" ]; then
+  echo "  sudo insmod $default_driver_ko"
+elif [ -n "$default_driver_package" ]; then
+  echo "  # build driver package: $default_driver_package"
+fi
