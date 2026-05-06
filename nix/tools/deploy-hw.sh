@@ -135,7 +135,6 @@ done
 
 project_root="$(resolve_project_root)"
 platform="${FDEV_NAME:-u280}"
-build_root="${QCOS_BUILD_ROOT:-$project_root/.build}"
 
 default_package=""
 default_image=""
