@@ -5,11 +5,17 @@ step_timeout_s=120
 program_timeout_s=3600
 
 log_v() {
-  [ "$verbosity" -ge 1 ] && echo "$@"
+  if [ "$verbosity" -ge 1 ]; then
+    echo "$@"
+  fi
+  return 0
 }
 
 log_vv() {
-  [ "$verbosity" -ge 2 ] && echo "$@"
+  if [ "$verbosity" -ge 2 ]; then
+    echo "$@"
+  fi
+  return 0
 }
 
 run_with_timeout() {
@@ -194,8 +200,10 @@ if [ ! -f "$driver_ko" ]; then
 fi
 
 lspci_bdf="$bdf"
-if ! lspci -nnk -s "$lspci_bdf" >/dev/null 2>&1 && [[ "$lspci_bdf" != 0000:* ]]; then
-  lspci_bdf="0000:$lspci_bdf"
+if ! lspci -nnk -s "$lspci_bdf" >/dev/null 2>&1; then
+  if [[ "$lspci_bdf" != 0000:* ]]; then
+    lspci_bdf="0000:$lspci_bdf"
+  fi
 fi
 
 log_v "Deploy config: platform=$platform driver_platform=$driver_platform"
