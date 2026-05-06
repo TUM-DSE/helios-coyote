@@ -44,8 +44,13 @@ logic helios_input_valid;
 logic helios_input_ready;
 logic [7:0] helios_input_data;
 
+// Advance across all byte lanes in the captured AXIS word.
+// If a lane is masked out by tkeep, skip it without waiting for downstream ready.
+wire rx_lane_accepted = rx_active && (!rx_have_byte || helios_input_ready);
+wire rx_lane_last = (rx_idx == AXIS_BYTES-1);
+
 always_comb begin
-    axis_in.tready = ~rx_active || (rx_idx == AXIS_BYTES-1 && helios_input_ready && helios_input_valid);
+    axis_in.tready = !rx_active || (rx_lane_accepted && rx_lane_last);
 end
 
 always_ff @(posedge aclk) begin
@@ -60,11 +65,13 @@ always_ff @(posedge aclk) begin
             rx_keep <= axis_in.tkeep;
             rx_idx <= '0;
             rx_active <= 1'b1;
-        end else if (rx_active && helios_input_valid && helios_input_ready) begin
-            if (rx_idx == AXIS_BYTES-1) begin
+        end else if (rx_lane_accepted) begin
+            if (rx_lane_last) begin
                 rx_active <= 1'b0;
+                rx_idx <= '0;
+            end else begin
+                rx_idx <= rx_idx + 1'b1;
             end
-            rx_idx <= rx_idx + 1'b1;
         end
     end
 end
