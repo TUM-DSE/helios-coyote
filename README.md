@@ -19,6 +19,7 @@ The project is currently bootstrapped from Coyote `examples/01_hello_world` and 
 - Nix with flakes enabled
 - Linux host
 - Access to cluster Xilinx environment (`xilinx-shell`) for hardware flows
+- Vendor tools and licenses available under `/share/xilinx`
 
 ## Quick Start
 
@@ -36,6 +37,7 @@ nix flake show
 # common commands
 check-xilinx-env
 nix build .#helios-host
+nix run .#vivado -- -version
 build-hw
 ```
 
@@ -43,6 +45,7 @@ Or directly:
 
 ```bash
 nix build .#helios-host
+nix run .#vivado -- -version
 nix run .#build-hw
 ```
 
@@ -75,6 +78,9 @@ Exposed command-style tools include:
 
 - `xdb` (from the standalone `fpgas/xdb` toolkit, available in `nix develop`)
 
+- `vivado` (`nix run .#vivado -- ...`)
+- `hw_server` (`nix run .#hw_server -- ...`)
+- `vitis_hls` (`nix run .#vitis_hls -- ...`)
 - `check-xilinx-env` (dev shell tool)
 - `build-hw`
 - `build-hw-static`

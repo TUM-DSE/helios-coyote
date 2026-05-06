@@ -61,13 +61,8 @@ while IFS= read -r v; do
     continue
   fi
 
-  vivado_settings="$(qcos_find_vivado_settings "$v" 2>/dev/null || true)"
   if [ -n "$hls_bin" ]; then
-    if [ -n "$vivado_settings" ]; then
-      qcos_exec_in_xilinx_shell "source $vivado_settings >/dev/null 2>&1 || true; exec $hls_bin \"\$@\"" "$@"
-    else
-      qcos_exec_in_xilinx_shell "exec $hls_bin \"\$@\"" "$@"
-    fi
+    qcos_exec_xilinx_tool "$v" "$hls_bin" "$@"
   fi
 
   mapped_args=()
@@ -75,12 +70,9 @@ while IFS= read -r v; do
     mapped_args+=("$x")
   done < <(normalize_args_for_vitis_run "$@")
 
-  if [ -n "$vivado_settings" ]; then
-    qcos_exec_in_xilinx_shell "source $vivado_settings >/dev/null 2>&1 || true; exec $vitis_run_bin --mode hls \"\$@\"" "${mapped_args[@]}"
-  else
-    qcos_exec_in_xilinx_shell "exec $vitis_run_bin --mode hls \"\$@\"" "${mapped_args[@]}"
-  fi
+  q_vitis_run_bin="$(qcos_shell_quote "$vitis_run_bin")"
+  qcos_exec_xilinx_shell_command "$v" "exec $q_vitis_run_bin --mode hls \"\$@\"" "${mapped_args[@]}"
 done < <(qcos_xilinx_versions)
 
-echo "vitis_hls not found under /share/xilinx" >&2
+echo "vitis_hls not found under $(qcos_xilinx_share_root)" >&2
 exit 1

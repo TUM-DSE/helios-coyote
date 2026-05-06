@@ -22,6 +22,12 @@
         }:
         let
           common = ./nix/tools/coyote-common.sh;
+          xilinxWrapperLib = pkgs.writeText "xilinx-wrapper-lib.sh" (
+            builtins.replaceStrings
+              [ "@NCURSES6_LIB@" "@XILINX_SHARE_ROOT@" ]
+              [ "${pkgs.ncurses6}/lib/libtinfo.so.6" "/share/xilinx" ]
+              (builtins.readFile ./nix/tools/xilinx-wrapper-lib.sh)
+          );
 
           mkTool =
             { name
@@ -67,8 +73,34 @@
                 platforms = platforms;
               };
             };
+
+          mkXilinxWrapper =
+            { name
+            , description
+            , script
+            }:
+            pkgs.writeShellApplication {
+              inherit name;
+              inheritPath = true;
+              runtimeInputs = with pkgs; [
+                bash
+                coreutils
+                gawk
+                inetutils
+              ];
+              text = builtins.replaceStrings
+                [ "@XILINX_WRAPPER_LIB@" ]
+                [ "${xilinxWrapperLib}" ]
+                (builtins.readFile script);
+              meta = {
+                description = description;
+                mainProgram = name;
+                platforms = platforms;
+              };
+            };
         in
         rec {
+          inherit xilinxWrapperLib;
           checkXilinxEnv = mkTool {
             name = "check-xilinx-env";
             description = "Print environment and FPGA checks (Vivado, hugepages, PCI devices).";
@@ -147,46 +179,22 @@
             body = builtins.readFile ./scripts/gen-verible-filelist.sh;
           };
 
-          vivado = pkgs.writeShellApplication {
+          vivado = mkXilinxWrapper {
             name = "vivado";
-            runtimeInputs = [ pkgs.bash ];
-            text = builtins.replaceStrings
-              [ "@XILINX_WRAPPER_LIB@" ]
-              [ "${./nix/tools/xilinx-wrapper-lib.sh}" ]
-              (builtins.readFile ./nix/tools/vivado-wrapper.sh);
-            meta = {
-              description = "Run Vivado inside xilinx-shell.";
-              mainProgram = "vivado";
-              platforms = platforms;
-            };
+            description = "Run Vivado inside xilinx-shell.";
+            script = ./nix/tools/vivado-wrapper.sh;
           };
 
-          hw_server = pkgs.writeShellApplication {
+          hw_server = mkXilinxWrapper {
             name = "hw_server";
-            runtimeInputs = [ pkgs.bash ];
-            text = builtins.replaceStrings
-              [ "@XILINX_WRAPPER_LIB@" ]
-              [ "${./nix/tools/xilinx-wrapper-lib.sh}" ]
-              (builtins.readFile ./nix/tools/hw_server-wrapper.sh);
-            meta = {
-              description = "Run hw_server inside xilinx-shell.";
-              mainProgram = "hw_server";
-              platforms = platforms;
-            };
+            description = "Run hw_server inside xilinx-shell.";
+            script = ./nix/tools/hw_server-wrapper.sh;
           };
 
-          vitis_hls = pkgs.writeShellApplication {
+          vitis_hls = mkXilinxWrapper {
             name = "vitis_hls";
-            runtimeInputs = [ pkgs.bash ];
-            text = builtins.replaceStrings
-              [ "@XILINX_WRAPPER_LIB@" ]
-              [ "${./nix/tools/xilinx-wrapper-lib.sh}" ]
-              (builtins.readFile ./nix/tools/vitis_hls-wrapper.sh);
-            meta = {
-              description = "Run Vitis HLS inside xilinx-shell.";
-              mainProgram = "vitis_hls";
-              platforms = platforms;
-            };
+            description = "Run Vitis HLS inside xilinx-shell.";
+            script = ./nix/tools/vitis_hls-wrapper.sh;
           };
 
           all = [
@@ -314,8 +322,8 @@
           (builtins.readFile ./nix/tools/shellhook-common.sh);
 
         shellHookXilinx = builtins.replaceStrings
-          [ "@NCURSES6_LIB@" "@XILINX_WRAPPER_LIB@" ]
-          [ "${pkgs.ncurses6}/lib/libtinfo.so.6" "${./nix/tools/xilinx-wrapper-lib.sh}" ]
+          [ "@XILINX_WRAPPER_LIB@" ]
+          [ "${tools.xilinxWrapperLib}" ]
           (builtins.readFile ./nix/tools/shellhook-xilinx.sh);
 
         shellHookUltrascale = shellHookXilinx + "\n"
@@ -396,6 +404,9 @@
 
         packages = {
           helios-host = heliosHost;
+          vivado = tools.vivado;
+          hw_server = tools.hw_server;
+          vitis_hls = tools.vitis_hls;
         };
 
         apps = {
@@ -410,6 +421,9 @@
           insert-driver = mkApp tools.insert-driver "insert-driver";
           set-hugepages = mkApp tools.set-hugepages "set-hugepages";
           reload-driver = mkApp tools.reload-driver "reload-driver";
+          vivado = mkApp tools.vivado "vivado";
+          hw_server = mkApp tools.hw_server "hw_server";
+          vitis_hls = mkApp tools.vitis_hls "vitis_hls";
           helios-host = mkApp heliosHost "helios-host";
         };
 

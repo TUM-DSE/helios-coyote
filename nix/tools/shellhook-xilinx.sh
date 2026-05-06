@@ -1,101 +1,29 @@
 # shellcheck source=/dev/null
 source "@XILINX_WRAPPER_LIB@"
 
-license_file="$(qcos_license_file)"
-
 export QCOS_IN_XILINX_DEVSHELL=1
-export QCOS_NCURSES6_LIB="@NCURSES6_LIB@"
-
-if [ -n "${QCOS_NCURSES6_LIB:-}" ] && [ -e "${QCOS_NCURSES6_LIB}" ]; then
-  ncurses6_libdir="$(dirname "${QCOS_NCURSES6_LIB}")"
-  export LD_LIBRARY_PATH="$ncurses6_libdir:${LD_LIBRARY_PATH:-}"
-fi
+qcos_export_wrapper_env
 
 mkdir -p "$HOME/bin"
 ln -sf "$(command -v make)" "$HOME/bin/gmake"
 export PATH="$HOME/bin:$PATH"
 
-setup_xilinx_env() {
-  local version vivado_root hls_root
-
-  version="$(qcos_pick_xilinx_version 2>/dev/null || true)"
-  if [ -z "$version" ]; then
-    return 1
+if version="$(qcos_pick_xilinx_version 2>/dev/null || true)"; then
+  if [ -n "$version" ]; then
+    export QCOS_XILINX_VERSION_ACTIVE="$version"
   fi
-
-  vivado_root="$(qcos_resolve_vivado_root_by_version "$version" 2>/dev/null || true)"
-  hls_root="$(qcos_resolve_hls_root_by_version "$version" 2>/dev/null || true)"
-
-  if [ -z "$vivado_root" ]; then
-    return 1
-  fi
-
-  qcos_strip_xilinx_from_path
-  unset XILINX_HLS XILINX_VITIS XILINX_VIVADO XILINX_VITIS_HLS
-
-  export XILINX_VIVADO="$vivado_root"
-  if [ -n "$hls_root" ]; then
-    export XILINX_HLS="$hls_root"
-    export PATH="$vivado_root/bin:$hls_root/bin:$PATH"
-  else
-    export PATH="$vivado_root/bin:$PATH"
-  fi
-
-  if [ -n "${QCOS_NCURSES6_LIB:-}" ] && [ -e "${QCOS_NCURSES6_LIB}" ]; then
-    ncurses6_libdir="$(dirname "${QCOS_NCURSES6_LIB}")"
-    export LD_LIBRARY_PATH="$ncurses6_libdir:${LD_LIBRARY_PATH:-}"
-  fi
-
-  if [ -d "$HOME/.local/cmake/bin" ]; then
-    export PATH="$HOME/.local/cmake/bin:$PATH"
-  fi
-
-  if [ -f "$vivado_root/settings64.sh" ]; then
-    _qcos_restore_u=0
-    case $- in
-      *u*) _qcos_restore_u=1; set +u ;;
-    esac
-    # shellcheck source=/dev/null
-    source "$vivado_root/settings64.sh"
-    if [ "$_qcos_restore_u" -eq 1 ]; then
-      set -u
-    fi
-    unset _qcos_restore_u
-  fi
-
-  # settings64.sh may re-introduce mismatched Xilinx paths.
-  qcos_strip_xilinx_from_path
-  if [ -n "$hls_root" ]; then
-    export XILINX_HLS="$hls_root"
-    export PATH="$vivado_root/bin:$hls_root/bin:$PATH"
-  else
-    export PATH="$vivado_root/bin:$PATH"
-  fi
-
-  if [ -f "$license_file" ]; then
-    export XILINXD_LICENSE_FILE="$license_file"
-    export XILINX_LICENSE_FILE="$license_file"
-    export LM_LICENSE_FILE="$license_file"
-  fi
-
-  export QCOS_XILINX_VERSION_ACTIVE="$version"
-}
-
-if ! command -v vivado >/dev/null 2>&1; then
-  setup_xilinx_env || true
 fi
 
-# License should be exported even when vivado is provided via wrapper and
-# setup_xilinx_env is not invoked.
-if [ -f "$license_file" ]; then
-  export XILINXD_LICENSE_FILE="$license_file"
-  export XILINX_LICENSE_FILE="$license_file"
-  export LM_LICENSE_FILE="$license_file"
-fi
+for tool in vivado hw_server; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "ERROR: required Xilinx wrapper missing from PATH: $tool" >&2
+    exit 1
+  fi
+done
 
 if ! check-xilinx-env >/dev/null 2>&1; then
   if ! command -v xilinx-shell >/dev/null 2>&1; then
-    echo "ERROR: cannot enter Xilinx env because required Xilinx tools are not available." >&2
+    echo "ERROR: cannot enter Xilinx env because xilinx-shell is not available." >&2
     exit 1
   fi
 fi

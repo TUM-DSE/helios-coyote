@@ -1,5 +1,16 @@
 # Shared helpers for Xilinx shells and tool wrappers.
 
+qcos_default_xilinx_share_root="@XILINX_SHARE_ROOT@"
+qcos_default_ncurses6_lib="@NCURSES6_LIB@"
+
+qcos_shell_quote() {
+  printf '%q' "$1"
+}
+
+qcos_xilinx_share_root() {
+  printf '%s\n' "${QCOS_XILINX_SHARE_ROOT:-$qcos_default_xilinx_share_root}"
+}
+
 qcos_xilinx_versions() {
   if [ -n "${QCOS_XILINX_VERSION:-}" ]; then
     printf '%s\n' "$QCOS_XILINX_VERSION"
@@ -11,11 +22,13 @@ qcos_xilinx_versions() {
 }
 
 qcos_resolve_vivado_root_by_version() {
-  local v="$1"
-  local p
+  local root v p
+
+  v="$1"
+  root="$(qcos_xilinx_share_root)"
   for p in \
-    "/share/xilinx/$v/Vivado" \
-    "/share/xilinx/Vivado/$v"
+    "$root/$v/Vivado" \
+    "$root/Vivado/$v"
   do
     if [ -d "$p" ]; then
       printf '%s\n' "$p"
@@ -26,11 +39,13 @@ qcos_resolve_vivado_root_by_version() {
 }
 
 qcos_resolve_hls_root_by_version() {
-  local v="$1"
-  local p
+  local root v p
+
+  v="$1"
+  root="$(qcos_xilinx_share_root)"
   for p in \
-    "/share/xilinx/$v/Vitis_HLS" \
-    "/share/xilinx/Vitis_HLS/$v"
+    "$root/$v/Vitis_HLS" \
+    "$root/Vitis_HLS/$v"
   do
     if [ -d "$p" ]; then
       printf '%s\n' "$p"
@@ -73,15 +88,20 @@ qcos_pick_xilinx_version() {
 }
 
 qcos_strip_xilinx_from_path() {
-  PATH="$(printf '%s' "$PATH" | tr ':' '\n' | awk '$0 !~ /^\/share\/xilinx\//' | paste -sd: -)"
+  local root
+
+  root="$(qcos_xilinx_share_root)"
+  PATH="$(printf '%s' "$PATH" | tr ':' '\n' | awk -v root="$root" '$0 !~ ("^" root "/")' | paste -sd: -)"
 }
 
 qcos_find_vivado_bin() {
-  local v="$1"
-  local p
+  local root v p
+
+  v="$1"
+  root="$(qcos_xilinx_share_root)"
   for p in \
-    "/share/xilinx/$v/Vivado/bin/vivado" \
-    "/share/xilinx/Vivado/$v/bin/vivado"
+    "$root/$v/Vivado/bin/vivado" \
+    "$root/Vivado/$v/bin/vivado"
   do
     if [ -x "$p" ]; then
       printf '%s\n' "$p"
@@ -92,11 +112,13 @@ qcos_find_vivado_bin() {
 }
 
 qcos_find_vivado_settings() {
-  local v="$1"
-  local p
+  local root v p
+
+  v="$1"
+  root="$(qcos_xilinx_share_root)"
   for p in \
-    "/share/xilinx/$v/Vivado/settings64.sh" \
-    "/share/xilinx/Vivado/$v/settings64.sh"
+    "$root/$v/Vivado/settings64.sh" \
+    "$root/Vivado/$v/settings64.sh"
   do
     if [ -f "$p" ]; then
       printf '%s\n' "$p"
@@ -107,11 +129,13 @@ qcos_find_vivado_settings() {
 }
 
 qcos_find_vitis_hls_bin() {
-  local v="$1"
-  local p
+  local root v p
+
+  v="$1"
+  root="$(qcos_xilinx_share_root)"
   for p in \
-    "/share/xilinx/$v/Vitis_HLS/bin/vitis_hls" \
-    "/share/xilinx/Vitis_HLS/$v/bin/vitis_hls"
+    "$root/$v/Vitis_HLS/bin/vitis_hls" \
+    "$root/Vitis_HLS/$v/bin/vitis_hls"
   do
     if [ -x "$p" ]; then
       printf '%s\n' "$p"
@@ -122,11 +146,13 @@ qcos_find_vitis_hls_bin() {
 }
 
 qcos_find_vitis_run_bin() {
-  local v="$1"
-  local p
+  local root v p
+
+  v="$1"
+  root="$(qcos_xilinx_share_root)"
   for p in \
-    "/share/xilinx/$v/Vitis/bin/vitis-run" \
-    "/share/xilinx/Vitis/$v/bin/vitis-run"
+    "$root/$v/Vitis/bin/vitis-run" \
+    "$root/Vitis/$v/bin/vitis-run"
   do
     if [ -x "$p" ]; then
       printf '%s\n' "$p"
@@ -137,17 +163,80 @@ qcos_find_vitis_run_bin() {
 }
 
 qcos_license_file() {
-  local host
+  local host root
+
   host="$(hostname)"
-  printf '%s\n' "/share/xilinx/licenses/Xilinx_${host}.lic"
+  root="$(qcos_xilinx_share_root)"
+  printf '%s\n' "$root/licenses/Xilinx_${host}.lic"
+}
+
+qcos_export_license_env() {
+  local license_file
+
+  license_file="$(qcos_license_file)"
+  if [ -f "$license_file" ]; then
+    export XILINXD_LICENSE_FILE="$license_file"
+    export XILINX_LICENSE_FILE="$license_file"
+    export LM_LICENSE_FILE="$license_file"
+  fi
 }
 
 qcos_license_exports() {
   local license_file
+
   license_file="$(qcos_license_file)"
   if [ -f "$license_file" ]; then
-    printf '%s' "export XILINXD_LICENSE_FILE=$license_file; export XILINX_LICENSE_FILE=$license_file; export LM_LICENSE_FILE=$license_file;"
+    local q_license
+    q_license="$(qcos_shell_quote "$license_file")"
+    printf '%s' "export XILINXD_LICENSE_FILE=$q_license; export XILINX_LICENSE_FILE=$q_license; export LM_LICENSE_FILE=$q_license;"
   fi
+}
+
+qcos_export_ncurses_compat() {
+  local ncurses6_lib ncurses6_libdir
+
+  ncurses6_lib="${QCOS_NCURSES6_LIB:-$qcos_default_ncurses6_lib}"
+  if [ -z "$ncurses6_lib" ]; then
+    return 0
+  fi
+
+  export QCOS_NCURSES6_LIB="$ncurses6_lib"
+  if [ -e "$ncurses6_lib" ]; then
+    ncurses6_libdir="$(dirname "$ncurses6_lib")"
+    case ":${LD_LIBRARY_PATH:-}:" in
+      *":$ncurses6_libdir:"*) ;;
+      *) export LD_LIBRARY_PATH="$ncurses6_libdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+    esac
+  fi
+}
+
+qcos_export_wrapper_env() {
+  qcos_export_ncurses_compat
+  qcos_export_license_env
+}
+
+qcos_wrapper_shell_exports() {
+  local out ncurses6_lib ncurses6_libdir q_ncurses6_lib q_ncurses6_libdir q_license
+
+  out=""
+  ncurses6_lib="${QCOS_NCURSES6_LIB:-$qcos_default_ncurses6_lib}"
+  if [ -n "$ncurses6_lib" ]; then
+    q_ncurses6_lib="$(qcos_shell_quote "$ncurses6_lib")"
+    out="$out export QCOS_NCURSES6_LIB=$q_ncurses6_lib;"
+
+    if [ -e "$ncurses6_lib" ]; then
+      ncurses6_libdir="$(dirname "$ncurses6_lib")"
+      q_ncurses6_libdir="$(qcos_shell_quote "$ncurses6_libdir")"
+      out="$out case \":\${LD_LIBRARY_PATH:-}:\" in *:$q_ncurses6_libdir:*) ;; *) export LD_LIBRARY_PATH=$q_ncurses6_libdir\"\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\" ;; esac;"
+    fi
+  fi
+
+  if [ -f "$(qcos_license_file)" ]; then
+    q_license="$(qcos_shell_quote "$(qcos_license_file)")"
+    out="$out export XILINXD_LICENSE_FILE=$q_license; export XILINX_LICENSE_FILE=$q_license; export LM_LICENSE_FILE=$q_license;"
+  fi
+
+  printf '%s\n' "$out"
 }
 
 qcos_exec_in_xilinx_shell() {
@@ -156,4 +245,34 @@ qcos_exec_in_xilinx_shell() {
     return 127
   fi
   exec xilinx-shell -c "$1" -- "${@:2}"
+}
+
+qcos_exec_xilinx_shell_command() {
+  local version command prelude settings q_settings
+
+  version="$1"
+  command="$2"
+  shift 2
+
+  qcos_export_wrapper_env
+  prelude="$(qcos_wrapper_shell_exports)"
+  settings="$(qcos_find_vivado_settings "$version" 2>/dev/null || true)"
+
+  if [ -n "$settings" ]; then
+    q_settings="$(qcos_shell_quote "$settings")"
+    qcos_exec_in_xilinx_shell "$prelude source $q_settings >/dev/null 2>&1 || true; $prelude $command" "$@"
+  else
+    qcos_exec_in_xilinx_shell "$prelude $command" "$@"
+  fi
+}
+
+qcos_exec_xilinx_tool() {
+  local version tool_bin q_tool_bin
+
+  version="$1"
+  tool_bin="$2"
+  shift 2
+
+  q_tool_bin="$(qcos_shell_quote "$tool_bin")"
+  qcos_exec_xilinx_shell_command "$version" "exec $q_tool_bin \"\$@\"" "$@"
 }
