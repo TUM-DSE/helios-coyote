@@ -1,6 +1,8 @@
 program_cmd="program-cli"
 image_arg=""
 verbosity=0
+step_timeout_s=120
+program_timeout_s=3600
 
 log_v() {
   [ "$verbosity" -ge 1 ] && echo "$@"
@@ -10,20 +12,36 @@ log_vv() {
   [ "$verbosity" -ge 2 ] && echo "$@"
 }
 
+run_with_timeout() {
+  local timeout_secs="$1"
+  shift
+
+  if [ "$timeout_secs" -gt 0 ]; then
+    timeout "${timeout_secs}s" "$@"
+  else
+    "$@"
+  fi
+}
+
 run_step() {
   local label="$1"
-  shift
+  local timeout_secs="$2"
+  shift 2
 
   echo "$label"
 
   if [ "$verbosity" -eq 0 ]; then
     local out rc
     set +e
-    out="$("$@" 2>&1)"
+    out="$(run_with_timeout "$timeout_secs" "$@" 2>&1)"
     rc=$?
     set -e
     if [ "$rc" -ne 0 ]; then
-      echo "ERROR: step failed: $label" >&2
+      if [ "$rc" -eq 124 ]; then
+        echo "ERROR: step timed out after ${timeout_secs}s: $label" >&2
+      else
+        echo "ERROR: step failed: $label" >&2
+      fi
       [ -n "$out" ] && printf '%s\n' "$out" >&2
       echo "Hint: rerun with -v or -vv for more output." >&2
       exit "$rc"
@@ -37,7 +55,7 @@ run_step() {
   fi
 
   set +e
-  "$@"
+  run_with_timeout "$timeout_secs" "$@"
   rc=$?
   set -e
 
@@ -46,7 +64,11 @@ run_step() {
   fi
 
   if [ "$rc" -ne 0 ]; then
-    echo "ERROR: step failed: $label (exit $rc)" >&2
+    if [ "$rc" -eq 124 ]; then
+      echo "ERROR: step timed out after ${timeout_secs}s: $label" >&2
+    else
+      echo "ERROR: step failed: $label (exit $rc)" >&2
+    fi
     exit "$rc"
   fi
 }
@@ -69,8 +91,24 @@ while [ $# -gt 0 ]; do
       verbosity=2
       shift
       ;;
+    --timeout)
+      if [ $# -lt 2 ]; then
+        echo "ERROR: --timeout requires a value (seconds)" >&2
+        exit 1
+      fi
+      step_timeout_s="$2"
+      shift 2
+      ;;
+    --program-timeout)
+      if [ $# -lt 2 ]; then
+        echo "ERROR: --program-timeout requires a value (seconds)" >&2
+        exit 1
+      fi
+      program_timeout_s="$2"
+      shift 2
+      ;;
     -h|--help)
-      echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
+      echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--timeout <sec>] [--program-timeout <sec>] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
       exit 0
       ;;
     --*)
@@ -80,7 +118,7 @@ while [ $# -gt 0 ]; do
     *)
       if [ -n "$image_arg" ]; then
         echo "ERROR: too many positional arguments" >&2
-        echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
+        echo "Usage: deploy-hw [-v|--verbose] [-vv|--very-verbose] [--timeout <sec>] [--program-timeout <sec>] [--program-cmd <cmd>] [image.bit|image.pdi]" >&2
         exit 1
       fi
       image_arg="$1"
@@ -122,6 +160,20 @@ if [ ! -f "$image" ]; then
   exit 1
 fi
 
+case "$step_timeout_s" in
+  ''|*[!0-9]*)
+    echo "ERROR: --timeout must be a non-negative integer (seconds)." >&2
+    exit 1
+    ;;
+esac
+
+case "$program_timeout_s" in
+  ''|*[!0-9]*)
+    echo "ERROR: --program-timeout must be a non-negative integer (seconds)." >&2
+    exit 1
+    ;;
+esac
+
 driver_platform="${TARGET_PLATFORM:-}"
 if [ -z "$driver_platform" ]; then
   case "$platform" in
@@ -150,14 +202,15 @@ log_v "Deploy config: platform=$platform driver_platform=$driver_platform"
 log_v "Image: $image"
 log_v "BDF: $bdf"
 log_v "Driver module: $driver_ko"
+log_v "Timeouts: step=${step_timeout_s}s program=${program_timeout_s}s"
 log_vv "Program command: $program_cmd"
 
-run_step "[1/7] unloading driver" bash -lc 'sudo unload-driver || true'
-run_step "[2/7] hot reset (pre-program)" hot-reset "$bdf"
-run_step "[3/7] programming FPGA" env PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
-run_step "[4/7] hot reset (post-program)" hot-reset "$bdf"
-run_step "[5/7] setting hugepages" set-hugepages
-run_step "[6/7] inserting driver" sudo insert-driver "$driver_ko" "$image"
+run_step "[1/7] unloading driver" "$step_timeout_s" bash -lc 'sudo unload-driver || true'
+run_step "[2/7] hot reset (pre-program)" "$step_timeout_s" hot-reset "$bdf"
+run_step "[3/7] programming FPGA" "$program_timeout_s" env PROGRAM_IMAGE="$image" FPGA_BITSTREAM="$image" bash -lc "$program_cmd"
+run_step "[4/7] hot reset (post-program)" "$step_timeout_s" hot-reset "$bdf"
+run_step "[5/7] setting hugepages" "$step_timeout_s" set-hugepages
+run_step "[6/7] inserting driver" "$step_timeout_s" sudo insert-driver "$driver_ko" "$image"
 
 echo "[7/7] PCIe driver binding"
 if [ "$verbosity" -ge 1 ]; then
