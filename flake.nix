@@ -9,9 +9,10 @@
       flake = false;
     };
     xdb.url = "github:taugoust/xdb";
+    doctor-cluster-config.url = "path:/home/theo/doctor-cluster-config";
   };
 
-  outputs = { nixpkgs, flake-utils, coyote, xdb, ... }:
+  outputs = { nixpkgs, flake-utils, coyote, xdb, doctor-cluster-config, ... }:
     let
       linuxSystems = builtins.filter (system: builtins.match ".*-linux" system != null) flake-utils.lib.defaultSystems;
 
@@ -234,6 +235,15 @@
           platforms = linuxSystems;
           coyoteRoot = coyote;
         };
+        doctorPackages = doctor-cluster-config.packages.${system} or { };
+        xilinxShell =
+          if pkgs.stdenv.hostPlatform.isx86_64 && doctorPackages ? xilinx-env then
+            doctorPackages.xilinx-env.override {
+              xilinxName = "xilinx-shell";
+              runScript = "bash";
+            }
+          else
+            null;
 
         heliosHost = pkgs.stdenv.mkDerivation {
           pname = "helios-coyote-host";
@@ -285,6 +295,133 @@
             description = "Helios-in-Coyote";
             mainProgram = "helios-host";
             platforms = linuxSystems;
+          };
+        };
+
+        mkHeliosHwPackage =
+          { pname
+          , platform
+          , xilinxVersion
+          , cmakeFlags ? [ ]
+          , bitstreamFiles
+          , buildTargets ? [ "project" "bitgen" ]
+          }:
+          pkgs.stdenvNoCC.mkDerivation {
+            inherit pname;
+            version = "0.1.0";
+            src = ./hw;
+
+            nativeBuildInputs =
+              (with pkgs; [
+                bash
+                coreutils
+                findutils
+                gnugrep
+                gawk
+                gnused
+                cmake
+                gnumake
+                gcc
+                pkg-config
+                perl
+                which
+                tools.vivado
+                tools.vitis_hls
+              ])
+              ++ pkgs.lib.optionals (xilinxShell != null) [ xilinxShell ];
+
+            COYOTE_ROOT = coyote;
+            FDEV_NAME = platform;
+            QCOS_PLATFORM = "versal";
+            QCOS_XILINX_VERSION = xilinxVersion;
+            QCOS_XILINX_SHARE_ROOT = "/share/xilinx";
+            QCOS_XILINX_SHELL = "${if xilinxShell != null then "${xilinxShell}/bin/xilinx-shell" else ""}";
+            QCOS_NCURSES6_LIB = "${pkgs.ncurses6}/lib/libtinfo.so.6";
+            __impureHostDeps = [
+              "/share/xilinx"
+            ];
+            dontConfigure = true;
+            dontFixup = true;
+
+            buildPhase = ''
+              runHook preBuild
+
+              export HOME="$TMPDIR/home"
+              mkdir -p "$HOME"
+              export TERM="''${TERM:-xterm-256color}"
+              export PATH="${tools.vivado}/bin:${tools.vitis_hls}/bin:$PATH"
+
+              build_dir="$PWD/.nix-hw-$FDEV_NAME"
+              mkdir -p "$build_dir"
+              cd "$build_dir"
+
+              comp_cores="''${QCOS_HW_CORES:-$(nproc)}"
+              # shellcheck disable=SC2086
+              cmake "$src" \
+                -DFDEV_NAME="$FDEV_NAME" \
+                -DCOMP_CORES="$comp_cores" \
+                -DCMAKE_POLICY_VERSION_MINIMUM=3.10 \
+                -DCMAKE_POLICY_DEFAULT_CMP0167=OLD \
+                ${pkgs.lib.concatStringsSep " \
+                " cmakeFlags}
+
+              if [ -f base.tcl ]; then
+                sed -i 's|^set device_ip_dir   "\$ip_dir/dev"$|set device_ip_dir   "\$build_dir/ip/dev"|' base.tcl
+              fi
+
+              find "$build_dir" -type d -path '*/hdl/ext/raw/helios' -prune -exec rm -rf {} + 2>/dev/null || true
+
+              ${pkgs.lib.concatMapStringsSep "\n" (target: "make ${target}") buildTargets}
+
+              if [ -f "$build_dir/vivado.log" ]; then
+                if grep -Pe "\\d+ constraint not met\\.|Timing constraints are not met\\." "$build_dir/vivado.log" >/dev/null; then
+                  echo "ERROR: timing constraints not met; see $build_dir/vivado.log" >&2
+                  exit 1
+                fi
+              fi
+
+              for artifact in ${pkgs.lib.concatStringsSep " " bitstreamFiles}; do
+                if [ ! -f "$build_dir/bitstreams/$artifact" ]; then
+                  echo "ERROR: missing expected bitstream artifact: $build_dir/bitstreams/$artifact" >&2
+                  exit 1
+                fi
+              done
+
+              runHook postBuild
+            '';
+
+            installPhase = ''
+              runHook preInstall
+
+              build_dir="$PWD/.nix-hw-$FDEV_NAME"
+              mkdir -p "$out/bitstreams" "$out/logs"
+
+              for artifact in ${pkgs.lib.concatStringsSep " " bitstreamFiles}; do
+                install -m0644 "$build_dir/bitstreams/$artifact" "$out/bitstreams/$artifact"
+              done
+
+              if [ -f "$build_dir/vivado.log" ]; then
+                install -m0644 "$build_dir/vivado.log" "$out/logs/vivado.log"
+              fi
+              if [ -f "$build_dir/vivado.jou" ]; then
+                install -m0644 "$build_dir/vivado.jou" "$out/logs/vivado.jou"
+              fi
+
+              runHook postInstall
+            '';
+
+            meta = {
+              description = "Helios hardware build for ${platform}";
+              platforms = [ "x86_64-linux" ];
+            };
+          };
+
+        heliosVersal = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
+          helios-versal = mkHeliosHwPackage {
+            pname = "helios-versal";
+            platform = "v80";
+            xilinxVersion = "2025.1";
+            bitstreamFiles = [ "cyt_top.pdi" "cyt_top.ltx" ];
           };
         };
 
@@ -407,7 +544,7 @@
           vivado = tools.vivado;
           hw_server = tools.hw_server;
           vitis_hls = tools.vitis_hls;
-        };
+        } // heliosVersal;
 
         apps = {
           build-hw = mkApp tools.build-hw "build-hw";
@@ -446,4 +583,8 @@
         formatter = pkgs.nixfmt-rfc-style;
       }
     );
+
+  nixConfig = {
+    extra-sandbox-paths = "/share/xilinx";
+  };
 }

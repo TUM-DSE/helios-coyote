@@ -239,12 +239,34 @@ qcos_wrapper_shell_exports() {
   printf '%s\n' "$out"
 }
 
+qcos_resolve_xilinx_shell() {
+  if [ -n "${QCOS_XILINX_SHELL:-}" ] && [ -x "${QCOS_XILINX_SHELL}" ]; then
+    printf '%s\n' "$QCOS_XILINX_SHELL"
+    return 0
+  fi
+
+  if command -v xilinx-shell >/dev/null 2>&1; then
+    command -v xilinx-shell
+    return 0
+  fi
+
+  if [ -x /run/current-system/sw/bin/xilinx-shell ]; then
+    printf '%s\n' /run/current-system/sw/bin/xilinx-shell
+    return 0
+  fi
+
+  return 1
+}
+
 qcos_exec_in_xilinx_shell() {
-  if ! command -v xilinx-shell >/dev/null 2>&1; then
-    echo "xilinx-shell not found in PATH" >&2
+  local xilinx_shell
+
+  xilinx_shell="$(qcos_resolve_xilinx_shell 2>/dev/null || true)"
+  if [ -z "$xilinx_shell" ]; then
+    echo "xilinx-shell not found; set QCOS_XILINX_SHELL or install it from doctor-cluster-config" >&2
     return 127
   fi
-  exec xilinx-shell -c "$1" -- "${@:2}"
+  exec "$xilinx_shell" -c "$1" -- "${@:2}"
 }
 
 qcos_exec_xilinx_shell_command() {

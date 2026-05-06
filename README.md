@@ -37,6 +37,7 @@ nix flake show
 # common commands
 check-xilinx-env
 nix build .#helios-host
+nix build .#helios-versal
 nix run .#vivado -- -version
 build-hw
 ```
@@ -45,6 +46,7 @@ Or directly:
 
 ```bash
 nix build .#helios-host
+nix build .#helios-versal
 nix run .#vivado -- -version
 nix run .#build-hw
 ```
@@ -87,6 +89,7 @@ Exposed command-style tools include:
 - `build-hw-app`
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`)
+- `helios-versal` (build with `nix build .#helios-versal`)
 - `build-driver`
 - `program-cli`
 - `hot-reset`
