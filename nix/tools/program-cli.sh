@@ -129,7 +129,15 @@ close_hw_manager
 exit 0
 TCL
 
-vivado -mode batch -source "$tcl_file" -tclargs "$image" "$part_hint"
+log_dir="$build_root/logs/program-cli"
+mkdir -p "$log_dir"
+stamp="$(date +%Y%m%d-%H%M%S)"
+vivado_log="$log_dir/program-${stamp}.log"
+vivado_jou="$log_dir/program-${stamp}.jou"
+
+echo "Vivado log: $vivado_log"
+echo "Vivado journal: $vivado_jou"
+vivado -mode batch -log "$vivado_log" -journal "$vivado_jou" -source "$tcl_file" -tclargs "$image" "$part_hint"
 rm -f "$tcl_file"
 
 echo
