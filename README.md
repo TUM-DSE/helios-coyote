@@ -38,6 +38,8 @@ nix flake show
 check-xilinx-env
 nix build .#helios-host
 nix build .#helios-versal
+nix build .#helios-u280-static
+nix build .#helios-u280-app
 nix run .#vivado -- -version
 build-hw
 ```
@@ -47,6 +49,8 @@ Or directly:
 ```bash
 nix build .#helios-host
 nix build .#helios-versal
+nix build .#helios-u280-static
+nix build .#helios-u280-app
 nix run .#vivado -- -version
 nix run .#build-hw
 ```
@@ -90,6 +94,8 @@ Exposed command-style tools include:
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`)
 - `helios-versal` (build with `nix build .#helios-versal`)
+- `helios-u280-static` (build with `nix build .#helios-u280-static`)
+- `helios-u280-app` (build with `nix build .#helios-u280-app`)
 - `build-driver`
 - `program-cli`
 - `hot-reset`

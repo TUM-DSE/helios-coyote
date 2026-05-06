@@ -301,9 +301,12 @@
         mkHeliosHwPackage =
           { pname
           , platform
+          , qcosPlatform
           , xilinxVersion
           , cmakeFlags ? [ ]
           , bitstreamFiles
+          , extraRequiredPaths ? [ ]
+          , extraInstallPhase ? ""
           , buildTargets ? [ "project" "bitgen" ]
           }:
           pkgs.stdenvNoCC.mkDerivation {
@@ -332,7 +335,7 @@
 
             COYOTE_ROOT = coyote;
             FDEV_NAME = platform;
-            QCOS_PLATFORM = "versal";
+            QCOS_PLATFORM = qcosPlatform;
             QCOS_XILINX_VERSION = xilinxVersion;
             QCOS_XILINX_SHARE_ROOT = "/share/xilinx";
             QCOS_XILINX_SHELL = "${if xilinxShell != null then "${xilinxShell}/bin/xilinx-shell" else ""}";
@@ -356,14 +359,15 @@
               cd "$build_dir"
 
               comp_cores="''${QCOS_HW_CORES:-$(nproc)}"
-              # shellcheck disable=SC2086
+              cmake_extra_flags=(
+                ${pkgs.lib.concatMapStringsSep "\n                " (flag: ''"${flag}"'') cmakeFlags}
+              )
               cmake "$src" \
                 -DFDEV_NAME="$FDEV_NAME" \
                 -DCOMP_CORES="$comp_cores" \
                 -DCMAKE_POLICY_VERSION_MINIMUM=3.10 \
                 -DCMAKE_POLICY_DEFAULT_CMP0167=OLD \
-                ${pkgs.lib.concatStringsSep " \
-                " cmakeFlags}
+                "''${cmake_extra_flags[@]}"
 
               if [ -f base.tcl ]; then
                 sed -i 's|^set device_ip_dir   "\$ip_dir/dev"$|set device_ip_dir   "\$build_dir/ip/dev"|' base.tcl
@@ -383,6 +387,13 @@
               for artifact in ${pkgs.lib.concatStringsSep " " bitstreamFiles}; do
                 if [ ! -f "$build_dir/bitstreams/$artifact" ]; then
                   echo "ERROR: missing expected bitstream artifact: $build_dir/bitstreams/$artifact" >&2
+                  exit 1
+                fi
+              done
+
+              for relpath in ${pkgs.lib.concatStringsSep " " extraRequiredPaths}; do
+                if [ ! -f "$build_dir/$relpath" ]; then
+                  echo "ERROR: missing expected build artifact: $build_dir/$relpath" >&2
                   exit 1
                 fi
               done
@@ -407,6 +418,8 @@
                 install -m0644 "$build_dir/vivado.jou" "$out/logs/vivado.jou"
               fi
 
+              ${extraInstallPhase}
+
               runHook postInstall
             '';
 
@@ -416,14 +429,50 @@
             };
           };
 
-        heliosVersal = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 {
-          helios-versal = mkHeliosHwPackage {
-            pname = "helios-versal";
-            platform = "v80";
-            xilinxVersion = "2025.1";
-            bitstreamFiles = [ "cyt_top.pdi" "cyt_top.ltx" ];
-          };
-        };
+        heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
+          let
+            heliosU280Static = mkHeliosHwPackage {
+              pname = "helios-u280-static";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+              cmakeFlags = [
+                "-DBUILD_APP:STRING=0"
+                "-DBUILD_STATIC:STRING=1"
+                "-DBUILD_SHELL:STRING=0"
+              ];
+              bitstreamFiles = [ "cyt_top.bit" "cyt_top.ltx" ];
+              extraRequiredPaths = [ "checkpoints/static_routed_locked.dcp" ];
+              extraInstallPhase = ''
+                mkdir -p "$out/checkpoints"
+                install -m0644 "$build_dir/checkpoints/static_routed_locked.dcp" "$out/checkpoints/static_routed_locked.dcp"
+                install -m0644 "$build_dir/checkpoints/static_routed_locked.dcp" "$out/checkpoints/static_routed_locked_u280.dcp"
+              '';
+            };
+          in {
+            helios-versal = mkHeliosHwPackage {
+              pname = "helios-versal";
+              platform = "v80";
+              qcosPlatform = "versal";
+              xilinxVersion = "2025.1";
+              bitstreamFiles = [ "cyt_top.pdi" "cyt_top.ltx" ];
+            };
+            helios-u280-static = heliosU280Static;
+            helios-u280-app = mkHeliosHwPackage {
+              pname = "helios-u280-app";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+              cmakeFlags = [
+                "-DBUILD_APP:STRING=0"
+                "-DBUILD_STATIC:STRING=0"
+                "-DBUILD_SHELL:STRING=1"
+                "-DSTATIC_PATH=${heliosU280Static}/checkpoints"
+              ];
+              bitstreamFiles = [ "cyt_top.bit" "cyt_top.ltx" ];
+            };
+          }
+        );
 
         shellPackages =
           (with pkgs; [
@@ -544,7 +593,7 @@
           vivado = tools.vivado;
           hw_server = tools.hw_server;
           vitis_hls = tools.vitis_hls;
-        } // heliosVersal;
+        } // heliosHwPackages;
 
         apps = {
           build-hw = mkApp tools.build-hw "build-hw";
