@@ -229,6 +229,15 @@
           else
             { };
 
+        hwSource = pkgs.lib.fileset.toSource {
+          root = ./hw;
+          fileset = pkgs.lib.fileset.unions [
+            ./hw/CMakeLists.txt
+            ./hw/constraints
+            ./hw/src
+          ];
+        };
+
         heliosHost = pkgs.stdenv.mkDerivation {
           pname = "helios-coyote-host";
           version = "0.1.0";
@@ -296,7 +305,7 @@
           pkgs.stdenvNoCC.mkDerivation {
             inherit pname;
             version = "0.1.0";
-            src = ./hw;
+            src = hwSource;
 
             nativeBuildInputs =
               (with pkgs; [
