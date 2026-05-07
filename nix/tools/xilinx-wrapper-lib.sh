@@ -210,13 +210,31 @@ qcos_export_ncurses_compat() {
   fi
 }
 
+qcos_export_gmake_compat() {
+  local compat_dir make_bin
+
+  compat_dir="$HOME/bin"
+  mkdir -p "$compat_dir"
+
+  make_bin="$(command -v make 2>/dev/null || true)"
+  if [ -n "$make_bin" ]; then
+    ln -sf "$make_bin" "$compat_dir/gmake"
+  fi
+
+  case ":${PATH:-}:" in
+    *":$compat_dir:"*) ;;
+    *) export PATH="$compat_dir${PATH:+:$PATH}" ;;
+  esac
+}
+
 qcos_export_wrapper_env() {
   qcos_export_ncurses_compat
   qcos_export_license_env
+  qcos_export_gmake_compat
 }
 
 qcos_wrapper_shell_exports() {
-  local out ncurses6_lib ncurses6_libdir q_ncurses6_lib q_ncurses6_libdir q_license
+  local out ncurses6_lib ncurses6_libdir q_ncurses6_lib q_ncurses6_libdir q_license q_compat_dir
 
   out=""
   ncurses6_lib="${QCOS_NCURSES6_LIB:-$qcos_default_ncurses6_lib}"
@@ -235,6 +253,11 @@ qcos_wrapper_shell_exports() {
     q_license="$(qcos_shell_quote "$(qcos_license_file)")"
     out="$out export XILINXD_LICENSE_FILE=$q_license; export XILINX_LICENSE_FILE=$q_license; export LM_LICENSE_FILE=$q_license;"
   fi
+
+  q_compat_dir="$(qcos_shell_quote "$HOME/bin")"
+  out="$out mkdir -p $q_compat_dir;"
+  out="$out if command -v make >/dev/null 2>&1; then ln -sf \"\$(command -v make)\" $q_compat_dir/gmake; fi;"
+  out="$out case \":\${PATH:-}:\" in *:$q_compat_dir:*) ;; *) export PATH=$q_compat_dir\"\${PATH:+:\$PATH}\" ;; esac;"
 
   printf '%s\n' "$out"
 }

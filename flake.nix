@@ -87,6 +87,7 @@
                 bash
                 coreutils
                 gawk
+                gnumake
                 inetutils
               ];
               text = builtins.replaceStrings

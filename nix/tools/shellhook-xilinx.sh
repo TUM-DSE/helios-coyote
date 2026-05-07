@@ -4,9 +4,7 @@ source "@XILINX_WRAPPER_LIB@"
 export QCOS_IN_XILINX_DEVSHELL=1
 qcos_export_wrapper_env
 
-mkdir -p "$HOME/bin"
-ln -sf "$(command -v make)" "$HOME/bin/gmake"
-export PATH="$HOME/bin:$PATH"
+qcos_export_gmake_compat
 
 if version="$(qcos_pick_xilinx_version 2>/dev/null || true)"; then
   if [ -n "$version" ]; then
