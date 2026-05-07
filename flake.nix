@@ -387,6 +387,52 @@
                 -DCMAKE_POLICY_DEFAULT_CMP0167=OLD \
                 "''${cmake_extra_flags[@]}"
 
+              sim_dpi_makefile="$build_dir/dpi/CMakeFiles/sim_dpi_c.dir/build.make"
+              if [ -f "$sim_dpi_makefile" ]; then
+                vivado_root=""
+                for cand in \
+                  "$QCOS_XILINX_SHARE_ROOT/$QCOS_XILINX_VERSION/Vivado" \
+                  "$QCOS_XILINX_SHARE_ROOT/Vivado/$QCOS_XILINX_VERSION"
+                do
+                  if [ -d "$cand" ]; then
+                    vivado_root="$cand"
+                    break
+                  fi
+                done
+
+                xilinx_gxx_lib64=""
+                if [ -n "$vivado_root" ] && [ -d "$vivado_root/tps/lnx64" ]; then
+                  xilinx_gxx_lib64="$(find "$vivado_root/tps/lnx64" -maxdepth 2 -type d -path '*/gcc-*/lib64' | sort -V | tail -n1)"
+                fi
+
+                if [ -n "$vivado_root" ] && [ -n "$xilinx_gxx_lib64" ]; then
+                  sim_dpi_link_script="$build_dir/.nix-sim-dpi-link.sh"
+                  cat > "$sim_dpi_link_script" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+exec "''${CXX:-g++}" -Wa,-W -O -fPIC -m64 -shared -o coyote_sim.so xsim.dir/work/xsc/*.o \
+  "$vivado_root/lib/lnx64.o/libxv_simulator_kernel.so" \
+  -L"$xilinx_gxx_lib64" \
+  -Wl,--disable-new-dtags \
+  -Wl,-rpath="$xilinx_gxx_lib64" \
+  -Wl,-rpath="$vivado_root/lib/lnx64.o" \
+  -Wl,-rpath="$vivado_root/lib/lnx64.o/Default" \
+  "$vivado_root/lib/lnx64.o/libxv_xsim_systemc.so" \
+  -L"$vivado_root/lib/lnx64.o/Default"
+EOF
+                  chmod +x "$sim_dpi_link_script"
+                  sim_dpi_link_line="$(printf '\tcd %s/sim && %s -c %s' "$build_dir" "''${QCOS_XILINX_SHELL:-bash}" "$sim_dpi_link_script")"
+                  gawk \
+                    -v old_re='^[[:space:]]*cd .*/sim && .*/xsc --shared --output coyote_sim$' \
+                    -v new_line="$sim_dpi_link_line" \
+                    '{ if ($0 ~ old_re) print new_line; else print }' \
+                    "$sim_dpi_makefile" > "$sim_dpi_makefile.tmp"
+                  mv "$sim_dpi_makefile.tmp" "$sim_dpi_makefile"
+                else
+                  echo "WARNING: could not resolve Vivado host linker runtime; leaving sim DPI link step unpatched" >&2
+                fi
+              fi
+
               if [ -f base.tcl ]; then
                 sed -i 's|^set device_ip_dir   "\$ip_dir/dev"$|set device_ip_dir   "\$build_dir/ip/dev"|' base.tcl
               fi
