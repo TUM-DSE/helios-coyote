@@ -536,7 +536,7 @@
               description = "Helios Versal routed checkpoint stage";
             };
           in {
-            helios-versal = mkHeliosHwPackage {
+            helios-versal = mkHeliosHwStagePackage {
               pname = "helios-versal";
               platform = "v80";
               qcosPlatform = "versal";
@@ -547,12 +547,24 @@
                   "$build_dir/reports" \
                   "$build_dir/logs"
                 cp -r ${heliosVersalRouted}/checkpoints/. "$build_dir/checkpoints/"
+                chmod -R u+w "$build_dir/checkpoints"
                 if [ -d ${heliosVersalRouted}/reports ]; then
                   cp -r ${heliosVersalRouted}/reports/. "$build_dir/reports/"
                 fi
               '';
-              buildTargets = [ "bitgen" ];
-              bitstreamFiles = [ "cyt_top.pdi" "cyt_top.ltx" ];
+              buildCommands = [
+                "vivado -mode tcl -source \"$build_dir/bitgen.tcl\" -notrace"
+              ];
+              expectedPaths = [
+                "bitstreams/cyt_top.pdi"
+                "bitstreams/cyt_top.ltx"
+              ];
+              extraInstallPhase = ''
+                mkdir -p "$out/bitstreams"
+                install -m0644 "$build_dir/bitstreams/cyt_top.pdi" "$out/bitstreams/cyt_top.pdi"
+                install -m0644 "$build_dir/bitstreams/cyt_top.ltx" "$out/bitstreams/cyt_top.ltx"
+              '';
+              description = "Helios hardware build for v80";
             };
             helios-u280-static = heliosU280Static;
             helios-u280-app = mkHeliosHwPackage {
