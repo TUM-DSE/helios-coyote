@@ -38,8 +38,10 @@ nix flake show
 check-xilinx-env
 nix build .#helios-host
 nix build .#helios-versal
+nix build .#helios-versal-sim
 nix build .#helios-u280-static
 nix build .#helios-u280-app
+nix build .#helios-u280-sim
 nix run .#vivado -- -version
 ```
 
@@ -48,8 +50,10 @@ Or directly:
 ```bash
 nix build .#helios-host
 nix build .#helios-versal
+nix build .#helios-versal-sim
 nix build .#helios-u280-static
 nix build .#helios-u280-app
+nix build .#helios-u280-sim
 nix run .#vivado -- -version
 ```
 
@@ -89,8 +93,10 @@ Exposed command-style tools include:
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`)
 - `helios-versal` (build with `nix build .#helios-versal`)
+- `helios-versal-sim` (build with `nix build .#helios-versal-sim`)
 - `helios-u280-static` (build with `nix build .#helios-u280-static`)
 - `helios-u280-app` (build with `nix build .#helios-u280-app`)
+- `helios-u280-sim` (build with `nix build .#helios-u280-sim`)
 - `coyote-driver-ultrascale_plus-<host>` (e.g. `nix build .#coyote-driver-ultrascale_plus-rose`)
 - `coyote-driver-versal-<host>` (e.g. `nix build .#coyote-driver-versal-rose`)
 - `program-cli`
@@ -99,6 +105,36 @@ Exposed command-style tools include:
 - `reload-driver`
 
 Use `nix flake show` for the exact package/app outputs.
+
+## Simulation Workflow
+
+Platform dev shells now export `xdb sim` defaults for the packaged Vivado simulation project:
+
+- `XDB_SIM_PACKAGE_PROJECT`
+- `XDB_SIM_WORKSPACE`
+- `XDB_SIM_PROJECT`
+- `XDB_SIM_SIMSET`
+- `XDB_SIM_TOP`
+- `XDB_SIM_MODE`
+- `XDB_SIM_SESSION`
+
+Typical flow:
+
+```bash
+nix build .#helios-versal-sim
+nix develop .#versal
+xdb sim launch
+```
+
+Or on UltraScale:
+
+```bash
+nix build .#helios-u280-sim
+nix develop .#ultrascale
+xdb sim launch
+```
+
+The packaged simulation project is exposed under `$out/project/sim/helios-coyote.xpr`. `xdb` is expected to materialize that read-only package into `XDB_SIM_WORKSPACE` before opening the writable `XDB_SIM_PROJECT` path.
 
 ## Platform-Aware Build/Deploy Behavior
 

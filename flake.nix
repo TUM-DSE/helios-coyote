@@ -8,7 +8,7 @@
       url = "github:taugoust/Coyote";
       flake = false;
     };
-    xdb.url = "github:taugoust/xdb";
+    xdb.url = "github:taugoust/xdb?ref=sim";
     doctor-cluster-config.url = "path:/home/theo/doctor-cluster-config";
   };
 
@@ -445,6 +445,25 @@
             description = "Helios hardware build for ${platform}";
           };
 
+        mkHeliosSimPackage =
+          { pname
+          , platform
+          , qcosPlatform
+          , xilinxVersion
+          , cmakeFlags ? [ ]
+          , preBuildSetup ? ""
+          }:
+          mkHeliosHwStagePackage {
+            inherit pname platform qcosPlatform xilinxVersion cmakeFlags preBuildSetup;
+            buildCommands = [ "make sim" ];
+            expectedPaths = [ "sim/helios-coyote.xpr" ];
+            extraInstallPhase = ''
+              mkdir -p "$out/project/sim"
+              cp -r "$build_dir/sim/." "$out/project/sim/"
+            '';
+            description = "Helios simulation project for ${platform}";
+          };
+
         heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
           let
             heliosU280Static = mkHeliosHwPackage {
@@ -464,6 +483,20 @@
                 install -m0644 "$build_dir/checkpoints/static_routed_locked.dcp" "$out/checkpoints/static_routed_locked.dcp"
                 install -m0644 "$build_dir/checkpoints/static_routed_locked.dcp" "$out/checkpoints/static_routed_locked_u280.dcp"
               '';
+            };
+
+            heliosU280Sim = mkHeliosSimPackage {
+              pname = "helios-u280-sim";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+            };
+
+            heliosVersalSim = mkHeliosSimPackage {
+              pname = "helios-versal-sim";
+              platform = "v80";
+              qcosPlatform = "versal";
+              xilinxVersion = "2025.1";
             };
 
             heliosVersalSynth = mkHeliosHwStagePackage {
@@ -554,7 +587,9 @@
               buildTargets = [ "bitgen" ];
               bitstreamFiles = [ "cyt_top.pdi" "cyt_top.ltx" ];
             };
+            helios-versal-sim = heliosVersalSim;
             helios-u280-static = heliosU280Static;
+            helios-u280-sim = heliosU280Sim;
             helios-u280-app = mkHeliosHwPackage {
               pname = "helios-u280-app";
               platform = "u280";
@@ -606,6 +641,18 @@
               platforms = [ "x86_64-linux" ];
             };
           };
+
+        heliosU280SimProject =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            "${heliosHwPackages.helios-u280-sim}/project/sim/helios-coyote.xpr"
+          else
+            "";
+
+        heliosVersalSimProject =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            "${heliosHwPackages.helios-versal-sim}/project/sim/helios-coyote.xpr"
+          else
+            "";
 
         coyoteDriverPackages =
           if pkgs.stdenv.hostPlatform.isx86_64 then
@@ -677,6 +724,8 @@
           , xilinxVersion
           , fpgaPartHint
           , fpgaPackage
+          , simPackageProject
+          , simSession
           }:
           shellHookXilinx + "\n"
             + ''
@@ -688,9 +737,18 @@
 
               qcos_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
               export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
+              export QCOS_SIM_BUILD_ROOT="''${QCOS_BUILD_ROOT}/sim-''${FDEV_NAME}"
 
               export FPGA_BDF="''${FPGA_BDF:-}"
               export FPGA_PACKAGE=${fpgaPackage}
+
+              export XDB_SIM_WORKSPACE="''${QCOS_BUILD_ROOT}/sim-workspace-''${FDEV_NAME}"
+              export XDB_SIM_PACKAGE_PROJECT="${simPackageProject}"
+              export XDB_SIM_PROJECT="''${XDB_SIM_WORKSPACE}/sim/helios-coyote.xpr"
+              export XDB_SIM_SIMSET="sim_1"
+              export XDB_SIM_TOP="tb_user"
+              export XDB_SIM_MODE="behavioral"
+              export XDB_SIM_SESSION="${simSession}"
             '';
 
         shellHookUltrascale = mkPlatformShellHook {
@@ -700,6 +758,8 @@
           xilinxVersion = "2023.2";
           fpgaPartHint = "xcu280";
           fpgaPackage = "helios-u280-app";
+          simPackageProject = heliosU280SimProject;
+          simSession = "ultrascale";
         };
 
         shellHookVersal = mkPlatformShellHook {
@@ -709,6 +769,8 @@
           xilinxVersion = "2025.1";
           fpgaPartHint = "xcv80";
           fpgaPackage = "helios-versal";
+          simPackageProject = heliosVersalSimProject;
+          simSession = "versal";
         };
 
         xilinxDevShellPackages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
