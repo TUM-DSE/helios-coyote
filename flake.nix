@@ -291,16 +291,17 @@
           };
         };
 
-        mkHeliosHwPackage =
+        mkHeliosHwStagePackage =
           { pname
           , platform
           , qcosPlatform
           , xilinxVersion
           , cmakeFlags ? [ ]
-          , bitstreamFiles
-          , extraRequiredPaths ? [ ]
+          , buildCommands ? [ ]
+          , expectedPaths ? [ ]
+          , preBuildSetup ? ""
           , extraInstallPhase ? ""
-          , buildTargets ? [ "project" "bitgen" ]
+          , description ? "Helios hardware build stage for ${platform}"
           }:
           pkgs.stdenvNoCC.mkDerivation {
             inherit pname;
@@ -348,6 +349,7 @@
               export PATH="${tools.vivado}/bin:${tools.vitis_hls}/bin:$PATH"
 
               build_dir="$PWD/.nix-hw-$FDEV_NAME"
+              export build_dir
               mkdir -p "$build_dir"
               cd "$build_dir"
 
@@ -368,7 +370,8 @@
 
               find "$build_dir" -type d -path '*/hdl/ext/raw/helios' -prune -exec rm -rf {} + 2>/dev/null || true
 
-              ${pkgs.lib.concatMapStringsSep "\n" (target: "make ${target}") buildTargets}
+              ${preBuildSetup}
+              ${pkgs.lib.concatMapStringsSep "\n" (cmd: cmd) buildCommands}
 
               if [ -f "$build_dir/vivado.log" ]; then
                 if grep -Pe "\\d+ constraint not met\\.|Timing constraints are not met\\." "$build_dir/vivado.log" >/dev/null; then
@@ -377,15 +380,8 @@
                 fi
               fi
 
-              for artifact in ${pkgs.lib.concatStringsSep " " bitstreamFiles}; do
-                if [ ! -f "$build_dir/bitstreams/$artifact" ]; then
-                  echo "ERROR: missing expected bitstream artifact: $build_dir/bitstreams/$artifact" >&2
-                  exit 1
-                fi
-              done
-
-              for relpath in ${pkgs.lib.concatStringsSep " " extraRequiredPaths}; do
-                if [ ! -f "$build_dir/$relpath" ]; then
+              for relpath in ${pkgs.lib.concatStringsSep " " expectedPaths}; do
+                if [ ! -e "$build_dir/$relpath" ]; then
                   echo "ERROR: missing expected build artifact: $build_dir/$relpath" >&2
                   exit 1
                 fi
@@ -397,12 +393,8 @@
             installPhase = ''
               runHook preInstall
 
-              build_dir="$PWD/.nix-hw-$FDEV_NAME"
-              mkdir -p "$out/bitstreams" "$out/logs"
-
-              for artifact in ${pkgs.lib.concatStringsSep " " bitstreamFiles}; do
-                install -m0644 "$build_dir/bitstreams/$artifact" "$out/bitstreams/$artifact"
-              done
+              build_dir="''${build_dir:-$PWD}"
+              mkdir -p "$out" "$out/logs"
 
               if [ -f "$build_dir/vivado.log" ]; then
                 install -m0644 "$build_dir/vivado.log" "$out/logs/vivado.log"
@@ -417,9 +409,36 @@
             '';
 
             meta = {
-              description = "Helios hardware build for ${platform}";
+              inherit description;
               platforms = [ "x86_64-linux" ];
             };
+          };
+
+        mkHeliosHwPackage =
+          { pname
+          , platform
+          , qcosPlatform
+          , xilinxVersion
+          , cmakeFlags ? [ ]
+          , bitstreamFiles
+          , extraRequiredPaths ? [ ]
+          , extraInstallPhase ? ""
+          , buildTargets ? [ "project" "bitgen" ]
+          , preBuildSetup ? ""
+          }:
+          mkHeliosHwStagePackage {
+            inherit pname platform qcosPlatform xilinxVersion cmakeFlags preBuildSetup;
+            buildCommands = map (target: "make ${target}") buildTargets;
+            expectedPaths = (map (artifact: "bitstreams/${artifact}") bitstreamFiles) ++ extraRequiredPaths;
+            extraInstallPhase = ''
+              mkdir -p "$out/bitstreams"
+              for artifact in ${pkgs.lib.concatStringsSep " " bitstreamFiles}; do
+                install -m0644 "$build_dir/bitstreams/$artifact" "$out/bitstreams/$artifact"
+              done
+
+              ${extraInstallPhase}
+            '';
+            description = "Helios hardware build for ${platform}";
           };
 
         heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
@@ -442,12 +461,75 @@
                 install -m0644 "$build_dir/checkpoints/static_routed_locked.dcp" "$out/checkpoints/static_routed_locked_u280.dcp"
               '';
             };
+
+            heliosVersalSynth = mkHeliosHwStagePackage {
+              pname = "helios-versal-synth";
+              platform = "v80";
+              qcosPlatform = "versal";
+              xilinxVersion = "2025.1";
+              buildCommands = [
+                "make project"
+                "make synth"
+              ];
+              expectedPaths = [
+                "checkpoints/shell/shell_synthed.dcp"
+                "checkpoints/config_0/user_synthed_c0_0.dcp"
+              ];
+              extraInstallPhase = ''
+                mkdir -p "$out/checkpoints" "$out/reports"
+                cp -r "$build_dir/checkpoints/shell" "$out/checkpoints/"
+                cp -r "$build_dir/checkpoints/config_0" "$out/checkpoints/"
+                if [ -d "$build_dir/reports/shell" ]; then
+                  cp -r "$build_dir/reports/shell" "$out/reports/"
+                fi
+                if [ -d "$build_dir/reports/config_0" ]; then
+                  cp -r "$build_dir/reports/config_0" "$out/reports/"
+                fi
+              '';
+              description = "Helios Versal synthesis stage";
+            };
+
+            heliosVersalRouted = mkHeliosHwStagePackage {
+              pname = "helios-versal-routed";
+              platform = "v80";
+              qcosPlatform = "versal";
+              xilinxVersion = "2025.1";
+              preBuildSetup = ''
+                mkdir -p "$build_dir/checkpoints"
+                cp -r ${heliosVersalSynth}/checkpoints/. "$build_dir/checkpoints/"
+              '';
+              buildCommands = [
+                "make shell"
+              ];
+              expectedPaths = [
+                "checkpoints/shell/shell_synthed.dcp"
+                "checkpoints/config_0/user_synthed_c0_0.dcp"
+                "checkpoints/shell_linked.dcp"
+                "checkpoints/shell_opted.dcp"
+                "checkpoints/shell_placed.dcp"
+                "checkpoints/shell_phys_opted.dcp"
+                "checkpoints/shell_routed.dcp"
+              ];
+              extraInstallPhase = ''
+                mkdir -p "$out/checkpoints" "$out/reports"
+                cp -r "$build_dir/checkpoints/." "$out/checkpoints/"
+                if [ -d "$build_dir/reports" ]; then
+                  cp -r "$build_dir/reports/." "$out/reports/"
+                fi
+              '';
+              description = "Helios Versal routed checkpoint stage";
+            };
           in {
             helios-versal = mkHeliosHwPackage {
               pname = "helios-versal";
               platform = "v80";
               qcosPlatform = "versal";
               xilinxVersion = "2025.1";
+              preBuildSetup = ''
+                mkdir -p "$build_dir/checkpoints"
+                cp -r ${heliosVersalRouted}/checkpoints/. "$build_dir/checkpoints/"
+              '';
+              buildTargets = [ "bitgen" ];
               bitstreamFiles = [ "cyt_top.pdi" "cyt_top.ltx" ];
             };
             helios-u280-static = heliosU280Static;
