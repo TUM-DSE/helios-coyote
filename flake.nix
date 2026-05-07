@@ -499,8 +499,20 @@
               qcosPlatform = "versal";
               xilinxVersion = "2025.1";
               preBuildSetup = ''
-                mkdir -p "$build_dir/checkpoints"
+                mkdir -p \
+                  "$build_dir/checkpoints" \
+                  "$build_dir/checkpoints/shell" \
+                  "$build_dir/checkpoints/config_0" \
+                  "$build_dir/reports" \
+                  "$build_dir/reports/shell" \
+                  "$build_dir/reports/config_0" \
+                  "$build_dir/logs" \
+                  "$build_dir/logs/shell" \
+                  "$build_dir/logs/config_0"
                 cp -r ${heliosVersalSynth}/checkpoints/. "$build_dir/checkpoints/"
+                if [ -d ${heliosVersalSynth}/reports ]; then
+                  cp -r ${heliosVersalSynth}/reports/. "$build_dir/reports/"
+                fi
               '';
               buildCommands = [
                 "make shell"
@@ -530,8 +542,14 @@
               qcosPlatform = "versal";
               xilinxVersion = "2025.1";
               preBuildSetup = ''
-                mkdir -p "$build_dir/checkpoints"
+                mkdir -p \
+                  "$build_dir/checkpoints" \
+                  "$build_dir/reports" \
+                  "$build_dir/logs"
                 cp -r ${heliosVersalRouted}/checkpoints/. "$build_dir/checkpoints/"
+                if [ -d ${heliosVersalRouted}/reports ]; then
+                  cp -r ${heliosVersalRouted}/reports/. "$build_dir/reports/"
+                fi
               '';
               buildTargets = [ "bitgen" ];
               bitstreamFiles = [ "cyt_top.pdi" "cyt_top.ltx" ];
