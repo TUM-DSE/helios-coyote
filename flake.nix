@@ -393,7 +393,11 @@
             installPhase = ''
               runHook preInstall
 
-              build_dir="''${build_dir:-$PWD}"
+              if [ -d "$PWD/.nix-hw-$FDEV_NAME" ]; then
+                build_dir="$PWD/.nix-hw-$FDEV_NAME"
+              else
+                build_dir="$PWD"
+              fi
               mkdir -p "$out" "$out/logs"
 
               if [ -f "$build_dir/vivado.log" ]; then
