@@ -157,11 +157,34 @@
             body = builtins.readFile ./scripts/gen-verible-filelist.sh;
           };
 
-          vivado = mkXilinxWrapper {
-            name = "vivado";
-            description = "Run Vivado inside xilinx-shell.";
-            script = ./nix/tools/vivado-wrapper.sh;
-          };
+          vivado =
+            let
+              vivado-wrapper = mkXilinxWrapper {
+                name = "vivado";
+                description = "Run Vivado inside xilinx-shell.";
+                script = ./nix/tools/vivado-wrapper.sh;
+              };
+              mkVivadoCompanionWrapper = name: mkXilinxWrapper {
+                inherit name;
+                description = "Run ${name} inside xilinx-shell.";
+                script = ./nix/tools/vivado-companion-wrapper.sh;
+              };
+            in
+            pkgs.symlinkJoin {
+              name = "vivado";
+              paths = [
+                vivado-wrapper
+                (mkVivadoCompanionWrapper "xsc")
+                (mkVivadoCompanionWrapper "xvlog")
+                (mkVivadoCompanionWrapper "xelab")
+                (mkVivadoCompanionWrapper "xsim")
+              ];
+              meta = {
+                description = "Run Vivado and companion simulation tools inside xilinx-shell.";
+                mainProgram = "vivado";
+                platforms = platforms;
+              };
+            };
 
           hw_server = mkXilinxWrapper {
             name = "hw_server";
