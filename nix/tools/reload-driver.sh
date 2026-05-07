@@ -24,6 +24,5 @@ if [ ! -f "$ko_path" ]; then
   exit 1
 fi
 
-sudo rmmod coyote_driver 2>/dev/null || true
-echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
+unload-driver
 sudo insmod "$ko_path"
