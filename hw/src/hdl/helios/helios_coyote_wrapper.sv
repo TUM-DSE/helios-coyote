@@ -37,8 +37,8 @@ logic [AXIS_KEEP_W-1:0] rx_keep;
 logic [$clog2(AXIS_BYTES+1)-1:0] rx_idx;
 logic rx_active;
 
-wire rx_have_byte = rx_active && rx_keep[AXIS_KEEP_W-1-rx_idx];
-wire [7:0] rx_curr_byte = rx_shift[AXIS_DATA_W-1-rx_idx*8 -: 8];
+wire rx_have_byte = rx_active && rx_keep[rx_idx];
+wire [7:0] rx_curr_byte = rx_shift[rx_idx*8 +: 8];
 
 logic helios_input_valid;
 logic helios_input_ready;
@@ -121,8 +121,8 @@ always_ff @(posedge aclk) begin
             tx_idle_ctr <= '0;
         end else begin
             if (helios_output_valid && helios_output_ready) begin
-                tx_data_reg[AXIS_DATA_W-1-tx_count*8 -: 8] <= helios_output_data;
-                tx_keep_reg[AXIS_KEEP_W-1-tx_count] <= 1'b1;
+                tx_data_reg[tx_count*8 +: 8] <= helios_output_data;
+                tx_keep_reg[tx_count] <= 1'b1;
                 tx_count <= tx_count + 1'b1;
                 tx_idle_ctr <= '0;
 
