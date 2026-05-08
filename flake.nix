@@ -447,8 +447,8 @@
 
         heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
           let
-            heliosU280Static = mkHeliosHwPackage {
-              pname = "helios-ultrascale-static";
+            heliosUltrascaleStaticSynth = mkHeliosHwStagePackage {
+              pname = "helios-ultrascale-static-synth";
               platform = "u280";
               qcosPlatform = "ultrascale";
               xilinxVersion = "2023.2";
@@ -457,13 +457,108 @@
                 "-DBUILD_STATIC:STRING=1"
                 "-DBUILD_SHELL:STRING=0"
               ];
-              bitstreamFiles = [ "cyt_top.bit" "cyt_top.ltx" ];
-              extraRequiredPaths = [ "checkpoints/static_routed_locked.dcp" ];
+              buildCommands = [
+                "make project"
+                "make synth"
+              ];
+              expectedPaths = [
+                "checkpoints/static/static_synthed.dcp"
+                "checkpoints/shell/shell_synthed.dcp"
+                "checkpoints/config_0/user_synthed_c0_0.dcp"
+              ];
               extraInstallPhase = ''
-                mkdir -p "$out/checkpoints"
-                install -m0644 "$build_dir/checkpoints/static_routed_locked.dcp" "$out/checkpoints/static_routed_locked.dcp"
-                install -m0644 "$build_dir/checkpoints/static_routed_locked.dcp" "$out/checkpoints/static_routed_locked_u280.dcp"
+                mkdir -p "$out/checkpoints" "$out/reports"
+                cp -r "$build_dir/checkpoints/static" "$out/checkpoints/"
+                cp -r "$build_dir/checkpoints/shell" "$out/checkpoints/"
+                cp -r "$build_dir/checkpoints/config_0" "$out/checkpoints/"
+                if [ -d "$build_dir/reports/static" ]; then
+                  cp -r "$build_dir/reports/static" "$out/reports/"
+                fi
+                if [ -d "$build_dir/reports/shell" ]; then
+                  cp -r "$build_dir/reports/shell" "$out/reports/"
+                fi
+                if [ -d "$build_dir/reports/config_0" ]; then
+                  cp -r "$build_dir/reports/config_0" "$out/reports/"
+                fi
               '';
+              description = "Helios UltraScale+ static synthesis stage";
+            };
+
+            heliosUltrascaleStaticRouted = mkHeliosHwStagePackage {
+              pname = "helios-ultrascale-static-routed";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+              cmakeFlags = [
+                "-DBUILD_APP:STRING=0"
+                "-DBUILD_STATIC:STRING=1"
+                "-DBUILD_SHELL:STRING=0"
+              ];
+              preBuildSetup = ''
+                mkdir -p \
+                  "$build_dir/checkpoints" \
+                  "$build_dir/checkpoints/static" \
+                  "$build_dir/checkpoints/shell" \
+                  "$build_dir/checkpoints/config_0" \
+                  "$build_dir/reports" \
+                  "$build_dir/reports/static" \
+                  "$build_dir/reports/shell" \
+                  "$build_dir/reports/config_0" \
+                  "$build_dir/logs"
+                cp -r ${heliosUltrascaleStaticSynth}/checkpoints/. "$build_dir/checkpoints/"
+                if [ -d ${heliosUltrascaleStaticSynth}/reports ]; then
+                  cp -r ${heliosUltrascaleStaticSynth}/reports/. "$build_dir/reports/"
+                fi
+              '';
+              buildCommands = [
+                "make shell"
+              ];
+              expectedPaths = [
+                "checkpoints/static/static_synthed.dcp"
+                "checkpoints/shell/shell_synthed.dcp"
+                "checkpoints/config_0/user_synthed_c0_0.dcp"
+                "checkpoints/shell_linked.dcp"
+                "checkpoints/shell_opted.dcp"
+                "checkpoints/shell_placed.dcp"
+                "checkpoints/shell_phys_opted.dcp"
+                "checkpoints/shell_routed.dcp"
+                "checkpoints/static_routed_locked.dcp"
+              ];
+              extraInstallPhase = ''
+                mkdir -p "$out/checkpoints" "$out/reports"
+                cp -r "$build_dir/checkpoints/." "$out/checkpoints/"
+                if [ -d "$build_dir/reports" ]; then
+                  cp -r "$build_dir/reports/." "$out/reports/"
+                fi
+              '';
+              description = "Helios UltraScale+ static routed checkpoint stage";
+            };
+
+            heliosUltrascaleStatic = pkgs.stdenvNoCC.mkDerivation {
+              pname = "helios-ultrascale-static";
+              version = "0.1.0";
+              dontUnpack = true;
+              dontConfigure = true;
+              dontBuild = true;
+              installPhase = ''
+                runHook preInstall
+
+                mkdir -p "$out/checkpoints" "$out/reports" "$out/logs"
+                cp -r ${heliosUltrascaleStaticRouted}/checkpoints/. "$out/checkpoints/"
+                if [ -d ${heliosUltrascaleStaticRouted}/reports ]; then
+                  cp -r ${heliosUltrascaleStaticRouted}/reports/. "$out/reports/"
+                fi
+                if [ -d ${heliosUltrascaleStaticRouted}/logs ]; then
+                  cp -r ${heliosUltrascaleStaticRouted}/logs/. "$out/logs/"
+                fi
+                install -m0644 ${heliosUltrascaleStaticRouted}/checkpoints/static_routed_locked.dcp "$out/checkpoints/static_routed_locked_u280.dcp"
+
+                runHook postInstall
+              '';
+              meta = {
+                description = "Helios UltraScale+ static checkpoint export";
+                platforms = [ "x86_64-linux" ];
+              };
             };
 
             heliosVersalSynth = mkHeliosHwStagePackage {
@@ -536,7 +631,86 @@
               description = "Helios Versal routed checkpoint stage";
             };
 
-            heliosUltrascale = mkHeliosHwPackage {
+            heliosUltrascaleSynth = mkHeliosHwStagePackage {
+              pname = "helios-ultrascale-synth";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+              cmakeFlags = [
+                "-DBUILD_APP:STRING=0"
+                "-DBUILD_STATIC:STRING=0"
+                "-DBUILD_SHELL:STRING=1"
+              ];
+              buildCommands = [
+                "make project"
+                "make synth"
+              ];
+              expectedPaths = [
+                "checkpoints/shell/shell_synthed.dcp"
+                "checkpoints/config_0/user_synthed_c0_0.dcp"
+              ];
+              extraInstallPhase = ''
+                mkdir -p "$out/checkpoints" "$out/reports"
+                cp -r "$build_dir/checkpoints/shell" "$out/checkpoints/"
+                cp -r "$build_dir/checkpoints/config_0" "$out/checkpoints/"
+                if [ -d "$build_dir/reports/shell" ]; then
+                  cp -r "$build_dir/reports/shell" "$out/reports/"
+                fi
+                if [ -d "$build_dir/reports/config_0" ]; then
+                  cp -r "$build_dir/reports/config_0" "$out/reports/"
+                fi
+              '';
+              description = "Helios UltraScale+ shell synthesis stage";
+            };
+
+            heliosUltrascaleRouted = mkHeliosHwStagePackage {
+              pname = "helios-ultrascale-routed";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+              cmakeFlags = [
+                "-DBUILD_APP:STRING=0"
+                "-DBUILD_STATIC:STRING=0"
+                "-DBUILD_SHELL:STRING=1"
+                "-DSTATIC_PATH=${heliosUltrascaleStatic}/checkpoints"
+              ];
+              preBuildSetup = ''
+                mkdir -p \
+                  "$build_dir/checkpoints" \
+                  "$build_dir/checkpoints/shell" \
+                  "$build_dir/checkpoints/config_0" \
+                  "$build_dir/reports" \
+                  "$build_dir/reports/shell" \
+                  "$build_dir/reports/config_0" \
+                  "$build_dir/logs"
+                cp -r ${heliosUltrascaleSynth}/checkpoints/. "$build_dir/checkpoints/"
+                if [ -d ${heliosUltrascaleSynth}/reports ]; then
+                  cp -r ${heliosUltrascaleSynth}/reports/. "$build_dir/reports/"
+                fi
+              '';
+              buildCommands = [
+                "make shell"
+              ];
+              expectedPaths = [
+                "checkpoints/shell/shell_synthed.dcp"
+                "checkpoints/config_0/user_synthed_c0_0.dcp"
+                "checkpoints/shell_linked.dcp"
+                "checkpoints/shell_opted.dcp"
+                "checkpoints/shell_placed.dcp"
+                "checkpoints/shell_phys_opted.dcp"
+                "checkpoints/shell_routed.dcp"
+              ];
+              extraInstallPhase = ''
+                mkdir -p "$out/checkpoints" "$out/reports"
+                cp -r "$build_dir/checkpoints/." "$out/checkpoints/"
+                if [ -d "$build_dir/reports" ]; then
+                  cp -r "$build_dir/reports/." "$out/reports/"
+                fi
+              '';
+              description = "Helios UltraScale+ routed checkpoint stage";
+            };
+
+            heliosUltrascale = mkHeliosHwStagePackage {
               pname = "helios-ultrascale";
               platform = "u280";
               qcosPlatform = "ultrascale";
@@ -545,9 +719,32 @@
                 "-DBUILD_APP:STRING=0"
                 "-DBUILD_STATIC:STRING=0"
                 "-DBUILD_SHELL:STRING=1"
-                "-DSTATIC_PATH=${heliosU280Static}/checkpoints"
+                "-DSTATIC_PATH=${heliosUltrascaleStatic}/checkpoints"
               ];
-              bitstreamFiles = [ "cyt_top.bit" "cyt_top.ltx" ];
+              preBuildSetup = ''
+                mkdir -p \
+                  "$build_dir/checkpoints" \
+                  "$build_dir/reports" \
+                  "$build_dir/logs"
+                cp -r ${heliosUltrascaleRouted}/checkpoints/. "$build_dir/checkpoints/"
+                chmod -R u+w "$build_dir/checkpoints"
+                if [ -d ${heliosUltrascaleRouted}/reports ]; then
+                  cp -r ${heliosUltrascaleRouted}/reports/. "$build_dir/reports/"
+                fi
+              '';
+              buildCommands = [
+                "vivado -mode tcl -source \"$build_dir/bitgen.tcl\" -notrace"
+              ];
+              expectedPaths = [
+                "bitstreams/cyt_top.bit"
+                "bitstreams/cyt_top.ltx"
+              ];
+              extraInstallPhase = ''
+                mkdir -p "$out/bitstreams"
+                install -m0644 "$build_dir/bitstreams/cyt_top.bit" "$out/bitstreams/cyt_top.bit"
+                install -m0644 "$build_dir/bitstreams/cyt_top.ltx" "$out/bitstreams/cyt_top.ltx"
+              '';
+              description = "Helios hardware build for u280";
             };
           in {
             helios-versal = mkHeliosHwStagePackage {
@@ -580,8 +777,8 @@
               '';
               description = "Helios hardware build for v80";
             };
-            helios-ultrascale-static = heliosU280Static;
-            helios-u280-static = heliosU280Static;
+            helios-ultrascale-static = heliosUltrascaleStatic;
+            helios-u280-static = heliosUltrascaleStatic;
             helios-ultrascale = heliosUltrascale;
             helios-u280-app = heliosUltrascale;
           }

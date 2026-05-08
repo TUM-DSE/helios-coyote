@@ -59,6 +59,8 @@ nix run .#vivado -- -version
 
 `helios-u280-static` and `helios-u280-app` remain as backward-compatible package aliases to `helios-ultrascale-static` and `helios-ultrascale`.
 
+Both hardware flows are staged internally so long synthesis, routing, and bitgen steps can be reused without exposing intermediate packages in the public flake interface.
+
 `compile_commands.json` is maintained from `${QCOS_BUILD_ROOT:-.build}/sw/compile_commands.json`.
 
 `QCOS_BUILD_ROOT` controls mutable local outputs such as the auto-configured `sw` build tree and tool logs, e.g. `export QCOS_BUILD_ROOT=/scratch/theo/helios-coyote-build`.
