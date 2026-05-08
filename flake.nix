@@ -568,8 +568,10 @@ EOF
                 if [ -d ${heliosUltrascaleStaticSynth}/reports ]; then
                   cp -r ${heliosUltrascaleStaticSynth}/reports/. "$build_dir/reports/"
                 fi
+                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
               '';
               buildCommands = [
+                "make project"
                 "make shell"
               ];
               expectedPaths = [
@@ -681,8 +683,10 @@ EOF
                 if [ -d ${heliosVersalSynth}/reports ]; then
                   cp -r ${heliosVersalSynth}/reports/. "$build_dir/reports/"
                 fi
+                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
               '';
               buildCommands = [
+                "make project"
                 "make shell"
               ];
               expectedPaths = [
@@ -760,8 +764,10 @@ EOF
                 if [ -d ${heliosUltrascaleSynth}/reports ]; then
                   cp -r ${heliosUltrascaleSynth}/reports/. "$build_dir/reports/"
                 fi
+                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
               '';
               buildCommands = [
+                "make project"
                 "make shell"
               ];
               expectedPaths = [
@@ -800,10 +806,10 @@ EOF
                   "$build_dir/reports" \
                   "$build_dir/logs"
                 cp -r ${heliosUltrascaleRouted}/checkpoints/. "$build_dir/checkpoints/"
-                chmod -R u+w "$build_dir/checkpoints"
                 if [ -d ${heliosUltrascaleRouted}/reports ]; then
                   cp -r ${heliosUltrascaleRouted}/reports/. "$build_dir/reports/"
                 fi
+                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
               '';
               buildCommands = [
                 "vivado -mode tcl -source \"$build_dir/bitgen.tcl\" -notrace"
@@ -831,10 +837,10 @@ EOF
                   "$build_dir/reports" \
                   "$build_dir/logs"
                 cp -r ${heliosVersalRouted}/checkpoints/. "$build_dir/checkpoints/"
-                chmod -R u+w "$build_dir/checkpoints"
                 if [ -d ${heliosVersalRouted}/reports ]; then
                   cp -r ${heliosVersalRouted}/reports/. "$build_dir/reports/"
                 fi
+                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
               '';
               buildCommands = [
                 "vivado -mode tcl -source \"$build_dir/bitgen.tcl\" -notrace"
