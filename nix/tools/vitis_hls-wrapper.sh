@@ -52,7 +52,9 @@ normalize_args_for_vitis_run() {
   printf '%s\n' "${out[@]}"
 }
 
-while IFS= read -r v; do
+mapfile -t qcos_versions < <(qcos_xilinx_versions)
+
+for v in "${qcos_versions[@]}"; do
   [ -n "$v" ] || continue
 
   hls_bin="$(qcos_find_vitis_hls_bin "$v" 2>/dev/null || true)"
@@ -72,7 +74,7 @@ while IFS= read -r v; do
 
   q_vitis_run_bin="$(qcos_shell_quote "$vitis_run_bin")"
   qcos_exec_xilinx_shell_command "$v" "exec $q_vitis_run_bin --mode hls \"\$@\"" "${mapped_args[@]}"
-done < <(qcos_xilinx_versions)
+done
 
 echo "vitis_hls not found under $(qcos_xilinx_share_root)" >&2
 exit 1
