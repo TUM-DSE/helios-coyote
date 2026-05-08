@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 #include <thread>
 #include <unistd.h>
@@ -18,8 +19,13 @@ void HeliosCoyoteTransport::ensure_capacity(std::size_t bytes) {
         return;
     }
 
-    src_mem_ = reinterpret_cast<uint8_t*>(thread_.getMem({coyote::CoyoteAllocType::HPF, bytes}));
-    dst_mem_ = reinterpret_cast<uint8_t*>(thread_.getMem({coyote::CoyoteAllocType::HPF, bytes}));
+    if (bytes > std::numeric_limits<uint32_t>::max()) {
+        throw std::runtime_error("Requested Coyote buffer exceeds allocation size limit");
+    }
+
+    const auto alloc_bytes = static_cast<uint32_t>(bytes);
+    src_mem_ = reinterpret_cast<uint8_t*>(thread_.getMem({coyote::CoyoteAllocType::HPF, alloc_bytes}));
+    dst_mem_ = reinterpret_cast<uint8_t*>(thread_.getMem({coyote::CoyoteAllocType::HPF, alloc_bytes}));
 
     if (!src_mem_ || !dst_mem_) {
         throw std::runtime_error("Failed to allocate Coyote buffers");
@@ -37,15 +43,27 @@ std::vector<uint8_t> HeliosCoyoteTransport::roundtrip(
         throw std::runtime_error("TX payload must not be empty");
     }
 
-    const std::size_t dma_len = std::max(tx_bytes.size(), rx_window_bytes);
-    ensure_capacity(dma_len);
+    if (rx_window_bytes == 0) {
+        throw std::runtime_error("RX window must be greater than zero");
+    }
 
-    std::memset(src_mem_, 0, dma_len);
-    std::memset(dst_mem_, 0, dma_len);
+    if (tx_bytes.size() > std::numeric_limits<uint32_t>::max()) {
+        throw std::runtime_error("TX payload exceeds Coyote LOCAL_TRANSFER size limit");
+    }
+
+    if (rx_window_bytes > std::numeric_limits<uint32_t>::max()) {
+        throw std::runtime_error("RX window exceeds Coyote LOCAL_TRANSFER size limit");
+    }
+
+    const std::size_t alloc_len = std::max(tx_bytes.size(), rx_window_bytes);
+    ensure_capacity(alloc_len);
+
+    std::memset(src_mem_, 0, tx_bytes.size());
+    std::memset(dst_mem_, 0, rx_window_bytes);
     std::memcpy(src_mem_, tx_bytes.data(), tx_bytes.size());
 
-    coyote::localSg src_sg = {.addr = src_mem_, .len = static_cast<uint32_t>(dma_len), .stream = 1};
-    coyote::localSg dst_sg = {.addr = dst_mem_, .len = static_cast<uint32_t>(dma_len), .stream = 1};
+    coyote::localSg src_sg = {.addr = src_mem_, .len = static_cast<uint32_t>(tx_bytes.size()), .stream = 1};
+    coyote::localSg dst_sg = {.addr = dst_mem_, .len = static_cast<uint32_t>(rx_window_bytes), .stream = 1};
 
     thread_.clearCompleted();
     thread_.invoke(coyote::CoyoteOper::LOCAL_TRANSFER, src_sg, dst_sg);
@@ -58,7 +76,7 @@ std::vector<uint8_t> HeliosCoyoteTransport::roundtrip(
         std::this_thread::sleep_for(std::chrono::microseconds(50));
     }
 
-    std::vector<uint8_t> rx(dst_mem_, dst_mem_ + dma_len);
+    std::vector<uint8_t> rx(dst_mem_, dst_mem_ + rx_window_bytes);
 
     while (!rx.empty() && rx.back() == 0) {
         rx.pop_back();

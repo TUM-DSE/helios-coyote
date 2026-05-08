@@ -11,7 +11,8 @@ module Helios_single_FPGA #(
     input_ready,
     output_data,
     output_valid,
-    output_ready
+    output_ready,
+    debug_global_stage
 
     // roots // A debug port. Do not use in the real implementation
 );
@@ -45,6 +46,7 @@ output input_ready;
 output [7 : 0] output_data;
 output output_valid;
 input output_ready;
+output [2 : 0] debug_global_stage;
 
 wire [(ADDRESS_WIDTH * PU_COUNT)-1:0] roots;
 
@@ -92,5 +94,7 @@ unified_controller #(
     .measurements(measurements),
     .correction(correction)
 );
+
+assign debug_global_stage = global_stage;
 
 endmodule
