@@ -87,6 +87,34 @@ qcos_pick_xilinx_version() {
   return 1
 }
 
+qcos_pick_xilinx_version_for() {
+  local probe_fn preferred v
+
+  probe_fn="$1"
+
+  if [ -n "${QCOS_XILINX_VERSION:-}" ] && "$probe_fn" "${QCOS_XILINX_VERSION}" >/dev/null 2>&1; then
+    printf '%s\n' "$QCOS_XILINX_VERSION"
+    return 0
+  fi
+
+  preferred="$(qcos_pick_xilinx_version 2>/dev/null || true)"
+  if [ -n "$preferred" ] && "$probe_fn" "$preferred" >/dev/null 2>&1; then
+    printf '%s\n' "$preferred"
+    return 0
+  fi
+
+  mapfile -t qcos_versions < <(qcos_xilinx_versions)
+  for v in "${qcos_versions[@]}"; do
+    [ -n "$v" ] || continue
+    if "$probe_fn" "$v" >/dev/null 2>&1; then
+      printf '%s\n' "$v"
+      return 0
+    fi
+  done
+
+  return 1
+}
+
 qcos_strip_xilinx_from_path() {
   local root
 

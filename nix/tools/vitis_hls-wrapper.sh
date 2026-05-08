@@ -52,29 +52,31 @@ normalize_args_for_vitis_run() {
   printf '%s\n' "${out[@]}"
 }
 
-mapfile -t qcos_versions < <(qcos_xilinx_versions)
+qcos_have_vitis_hls_frontend() {
+  qcos_find_vitis_hls_bin "$1" >/dev/null 2>&1 || qcos_find_vitis_run_bin "$1" >/dev/null 2>&1
+}
 
-for v in "${qcos_versions[@]}"; do
-  [ -n "$v" ] || continue
+version="$(qcos_pick_xilinx_version_for qcos_have_vitis_hls_frontend 2>/dev/null || true)"
+if [ -z "$version" ]; then
+  echo "vitis_hls not found under $(qcos_xilinx_share_root)" >&2
+  exit 1
+fi
 
-  hls_bin="$(qcos_find_vitis_hls_bin "$v" 2>/dev/null || true)"
-  vitis_run_bin="$(qcos_find_vitis_run_bin "$v" 2>/dev/null || true)"
-  if [ -z "$hls_bin" ] && [ -z "$vitis_run_bin" ]; then
-    continue
-  fi
+hls_bin="$(qcos_find_vitis_hls_bin "$version" 2>/dev/null || true)"
+vitis_run_bin="$(qcos_find_vitis_run_bin "$version" 2>/dev/null || true)"
+if [ -z "$hls_bin" ] && [ -z "$vitis_run_bin" ]; then
+  echo "vitis_hls frontend not found for Xilinx $version under $(qcos_xilinx_share_root)" >&2
+  exit 1
+fi
 
-  if [ -n "$hls_bin" ]; then
-    qcos_exec_xilinx_tool "$v" "$hls_bin" "$@"
-  fi
+if [ -n "$hls_bin" ]; then
+  qcos_exec_xilinx_tool "$version" "$hls_bin" "$@"
+fi
 
-  mapped_args=()
-  while IFS= read -r x; do
-    mapped_args+=("$x")
-  done < <(normalize_args_for_vitis_run "$@")
+mapped_args=()
+while IFS= read -r x; do
+  mapped_args+=("$x")
+done < <(normalize_args_for_vitis_run "$@")
 
-  q_vitis_run_bin="$(qcos_shell_quote "$vitis_run_bin")"
-  qcos_exec_xilinx_shell_command "$v" "exec $q_vitis_run_bin --mode hls \"\$@\"" "${mapped_args[@]}"
-done
-
-echo "vitis_hls not found under $(qcos_xilinx_share_root)" >&2
-exit 1
+q_vitis_run_bin="$(qcos_shell_quote "$vitis_run_bin")"
+qcos_exec_xilinx_shell_command "$version" "exec $q_vitis_run_bin --mode hls \"\$@\"" "${mapped_args[@]}"
