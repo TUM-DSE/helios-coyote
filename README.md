@@ -37,10 +37,10 @@ nix flake show
 # common commands
 check-xilinx-env
 nix build .#helios-host
-nix build .#helios-versal
-nix build .#helios-ultrascale-static
-nix build .#helios-ultrascale
-nix build .#helios-versal-sim
+nix build .#helios-v80
+nix build .#helios-u280-static
+nix build .#helios-u280
+nix build .#helios-v80-sim
 nix build .#helios-u280-sim
 nix run .#vivado -- -version
 ```
@@ -49,10 +49,10 @@ Or directly:
 
 ```bash
 nix build .#helios-host
-nix build .#helios-versal
-nix build .#helios-ultrascale-static
-nix build .#helios-ultrascale
-nix build .#helios-versal-sim
+nix build .#helios-v80
+nix build .#helios-u280-static
+nix build .#helios-u280
+nix build .#helios-v80-sim
 nix build .#helios-u280-sim
 nix run .#vivado -- -version
 ```
@@ -61,7 +61,7 @@ nix run .#vivado -- -version
 
 `devShells.xilinx` remains as a backward-compatible alias to `devShells.ultrascale`.
 
-`helios-u280-static` and `helios-u280-app` remain as backward-compatible package aliases to `helios-ultrascale-static` and `helios-ultrascale`.
+Hardware and simulation package names use board-oriented naming (`u280`, `v80`). Only driver packages use platform-oriented naming (`ultrascale_plus`, `versal`).
 
 Both hardware flows are staged internally so long synthesis, routing, and bitgen steps can be reused without exposing intermediate packages in the public flake interface.
 
@@ -96,10 +96,10 @@ Exposed command-style tools include:
 - `check-xilinx-env` (dev shell tool)
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`)
-- `helios-versal` (build with `nix build .#helios-versal`)
-- `helios-ultrascale-static` (build with `nix build .#helios-ultrascale-static`)
-- `helios-ultrascale` (build with `nix build .#helios-ultrascale`)
-- `helios-versal-sim` (build with `nix build .#helios-versal-sim`)
+- `helios-v80` (build with `nix build .#helios-v80`)
+- `helios-u280-static` (build with `nix build .#helios-u280-static`)
+- `helios-u280` (build with `nix build .#helios-u280`)
+- `helios-v80-sim` (build with `nix build .#helios-v80-sim`)
 - `helios-u280-sim` (build with `nix build .#helios-u280-sim`)
 - `coyote-driver-ultrascale_plus-<host>` (e.g. `nix build .#coyote-driver-ultrascale_plus-rose`)
 - `coyote-driver-versal-<host>` (e.g. `nix build .#coyote-driver-versal-rose`)
@@ -125,7 +125,7 @@ Platform dev shells now export `xdb sim` defaults for the packaged Vivado simula
 Typical flow:
 
 ```bash
-nix build .#helios-versal-sim
+nix build .#helios-v80-sim
 nix develop .#versal
 xdb sim launch
 ```
@@ -144,8 +144,8 @@ The packaged simulation project is exposed under `$out/project/sim/helios-coyote
 
 `program-cli` and `deploy-hw` default to packaged hardware outputs when no explicit image path is provided:
 
-- `u280`/UltraScale+: `nix build .#helios-ultrascale`
-- `v80`/Versal: `nix build .#helios-versal`
+- `u280`: `nix build .#helios-u280`
+- `v80`: `nix build .#helios-v80`
 
 You can still override the image explicitly with a positional argument or `FPGA_BITSTREAM=/path/to/image.{bit,pdi}`.
 

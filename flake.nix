@@ -507,7 +507,7 @@ EOF
         heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
           let
             heliosUltrascaleStaticSynth = mkHeliosHwStagePackage {
-              pname = "helios-ultrascale-static-synth";
+              pname = "helios-u280-static-synth";
               platform = "u280";
               qcosPlatform = "ultrascale";
               xilinxVersion = "2023.2";
@@ -544,7 +544,7 @@ EOF
             };
 
             heliosUltrascaleStaticRouted = mkHeliosHwStagePackage {
-              pname = "helios-ultrascale-static-routed";
+              pname = "helios-u280-static-routed";
               platform = "u280";
               qcosPlatform = "ultrascale";
               xilinxVersion = "2023.2";
@@ -594,7 +594,7 @@ EOF
             };
 
             heliosUltrascaleStatic = pkgs.stdenvNoCC.mkDerivation {
-              pname = "helios-ultrascale-static";
+              pname = "helios-u280-static";
               version = "0.1.0";
               dontUnpack = true;
               dontConfigure = true;
@@ -628,14 +628,14 @@ EOF
             };
 
             heliosVersalSim = mkHeliosSimPackage {
-              pname = "helios-versal-sim";
+              pname = "helios-v80-sim";
               platform = "v80";
               qcosPlatform = "versal";
               xilinxVersion = "2025.1";
             };
 
             heliosVersalSynth = mkHeliosHwStagePackage {
-              pname = "helios-versal-synth";
+              pname = "helios-v80-synth";
               platform = "v80";
               qcosPlatform = "versal";
               xilinxVersion = "2025.1";
@@ -662,7 +662,7 @@ EOF
             };
 
             heliosVersalRouted = mkHeliosHwStagePackage {
-              pname = "helios-versal-routed";
+              pname = "helios-v80-routed";
               platform = "v80";
               qcosPlatform = "versal";
               xilinxVersion = "2025.1";
@@ -705,7 +705,7 @@ EOF
             };
 
             heliosUltrascaleSynth = mkHeliosHwStagePackage {
-              pname = "helios-ultrascale-synth";
+              pname = "helios-u280-synth";
               platform = "u280";
               qcosPlatform = "ultrascale";
               xilinxVersion = "2023.2";
@@ -737,7 +737,7 @@ EOF
             };
 
             heliosUltrascaleRouted = mkHeliosHwStagePackage {
-              pname = "helios-ultrascale-routed";
+              pname = "helios-u280-routed";
               platform = "u280";
               qcosPlatform = "ultrascale";
               xilinxVersion = "2023.2";
@@ -784,7 +784,7 @@ EOF
             };
 
             heliosUltrascale = mkHeliosHwStagePackage {
-              pname = "helios-ultrascale";
+              pname = "helios-u280";
               platform = "u280";
               qcosPlatform = "ultrascale";
               xilinxVersion = "2023.2";
@@ -820,8 +820,8 @@ EOF
               description = "Helios hardware build for u280";
             };
           in {
-            helios-versal = mkHeliosHwStagePackage {
-              pname = "helios-versal";
+            helios-v80 = mkHeliosHwStagePackage {
+              pname = "helios-v80";
               platform = "v80";
               qcosPlatform = "versal";
               xilinxVersion = "2025.1";
@@ -850,11 +850,9 @@ EOF
               '';
               description = "Helios hardware build for v80";
             };
-            helios-versal-sim = heliosVersalSim;
-            helios-ultrascale-static = heliosUltrascaleStatic;
+            helios-v80-sim = heliosVersalSim;
             helios-u280-static = heliosUltrascaleStatic;
-            helios-ultrascale = heliosUltrascale;
-            helios-u280-app = heliosUltrascale;
+            helios-u280 = heliosUltrascale;
             helios-u280-sim = heliosU280Sim;
           }
         );
@@ -909,13 +907,13 @@ EOF
 
         heliosVersalSimProject =
           if pkgs.stdenv.hostPlatform.isx86_64 then
-            "${heliosHwPackages.helios-versal-sim}/project/sim/helios-coyote.xpr"
+            "${heliosHwPackages.helios-v80-sim}/project/sim/helios-coyote.xpr"
           else
             "";
 
         heliosVersalSimRuntime =
           if pkgs.stdenv.hostPlatform.isx86_64 then
-            "${heliosHwPackages.helios-versal-sim}/project/sim"
+            "${heliosHwPackages.helios-v80-sim}/project/sim"
           else
             "";
 
@@ -1024,7 +1022,7 @@ EOF
           targetPlatform = "ultrascale_plus";
           xilinxVersion = "2023.2";
           fpgaPartHint = "xcu280";
-          fpgaPackage = "helios-ultrascale";
+          fpgaPackage = "helios-u280";
           simPackageProject = heliosU280SimProject;
           simPackageRuntime = heliosU280SimRuntime;
           simSession = "ultrascale";
@@ -1036,7 +1034,7 @@ EOF
           targetPlatform = "versal";
           xilinxVersion = "2025.1";
           fpgaPartHint = "xcv80";
-          fpgaPackage = "helios-versal";
+          fpgaPackage = "helios-v80";
           simPackageProject = heliosVersalSimProject;
           simPackageRuntime = heliosVersalSimRuntime;
           simSession = "versal";

@@ -29,10 +29,10 @@ resolve_flake_ref() {
 default_fpga_package_for_platform() {
   case "$1" in
     v80|*v80*|versal|*versal*)
-      echo "helios-versal"
+      echo "helios-v80"
       ;;
     u280|*u280*|ultrascale|*ultrascale*)
-      echo "helios-ultrascale"
+      echo "helios-u280"
       ;;
     *)
       return 1
