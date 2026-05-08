@@ -746,11 +746,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1778236998,
-        "narHash": "sha256-U66L77hDfT1njyUhX1I7CyRff4cDnJ777xtW/xZuGQw=",
+        "lastModified": 1778246895,
+        "narHash": "sha256-+I+Ooyajp9SVfuThTAEtmThxtmIHgyb/xjEh4Np5WUw=",
         "owner": "taugoust",
         "repo": "xdb",
-        "rev": "a36d05c837b8dde322b133f85d2e69c270383f9d",
+        "rev": "93718be1ce3059e14bc3e7bb1a51c73ccef00c0e",
         "type": "github"
       },
       "original": {
