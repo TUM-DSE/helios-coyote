@@ -8,7 +8,7 @@
       url = "github:taugoust/Coyote";
       flake = false;
     };
-    xdb.url = "github:taugoust/xdb";
+    xdb.url = "github:taugoust/xdb?ref=sim";
     doctor-cluster-config.url = "path:/home/theo/doctor-cluster-config";
   };
 
@@ -157,11 +157,34 @@
             body = builtins.readFile ./scripts/gen-verible-filelist.sh;
           };
 
-          vivado = mkXilinxWrapper {
-            name = "vivado";
-            description = "Run Vivado inside xilinx-shell.";
-            script = ./nix/tools/vivado-wrapper.sh;
-          };
+          vivado =
+            let
+              vivado-wrapper = mkXilinxWrapper {
+                name = "vivado";
+                description = "Run Vivado inside xilinx-shell.";
+                script = ./nix/tools/vivado-wrapper.sh;
+              };
+              mkVivadoCompanionWrapper = name: mkXilinxWrapper {
+                inherit name;
+                description = "Run ${name} inside xilinx-shell.";
+                script = ./nix/tools/vivado-companion-wrapper.sh;
+              };
+            in
+            pkgs.symlinkJoin {
+              name = "vivado";
+              paths = [
+                vivado-wrapper
+                (mkVivadoCompanionWrapper "xsc")
+                (mkVivadoCompanionWrapper "xvlog")
+                (mkVivadoCompanionWrapper "xelab")
+                (mkVivadoCompanionWrapper "xsim")
+              ];
+              meta = {
+                description = "Run Vivado and companion simulation tools inside xilinx-shell.";
+                mainProgram = "vivado";
+                platforms = platforms;
+              };
+            };
 
           hw_server = mkXilinxWrapper {
             name = "hw_server";
@@ -343,49 +366,40 @@
             buildPhase = ''
               runHook preBuild
 
-              export HOME="$TMPDIR/home"
-              mkdir -p "$HOME"
-              export TERM="''${TERM:-xterm-256color}"
               export PATH="${tools.vivado}/bin:${tools.vitis_hls}/bin:$PATH"
 
               build_dir="$PWD/.nix-hw-$FDEV_NAME"
               export build_dir
-              mkdir -p "$build_dir"
-              cd "$build_dir"
+              export HOME="$build_dir/.home"
+              mkdir -p "$HOME"
+              export TERM="''${TERM:-xterm-256color}"
 
-              comp_cores="''${QCOS_HW_CORES:-$(nproc)}"
+              pre_build_setup_script="$TMPDIR/pre-build-setup.sh"
+              cat > "$pre_build_setup_script" <<'__XDB_PRE_BUILD_SETUP_EOF__'
+${preBuildSetup}
+__XDB_PRE_BUILD_SETUP_EOF__
+
+              build_commands_script="$TMPDIR/build-commands.sh"
+              cat > "$build_commands_script" <<'__XDB_BUILD_COMMANDS_EOF__'
+${pkgs.lib.concatMapStringsSep "\n" (cmd: cmd) buildCommands}
+__XDB_BUILD_COMMANDS_EOF__
+
+              expected_paths_file="$TMPDIR/expected-paths.txt"
+              cat > "$expected_paths_file" <<'__XDB_EXPECTED_PATHS_EOF__'
+${pkgs.lib.concatMapStringsSep "\n" (path: path) expectedPaths}
+__XDB_EXPECTED_PATHS_EOF__
+
               cmake_extra_flags=(
                 ${pkgs.lib.concatMapStringsSep "\n                " (flag: ''"${flag}"'') cmakeFlags}
               )
-              cmake "$src" \
-                -DFDEV_NAME="$FDEV_NAME" \
-                -DCOMP_CORES="$comp_cores" \
-                -DCMAKE_POLICY_VERSION_MINIMUM=3.10 \
-                -DCMAKE_POLICY_DEFAULT_CMP0167=OLD \
+
+              bash ${./nix/tools/run-helios-hw-stage-build.sh} \
+                "$src" \
+                "$build_dir" \
+                "$pre_build_setup_script" \
+                "$build_commands_script" \
+                "$expected_paths_file" \
                 "''${cmake_extra_flags[@]}"
-
-              if [ -f base.tcl ]; then
-                sed -i 's|^set device_ip_dir   "\$ip_dir/dev"$|set device_ip_dir   "\$build_dir/ip/dev"|' base.tcl
-              fi
-
-              find "$build_dir" -type d -path '*/hdl/ext/raw/helios' -prune -exec rm -rf {} + 2>/dev/null || true
-
-              ${preBuildSetup}
-              ${pkgs.lib.concatMapStringsSep "\n" (cmd: cmd) buildCommands}
-
-              if [ -f "$build_dir/vivado.log" ]; then
-                if grep -Pe "\\d+ constraint not met\\.|Timing constraints are not met\\." "$build_dir/vivado.log" >/dev/null; then
-                  echo "ERROR: timing constraints not met; see $build_dir/vivado.log" >&2
-                  exit 1
-                fi
-              fi
-
-              for relpath in ${pkgs.lib.concatStringsSep " " expectedPaths}; do
-                if [ ! -e "$build_dir/$relpath" ]; then
-                  echo "ERROR: missing expected build artifact: $build_dir/$relpath" >&2
-                  exit 1
-                fi
-              done
 
               runHook postBuild
             '';
@@ -443,6 +457,51 @@
               ${extraInstallPhase}
             '';
             description = "Helios hardware build for ${platform}";
+          };
+
+
+        mkHeliosSimPackage =
+          { pname
+          , platform
+          , qcosPlatform
+          , xilinxVersion
+          , cmakeFlags ? [ ]
+          , preBuildSetup ? ""
+          }:
+          mkHeliosHwStagePackage {
+            inherit pname platform qcosPlatform xilinxVersion cmakeFlags preBuildSetup;
+            buildCommands = [
+              "make sim"
+              ''
+                runtime_prep_script="$build_dir/prepare-sim-runtime.tcl"
+                cat > "$runtime_prep_script" <<EOF
+set proj [file normalize "$build_dir/sim/helios-coyote.xpr"]
+open_project \$proj
+launch_simulation -simset sim_1 -mode behavioral -scripts_only
+close_project
+exit 0
+EOF
+                vivado -mode batch -source "$runtime_prep_script"
+
+                if ! find "$build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" -type f -name compile.sh | grep -q .; then
+                  echo "ERROR: launch_simulation -scripts_only did not produce compile.sh under $build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" >&2
+                  exit 1
+                fi
+                if ! find "$build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" -type f -name elaborate.sh | grep -q .; then
+                  echo "ERROR: launch_simulation -scripts_only did not produce elaborate.sh under $build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" >&2
+                  exit 1
+                fi
+                if ! find "$build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" -type f -name simulate.sh | grep -q .; then
+                  echo "ERROR: launch_simulation -scripts_only did not produce simulate.sh under $build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" >&2
+                  exit 1
+                fi
+              ''
+            ];
+            expectedPaths = [ "sim/helios-coyote.xpr" ];
+            extraInstallPhase = ''
+              bash ${./nix/tools/prepare-xdb-sim-runtime.sh} "$build_dir/sim" "$out/project/sim"
+            '';
+            description = "Helios simulation project for ${platform}";
           };
 
         heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
@@ -559,6 +618,20 @@
                 description = "Helios UltraScale+ static checkpoint export";
                 platforms = [ "x86_64-linux" ];
               };
+            };
+
+            heliosU280Sim = mkHeliosSimPackage {
+              pname = "helios-u280-sim";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+            };
+
+            heliosVersalSim = mkHeliosSimPackage {
+              pname = "helios-versal-sim";
+              platform = "v80";
+              qcosPlatform = "versal";
+              xilinxVersion = "2025.1";
             };
 
             heliosVersalSynth = mkHeliosHwStagePackage {
@@ -777,10 +850,12 @@
               '';
               description = "Helios hardware build for v80";
             };
+            helios-versal-sim = heliosVersalSim;
             helios-ultrascale-static = heliosUltrascaleStatic;
             helios-u280-static = heliosUltrascaleStatic;
             helios-ultrascale = heliosUltrascale;
             helios-u280-app = heliosUltrascale;
+            helios-u280-sim = heliosU280Sim;
           }
         );
 
@@ -819,6 +894,30 @@
               platforms = [ "x86_64-linux" ];
             };
           };
+
+        heliosU280SimProject =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            "${heliosHwPackages.helios-u280-sim}/project/sim/helios-coyote.xpr"
+          else
+            "";
+
+        heliosU280SimRuntime =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            "${heliosHwPackages.helios-u280-sim}/project/sim"
+          else
+            "";
+
+        heliosVersalSimProject =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            "${heliosHwPackages.helios-versal-sim}/project/sim/helios-coyote.xpr"
+          else
+            "";
+
+        heliosVersalSimRuntime =
+          if pkgs.stdenv.hostPlatform.isx86_64 then
+            "${heliosHwPackages.helios-versal-sim}/project/sim"
+          else
+            "";
 
         coyoteDriverPackages =
           if pkgs.stdenv.hostPlatform.isx86_64 then
@@ -890,6 +989,9 @@
           , xilinxVersion
           , fpgaPartHint
           , fpgaPackage
+          , simPackageProject
+          , simPackageRuntime
+          , simSession
           }:
           shellHookXilinx + "\n"
             + ''
@@ -901,9 +1003,19 @@
 
               qcos_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
               export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-$qcos_project_root/.build}"
+              export QCOS_SIM_BUILD_ROOT="''${QCOS_BUILD_ROOT}/sim-''${FDEV_NAME}"
 
               export FPGA_BDF="''${FPGA_BDF:-}"
               export FPGA_PACKAGE=${fpgaPackage}
+
+              export XDB_SIM_WORKSPACE="''${QCOS_BUILD_ROOT}/sim-workspace-''${FDEV_NAME}"
+              export XDB_SIM_PACKAGE_PROJECT="${simPackageProject}"
+              export XDB_SIM_PACKAGE_RUNTIME="${simPackageRuntime}"
+              export XDB_SIM_PROJECT="''${XDB_SIM_WORKSPACE}/sim/helios-coyote.xpr"
+              export XDB_SIM_SIMSET="sim_1"
+              export XDB_SIM_TOP="tb_user"
+              export XDB_SIM_MODE="behavioral"
+              export XDB_SIM_SESSION="${simSession}"
             '';
 
         shellHookUltrascale = mkPlatformShellHook {
@@ -913,6 +1025,9 @@
           xilinxVersion = "2023.2";
           fpgaPartHint = "xcu280";
           fpgaPackage = "helios-ultrascale";
+          simPackageProject = heliosU280SimProject;
+          simPackageRuntime = heliosU280SimRuntime;
+          simSession = "ultrascale";
         };
 
         shellHookVersal = mkPlatformShellHook {
@@ -922,6 +1037,9 @@
           xilinxVersion = "2025.1";
           fpgaPartHint = "xcv80";
           fpgaPackage = "helios-versal";
+          simPackageProject = heliosVersalSimProject;
+          simPackageRuntime = heliosVersalSimRuntime;
+          simSession = "versal";
         };
 
         xilinxDevShellPackages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
