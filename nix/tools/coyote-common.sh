@@ -32,7 +32,7 @@ default_fpga_package_for_platform() {
       echo "helios-versal"
       ;;
     u280|*u280*|ultrascale|*ultrascale*)
-      echo "helios-u280-app"
+      echo "helios-ultrascale"
       ;;
     *)
       return 1

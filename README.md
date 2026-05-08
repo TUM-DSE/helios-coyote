@@ -38,8 +38,8 @@ nix flake show
 check-xilinx-env
 nix build .#helios-host
 nix build .#helios-versal
-nix build .#helios-u280-static
-nix build .#helios-u280-app
+nix build .#helios-ultrascale-static
+nix build .#helios-ultrascale
 nix run .#vivado -- -version
 ```
 
@@ -48,14 +48,16 @@ Or directly:
 ```bash
 nix build .#helios-host
 nix build .#helios-versal
-nix build .#helios-u280-static
-nix build .#helios-u280-app
+nix build .#helios-ultrascale-static
+nix build .#helios-ultrascale
 nix run .#vivado -- -version
 ```
 
 `check-xilinx-env` is available inside `nix develop`.
 
 `devShells.xilinx` remains as a backward-compatible alias to `devShells.ultrascale`.
+
+`helios-u280-static` and `helios-u280-app` remain as backward-compatible package aliases to `helios-ultrascale-static` and `helios-ultrascale`.
 
 `compile_commands.json` is maintained from `${QCOS_BUILD_ROOT:-.build}/sw/compile_commands.json`.
 
@@ -89,8 +91,8 @@ Exposed command-style tools include:
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`)
 - `helios-versal` (build with `nix build .#helios-versal`)
-- `helios-u280-static` (build with `nix build .#helios-u280-static`)
-- `helios-u280-app` (build with `nix build .#helios-u280-app`)
+- `helios-ultrascale-static` (build with `nix build .#helios-ultrascale-static`)
+- `helios-ultrascale` (build with `nix build .#helios-ultrascale`)
 - `coyote-driver-ultrascale_plus-<host>` (e.g. `nix build .#coyote-driver-ultrascale_plus-rose`)
 - `coyote-driver-versal-<host>` (e.g. `nix build .#coyote-driver-versal-rose`)
 - `program-cli`
@@ -104,7 +106,7 @@ Use `nix flake show` for the exact package/app outputs.
 
 `program-cli` and `deploy-hw` default to packaged hardware outputs when no explicit image path is provided:
 
-- `u280`: `nix build .#helios-u280-app`
+- `u280`/UltraScale+: `nix build .#helios-ultrascale`
 - `v80`/Versal: `nix build .#helios-versal`
 
 You can still override the image explicitly with a positional argument or `FPGA_BITSTREAM=/path/to/image.{bit,pdi}`.

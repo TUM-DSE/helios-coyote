@@ -448,7 +448,7 @@
         heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
           let
             heliosU280Static = mkHeliosHwPackage {
-              pname = "helios-u280-static";
+              pname = "helios-ultrascale-static";
               platform = "u280";
               qcosPlatform = "ultrascale";
               xilinxVersion = "2023.2";
@@ -535,6 +535,20 @@
               '';
               description = "Helios Versal routed checkpoint stage";
             };
+
+            heliosUltrascale = mkHeliosHwPackage {
+              pname = "helios-ultrascale";
+              platform = "u280";
+              qcosPlatform = "ultrascale";
+              xilinxVersion = "2023.2";
+              cmakeFlags = [
+                "-DBUILD_APP:STRING=0"
+                "-DBUILD_STATIC:STRING=0"
+                "-DBUILD_SHELL:STRING=1"
+                "-DSTATIC_PATH=${heliosU280Static}/checkpoints"
+              ];
+              bitstreamFiles = [ "cyt_top.bit" "cyt_top.ltx" ];
+            };
           in {
             helios-versal = mkHeliosHwStagePackage {
               pname = "helios-versal";
@@ -566,20 +580,10 @@
               '';
               description = "Helios hardware build for v80";
             };
+            helios-ultrascale-static = heliosU280Static;
             helios-u280-static = heliosU280Static;
-            helios-u280-app = mkHeliosHwPackage {
-              pname = "helios-u280-app";
-              platform = "u280";
-              qcosPlatform = "ultrascale";
-              xilinxVersion = "2023.2";
-              cmakeFlags = [
-                "-DBUILD_APP:STRING=0"
-                "-DBUILD_STATIC:STRING=0"
-                "-DBUILD_SHELL:STRING=1"
-                "-DSTATIC_PATH=${heliosU280Static}/checkpoints"
-              ];
-              bitstreamFiles = [ "cyt_top.bit" "cyt_top.ltx" ];
-            };
+            helios-ultrascale = heliosUltrascale;
+            helios-u280-app = heliosUltrascale;
           }
         );
 
@@ -711,7 +715,7 @@
           targetPlatform = "ultrascale_plus";
           xilinxVersion = "2023.2";
           fpgaPartHint = "xcu280";
-          fpgaPackage = "helios-u280-app";
+          fpgaPackage = "helios-ultrascale";
         };
 
         shellHookVersal = mkPlatformShellHook {
