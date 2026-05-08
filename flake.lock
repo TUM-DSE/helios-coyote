@@ -755,7 +755,6 @@
       },
       "original": {
         "owner": "taugoust",
-        "ref": "sim",
         "repo": "xdb",
         "type": "github"
       }

@@ -8,7 +8,7 @@
       url = "github:taugoust/Coyote";
       flake = false;
     };
-    xdb.url = "github:taugoust/xdb?ref=sim";
+    xdb.url = "github:taugoust/xdb";
     doctor-cluster-config.url = "path:/home/theo/doctor-cluster-config";
   };
 
