@@ -180,17 +180,3 @@ if [ "$vivado_rc" -ne 0 ]; then
 fi
 
 echo
-
-target_platform="$(resolve_target_platform 2>/dev/null || true)"
-default_driver_ko=""
-if [ -n "$target_platform" ]; then
-  default_driver_ko="$(resolve_default_driver_ko_from_package "$target_platform" 2>/dev/null || true)"
-fi
-
-echo "Programming finished. Next step (usually):"
-echo "  echo 1 | sudo tee /sys/bus/pci/rescan"
-if [ -n "$default_driver_ko" ]; then
-  echo "  insert-driver $default_driver_ko $image"
-elif [ -n "$target_platform" ]; then
-  echo "  # build driver package: $(driver_build_hint_for_target_platform "$target_platform")"
-fi

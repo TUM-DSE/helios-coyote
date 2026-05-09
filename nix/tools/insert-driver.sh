@@ -25,6 +25,73 @@ if [ ! -f "$ko_path" ]; then
   exit 1
 fi
 
+module_name="$(basename "$ko_path")"
+module_name="${module_name%.ko}"
+ready_timeout_s="${QCOS_INSERT_DRIVER_READY_TIMEOUT_S:-10}"
+ready_poll_s="${QCOS_INSERT_DRIVER_READY_POLL_S:-0.2}"
+
+normalize_bdf() {
+  local bdf="$1"
+  if [ -z "$bdf" ]; then
+    return 1
+  fi
+  if [ -e "/sys/bus/pci/devices/$bdf" ]; then
+    echo "$bdf"
+    return 0
+  fi
+  if [ -e "/sys/bus/pci/devices/0000:$bdf" ]; then
+    echo "0000:$bdf"
+    return 0
+  fi
+  echo "$bdf"
+}
+
+is_driver_bound_to_bdf() {
+  local bdf="$1"
+  local driver_link="/sys/bus/pci/devices/$bdf/driver"
+  [ -L "$driver_link" ] || return 1
+  [ "$(basename "$(readlink -f "$driver_link")")" = "$module_name" ]
+}
+
+is_driver_ready() {
+  local bdf
+
+  if [ -n "${FPGA_BDF:-}" ]; then
+    bdf="$(normalize_bdf "$FPGA_BDF")"
+    [ -e "/sys/bus/pci/devices/$bdf" ] || return 1
+    is_driver_bound_to_bdf "$bdf"
+    return $?
+  fi
+
+  if compgen -G "/sys/bus/pci/drivers/$module_name/????:??:??.?" >/dev/null; then
+    return 0
+  fi
+
+  if compgen -G "/dev/coyote_fpga_*_v*" >/dev/null; then
+    return 0
+  fi
+
+  return 1
+}
+
+wait_for_driver_ready() {
+  local deadline now
+  deadline=$(( $(date +%s) + ready_timeout_s ))
+
+  while :; do
+    if is_driver_ready; then
+      return 0
+    fi
+
+    now=$(date +%s)
+    if [ "$now" -ge "$deadline" ]; then
+      return 1
+    fi
+
+    sleep "$ready_poll_s"
+  done
+}
+
 host="$(hostname)"
 mode="host"
 if [[ "$image_hint" == *"rdma"* ]] || [[ "$image_hint" == *"tcp"* ]]; then
@@ -58,9 +125,40 @@ else
   echo "Host bitstream."
 fi
 
+set +e
 if [ -n "$driver_args" ]; then
   # shellcheck disable=SC2086
-  sudo insmod "$ko_path" $driver_args
+  insmod_out="$(sudo insmod "$ko_path" $driver_args 2>&1)"
 else
-  sudo insmod "$ko_path"
+  insmod_out="$(sudo insmod "$ko_path" 2>&1)"
 fi
+insmod_rc=$?
+set -e
+
+if [ "$insmod_rc" -ne 0 ]; then
+  if wait_for_driver_ready; then
+    echo "Driver $module_name is already loaded and bound."
+    exit 0
+  fi
+
+  [ -n "$insmod_out" ] && printf '%s\n' "$insmod_out" >&2
+  echo "ERROR: failed to insert driver module: $ko_path" >&2
+  exit "$insmod_rc"
+fi
+
+if ! wait_for_driver_ready; then
+  if [ -n "${FPGA_BDF:-}" ]; then
+    normalized_bdf="$(normalize_bdf "$FPGA_BDF")"
+    bound_driver="none"
+    if [ -L "/sys/bus/pci/devices/$normalized_bdf/driver" ]; then
+      bound_driver="$(basename "$(readlink -f "/sys/bus/pci/devices/$normalized_bdf/driver")")"
+    fi
+    echo "ERROR: driver module loaded, but $module_name did not bind to $normalized_bdf (current driver: $bound_driver)." >&2
+  else
+    echo "ERROR: driver module loaded, but no Coyote device became ready." >&2
+  fi
+  echo "Hint: inspect sudo dmesg for probe errors such as failed XDMA engine detection." >&2
+  exit 1
+fi
+
+echo "Driver $module_name loaded and bound."

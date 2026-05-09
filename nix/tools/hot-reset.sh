@@ -3,6 +3,13 @@ reset_hold_s="${QCOS_HOT_RESET_HOLD_S:-0.5}"
 post_reset_settle_s="${QCOS_HOT_RESET_SETTLE_S:-2}"
 ready_timeout_s="${QCOS_HOT_RESET_READY_TIMEOUT_S:-30}"
 ready_poll_s="${QCOS_HOT_RESET_READY_POLL_S:-0.2}"
+# A secondary-bus hot reset is not always enough after FPGA reprogramming:
+# Linux can keep stale endpoint/BAR state and the Coyote driver then reads bogus
+# XDMA registers.  By default, remove and rescan the endpoint after reset so the
+# kernel rediscovers the just-programmed PCIe image.  Set to 0/false/no to keep
+# the old pure-hot-reset behavior.
+pci_rescan="${QCOS_HOT_RESET_PCI_RESCAN:-1}"
+rescan_settle_s="${QCOS_HOT_RESET_RESCAN_SETTLE_S:-2}"
 
 dev="$bdf"
 if [ -z "$dev" ]; then
@@ -37,13 +44,13 @@ read_cfg_word() {
 }
 
 wait_for_endpoint_ready() {
-  local deadline now vendor_id
+  local deadline now vendor_id context="${1:-hot reset}"
   deadline=$(( $(date +%s) + ready_timeout_s ))
 
   while :; do
     now=$(date +%s)
     if [ "$now" -ge "$deadline" ]; then
-      echo "ERROR: endpoint $dev did not become config-space-ready within ${ready_timeout_s}s after hot reset" >&2
+      echo "ERROR: endpoint $dev did not become config-space-ready within ${ready_timeout_s}s after $context" >&2
       return 1
     fi
 
@@ -59,6 +66,49 @@ wait_for_endpoint_ready() {
 
     sleep "$ready_poll_s"
   done
+}
+
+wait_for_endpoint_in_sysfs() {
+  local deadline now context="${1:-PCI rescan}"
+  deadline=$(( $(date +%s) + ready_timeout_s ))
+
+  while :; do
+    if [ -e "/sys/bus/pci/devices/$dev" ]; then
+      return 0
+    fi
+
+    now=$(date +%s)
+    if [ "$now" -ge "$deadline" ]; then
+      echo "ERROR: endpoint $dev did not reappear in sysfs within ${ready_timeout_s}s after $context" >&2
+      return 1
+    fi
+
+    sleep "$ready_poll_s"
+  done
+}
+
+pci_rescan_enabled() {
+  case "$pci_rescan" in
+    0|false|FALSE|False|no|NO|No|off|OFF|Off) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+remove_and_rescan_endpoint() {
+  echo "Removing endpoint $dev from Linux PCI tree and rescanning..."
+
+  if [ ! -e "/sys/bus/pci/devices/$dev/remove" ]; then
+    echo "ERROR: /sys/bus/pci/devices/$dev/remove is not available" >&2
+    return 1
+  fi
+
+  echo 1 | sudo tee "/sys/bus/pci/devices/$dev/remove" >/dev/null
+  sleep 1
+  echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null
+
+  wait_for_endpoint_in_sysfs "PCI rescan"
+  wait_for_endpoint_ready "PCI rescan"
+  sleep "$rescan_settle_s"
 }
 
 orig_bridge_control="$(read_cfg_word "$port" BRIDGE_CONTROL)"
@@ -78,12 +128,16 @@ esac
 asserted_bridge_control="$(printf '%04x' "$((0x$orig_bridge_control | 0x0040))")"
 
 echo "Secondary-bus hot reset via upstream bridge $port for endpoint $dev..."
-echo "Hold=${reset_hold_s}s settle=${post_reset_settle_s}s ready-timeout=${ready_timeout_s}s"
+echo "Hold=${reset_hold_s}s settle=${post_reset_settle_s}s ready-timeout=${ready_timeout_s}s pci-rescan=${pci_rescan}"
 sudo setpci -s "$port" BRIDGE_CONTROL="$asserted_bridge_control"
 sleep "$reset_hold_s"
 sudo setpci -s "$port" BRIDGE_CONTROL="$orig_bridge_control"
 
 echo "Restored BRIDGE_CONTROL=$orig_bridge_control on $port"
-wait_for_endpoint_ready
+wait_for_endpoint_ready "hot reset"
+
+if pci_rescan_enabled; then
+  remove_and_rescan_endpoint
+fi
 
 echo "Endpoint $dev is config-space-ready again"

@@ -151,6 +151,8 @@ You can still override the image explicitly with a positional argument or `FPGA_
 
 `insert-driver`, `reload-driver`, and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`.
 
+After a secondary-bus reset, `hot-reset` removes the endpoint from the Linux PCI tree and rescans it by default. This avoids stale BAR/register state after FPGA reprogramming that can make the Coyote driver fail to detect XDMA engines. Set `QCOS_HOT_RESET_PCI_RESCAN=0` to keep the old pure hot-reset behavior.
+
 ## Required Environment Variables
 
 To avoid host-specific hardcoded defaults, deployment/programming requires explicit environment configuration:
