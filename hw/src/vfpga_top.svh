@@ -31,7 +31,9 @@ helios_coyote_wrapper inst_helios_host_link (
     .dbg_stage(dbg_stage)
 );
 
-// Card stream path disabled for this migration milestone
+// Card stream path disabled for this migration milestone. Guard this block so
+// the same user top also compiles when EN_MEM=0 and Coyote omits axis_card_*.
+`ifdef EN_MEM
 always_comb begin
     axis_card_send[0].tdata  = '0;
     axis_card_send[0].tkeep  = '0;
@@ -40,6 +42,7 @@ always_comb begin
     axis_card_send[0].tid    = '0;
     axis_card_recv[0].tready = 1'b1;
 end
+`endif
 
 // Tie-off unused signals to avoid synthesis problems
 always_comb notify.tie_off_m();

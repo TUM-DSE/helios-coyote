@@ -12,9 +12,12 @@ find_package(CoyoteHW REQUIRED)
 project(helios-coyote)
 message("*** Helios QEC decoder in Coyote ***")
 
-# Enables streams from host memory (CPU DDR) and card memory (FPGA HBM or DDR)
+# Enable host streams. Keep card-memory streams disabled for now: the current
+# Helios integration only uses axis_host_* and does not consume U280 HBM. Leaving
+# EN_MEM enabled pulls in the full HBM shell and has been the dominant source of
+# routed timing failures.
 set(EN_STRM 1)
-set(EN_MEM 1)
+set(EN_MEM 0)
 
 # Number of vFPGAs (user applications)
 set(N_REGIONS 1)
