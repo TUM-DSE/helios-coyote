@@ -2,6 +2,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -19,7 +20,8 @@ int main(int argc, char* argv[]) {
     bool include_start = true;
     bool verbose = false;
     int timeout_ms = 1000;
-    int rx_window = 4096;
+    constexpr int COYOTE_HOST_STREAM_BEAT_BYTES = 64;
+    int rx_window = COYOTE_HOST_STREAM_BEAT_BYTES;
 
     po::options_description opts("Helios host runner options");
     opts.add_options()
@@ -29,7 +31,7 @@ int main(int argc, char* argv[]) {
         ("output-file", po::value<std::string>(&output_file), "Optional output file for raw RX bytes")
         ("no-start", po::bool_switch()->default_value(false), "Do not prepend START_DECODING_MSG")
         ("timeout-ms", po::value<int>(&timeout_ms)->default_value(1000), "Roundtrip timeout in milliseconds")
-        ("rx-window", po::value<int>(&rx_window)->default_value(4096), "Receive DMA window in bytes")
+        ("rx-window", po::value<int>(&rx_window)->default_value(COYOTE_HOST_STREAM_BEAT_BYTES), "Receive DMA window in bytes; current hardware emits one 64-byte Coyote stream beat")
         ("verbose,v", po::bool_switch(&verbose), "Enable verbose logging");
 
     po::variables_map vm;
@@ -42,6 +44,11 @@ int main(int argc, char* argv[]) {
     }
 
     include_start = !vm["no-start"].as<bool>();
+
+    if (rx_window > COYOTE_HOST_STREAM_BEAT_BYTES) {
+        throw std::runtime_error(
+            "rx-window > 64 is not supported by the current one-beat Helios/Coyote response path");
+    }
 
     std::vector<uint8_t> measurement_bytes;
     if (!input_file.empty()) {
