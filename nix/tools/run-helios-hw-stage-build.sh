@@ -69,7 +69,7 @@ resolve_xilinx_gxx_lib64() {
 }
 
 patch_sim_dpi_link() {
-  local sim_dpi_makefile vivado_root xilinx_gxx_lib64 sim_dpi_link_script sim_dpi_link_line
+  local sim_dpi_makefile vivado_root xilinx_gxx_lib64 sim_kernel_lib sim_systemc_lib sim_dpi_link_script sim_dpi_link_line
 
   sim_dpi_makefile="$build_dir/dpi/CMakeFiles/sim_dpi_c.dir/build.make"
   if [ ! -f "$sim_dpi_makefile" ]; then
@@ -87,18 +87,26 @@ patch_sim_dpi_link() {
     return 0
   fi
 
+  if [ -e "$vivado_root/lib/lnx64.o/libxv_simulator_kernel.so" ]; then
+    sim_kernel_lib="$vivado_root/lib/lnx64.o/libxv_simulator_kernel.so"
+    sim_systemc_lib="$vivado_root/lib/lnx64.o/libxv_xsim_systemc.so"
+  else
+    sim_kernel_lib="$vivado_root/lib/lnx64.o/librdi_simulator_kernel.so"
+    sim_systemc_lib="$vivado_root/lib/lnx64.o/librdi_xsim_systemc.so"
+  fi
+
   sim_dpi_link_script="$build_dir/.nix-sim-dpi-link.sh"
   cat > "$sim_dpi_link_script" <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
 exec "${CXX:-g++}" -Wa,-W -O -fPIC -m64 -shared -o coyote_sim.so xsim.dir/work/xsc/*.o \
-  "$vivado_root/lib/lnx64.o/libxv_simulator_kernel.so" \
+  "$sim_kernel_lib" \
   -L"$xilinx_gxx_lib64" \
   -Wl,--disable-new-dtags \
   -Wl,-rpath="$xilinx_gxx_lib64" \
   -Wl,-rpath="$vivado_root/lib/lnx64.o" \
   -Wl,-rpath="$vivado_root/lib/lnx64.o/Default" \
-  "$vivado_root/lib/lnx64.o/libxv_xsim_systemc.so" \
+  "$sim_systemc_lib" \
   -L"$vivado_root/lib/lnx64.o/Default"
 EOF
   chmod +x "$sim_dpi_link_script"
