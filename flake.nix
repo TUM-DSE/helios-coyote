@@ -499,7 +499,7 @@ EOF
             ];
             expectedPaths = [ "sim/helios-coyote.xpr" ];
             extraInstallPhase = ''
-              bash ${./nix/tools/prepare-xdb-sim-runtime.sh} "$build_dir/sim" "$out/project/sim"
+              bash ${./nix/tools/prepare-xdb-sim-runtime.sh} "$build_dir/sim" "$out/project/sim" "${xilinxVersion}"
             '';
             description = "Helios simulation project for ${platform}";
           };
@@ -626,7 +626,7 @@ EOF
               pname = "helios-u280-sim";
               platform = "u280";
               qcosPlatform = "ultrascale";
-              xilinxVersion = "2023.2";
+              xilinxVersion = "2022.2";
             };
 
             heliosVersalSim = mkHeliosSimPackage {
@@ -1046,10 +1046,24 @@ EOF
           simSession = "versal";
         };
 
-        xilinxDevShellPackages = shellPackages ++ tools.all ++ [ xdb.packages.${system}.default ];
+        xilinxDevShellPackages = shellPackages ++ tools.all;
+        xdbPackage = xdb.packages.${system}.default;
 
-        mkXilinxDevShell = shellHook: pkgs.mkShell {
-          packages = xilinxDevShellPackages;
+        mkXdbWrapper = simXilinxVersion: pkgs.writeShellApplication {
+          name = "xdb";
+          text = ''
+            for arg in "$@"; do
+              if [ "$arg" = "sim" ]; then
+                export QCOS_XILINX_VERSION="${simXilinxVersion}"
+                break
+              fi
+            done
+            exec ${xdbPackage}/bin/xdb "$@"
+          '';
+        };
+
+        mkXilinxDevShell = { shellHook, simXilinxVersion }: pkgs.mkShell {
+          packages = xilinxDevShellPackages ++ [ (mkXdbWrapper simXilinxVersion) ];
           shellHook = shellHook + "\n" + shellHookCommon;
         };
       in
@@ -1069,12 +1083,21 @@ EOF
           shellHook = shellHookCommon;
         };
 
-        devShells.ultrascale = mkXilinxDevShell shellHookUltrascale;
+        devShells.ultrascale = mkXilinxDevShell {
+          shellHook = shellHookUltrascale;
+          simXilinxVersion = "2022.2";
+        };
 
-        devShells.versal = mkXilinxDevShell shellHookVersal;
+        devShells.versal = mkXilinxDevShell {
+          shellHook = shellHookVersal;
+          simXilinxVersion = "2025.1";
+        };
 
         # Backward-compatible alias; prefer .#ultrascale or .#versal.
-        devShells.xilinx = mkXilinxDevShell shellHookUltrascale;
+        devShells.xilinx = mkXilinxDevShell {
+          shellHook = shellHookUltrascale;
+          simXilinxVersion = "2022.2";
+        };
 
         packages = {
           helios-host = heliosHost;

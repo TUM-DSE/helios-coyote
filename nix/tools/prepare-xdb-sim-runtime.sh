@@ -2,16 +2,17 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 <source-sim-dir> <runtime-root>" >&2
+  echo "usage: $0 <source-sim-dir> <runtime-root> [xilinx-version]" >&2
   exit 2
 }
 
-if [ "$#" -ne 2 ]; then
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
   usage
 fi
 
 source_sim_dir="$1"
 runtime_root="$2"
+xilinx_version="${3:-}"
 compile_script=""
 elaborate_script=""
 simulate_script=""
@@ -38,6 +39,30 @@ rewrite_runtime_paths() {
         ;;
     esac
   done < <(find "$runtime_root" -type f | sort)
+}
+
+inject_xilinx_version() {
+  local file tmp
+
+  [ -n "$xilinx_version" ] || return 0
+
+  while IFS= read -r file; do
+    if grep -q '^export QCOS_XILINX_VERSION=' "$file"; then
+      continue
+    fi
+
+    tmp="$file.tmp"
+    awk -v version="$xilinx_version" '
+      NR == 1 && /^#!/ {
+        print
+        print "export QCOS_XILINX_VERSION=\"" version "\""
+        next
+      }
+      { print }
+    ' "$file" > "$tmp"
+    chmod --reference="$file" "$tmp"
+    mv "$tmp" "$file"
+  done < <(find "$runtime_root" -type f -name '*.sh' | sort)
 }
 
 discover_runtime_scripts() {
@@ -73,5 +98,6 @@ EOF
 
 install_sim_tree
 rewrite_runtime_paths
+inject_xilinx_version
 discover_runtime_scripts
 write_runtime_metadata
