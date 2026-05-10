@@ -211,15 +211,15 @@
             simSession,
           }:
           coyoteNix.lib.mkCoyoteDevShell {
-            inherit pkgs tools coyoteRoot;
+            inherit
+              pkgs
+              tools
+              coyoteRoot
+              board
+              ;
             withXilinx = true;
-            coyotePlatform = board.coyotePlatform;
-            fdevName = board.board;
-            targetPlatform = board.targetPlatform;
-            fpgaPartHint = board.partHint;
             fpgaPackage = fpgaPackage;
             fpgaArtifact = fpgaArtifact;
-            xilinxVersion = board.xilinxVersion;
             packages = [ (mkXdbWrapper board.simXilinxVersion) ];
             sim = {
               workspaceSuffix = board.board;
