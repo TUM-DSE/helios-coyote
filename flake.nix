@@ -34,10 +34,10 @@
       let
         pkgs = import nixpkgs { inherit system; };
         lib = pkgs.lib;
+        isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         xilinxShareRoot = doctor.xilinxShareRoot;
-        xilinxShell = if pkgs.stdenv.hostPlatform.isx86_64 then doctor.xilinxShell else null;
         driverKernels = doctor.driverKernels;
 
         tools = coyoteNix.lib.mkTools {
@@ -73,7 +73,7 @@
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
             "-DCMAKE_POLICY_DEFAULT_CMP0167=OLD"
           ]
-          ++ lib.optionals (!pkgs.stdenv.hostPlatform.isx86_64) [ "-DEN_AVX=0" ];
+          ++ lib.optionals (!isX86_64) [ "-DEN_AVX=0" ];
 
           installPhase = ''
             runHook preInstall
@@ -117,7 +117,7 @@
           };
         };
 
-        heliosHwPackages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
+        heliosHwPackages = lib.optionalAttrs isX86_64 (
           coyoteNix.lib.mkCoyoteBoardPackages {
             inherit
               pkgs
@@ -125,8 +125,8 @@
               coyoteRoot
               hwSource
               xilinxShareRoot
-              xilinxShell
               ;
+            xilinxShell = doctor.xilinxShell;
             pnamePrefix = "helios";
             projectName = "helios-coyote";
             boards = {
@@ -140,16 +140,14 @@
           }
         );
 
-        coyoteDriverPackages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
+        coyoteDriverPackages = lib.optionalAttrs isX86_64 (
           coyoteNix.lib.mkCoyoteDriverPackages {
             inherit pkgs coyoteRoot driverKernels;
             inherit (doctor) targetPlatforms;
           }
         );
 
-        packagePath =
-          packageName: path:
-          if pkgs.stdenv.hostPlatform.isx86_64 then "${heliosHwPackages.${packageName}}/${path}" else "";
+        packagePath = packageName: path: "${heliosHwPackages.${packageName}}/${path}";
 
         xdbPackage = xdb.packages.${system}.default;
         mkXdbWrapper =
@@ -200,46 +198,49 @@
           };
       in
       {
-        devShells.default = coyoteNix.lib.mkCoyoteDevShell {
-          inherit pkgs tools coyoteRoot;
-          packages = [
-            tools.checkXilinxEnv
-            tools.program-cli
-            tools.deploy-hw
-            tools.unload-driver
-            tools.hot-reset
-            tools.insert-driver
-            tools.set-hugepages
-            tools.reload-driver
-            tools.gen-verible-filelist
-          ];
-        };
+        devShells = {
+          default = coyoteNix.lib.mkCoyoteDevShell {
+            inherit pkgs tools coyoteRoot;
+            packages = [
+              tools.checkXilinxEnv
+              tools.program-cli
+              tools.deploy-hw
+              tools.unload-driver
+              tools.hot-reset
+              tools.insert-driver
+              tools.set-hugepages
+              tools.reload-driver
+              tools.gen-verible-filelist
+            ];
+          };
+        }
+        // lib.optionalAttrs isX86_64 {
+          ultrascale = mkXilinxDevShell {
+            board = doctor.boards.u280;
+            fpgaPackage = "helios-u280";
+            fpgaArtifact = "cyt_top.bit";
+            simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
+            simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
+            simSession = "ultrascale";
+          };
 
-        devShells.ultrascale = mkXilinxDevShell {
-          board = doctor.boards.u280;
-          fpgaPackage = "helios-u280";
-          fpgaArtifact = "cyt_top.bit";
-          simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
-          simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
-          simSession = "ultrascale";
-        };
+          versal = mkXilinxDevShell {
+            board = doctor.boards.v80;
+            fpgaPackage = "helios-v80";
+            fpgaArtifact = "cyt_top.pdi";
+            simPackageProject = packagePath "helios-v80-sim" "project/sim/helios-coyote.xpr";
+            simPackageRuntime = packagePath "helios-v80-sim" "project/sim";
+            simSession = "versal";
+          };
 
-        devShells.versal = mkXilinxDevShell {
-          board = doctor.boards.v80;
-          fpgaPackage = "helios-v80";
-          fpgaArtifact = "cyt_top.pdi";
-          simPackageProject = packagePath "helios-v80-sim" "project/sim/helios-coyote.xpr";
-          simPackageRuntime = packagePath "helios-v80-sim" "project/sim";
-          simSession = "versal";
-        };
-
-        devShells.xilinx = mkXilinxDevShell {
-          board = doctor.boards.u280;
-          fpgaPackage = "helios-u280";
-          fpgaArtifact = "cyt_top.bit";
-          simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
-          simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
-          simSession = "ultrascale";
+          xilinx = mkXilinxDevShell {
+            board = doctor.boards.u280;
+            fpgaPackage = "helios-u280";
+            fpgaArtifact = "cyt_top.bit";
+            simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
+            simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
+            simSession = "ultrascale";
+          };
         };
 
         packages = {
