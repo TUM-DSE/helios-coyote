@@ -163,11 +163,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1778410804,
-        "narHash": "sha256-MajyUvmOr28O7AnNwsu/pD3hwWVrVLp+EjMCvhGn890=",
+        "lastModified": 1778411366,
+        "narHash": "sha256-a9JIA0pCE5ifo+yUDywxMZxaWSLT6prEX4n3PwSopxg=",
         "ref": "refs/heads/master",
-        "rev": "d7a51db77d84d93911f8447212f5974207d1efd3",
-        "revCount": 2,
+        "rev": "11ec7c5960840a7e7f016271de1336e0d107fe84",
+        "revCount": 3,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git"
       },

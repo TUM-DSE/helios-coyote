@@ -145,30 +145,25 @@
             builtins.listToAttrs (
               lib.concatMap (
                 hostName:
-                map
-                  (
-                    targetPlatform:
-                    let
-                      pname = "coyote-driver-${targetPlatform}-${hostName}";
-                    in
-                    {
-                      name = pname;
-                      value = coyoteNix.lib.mkCoyoteDriverPackage {
-                        inherit
-                          pkgs
-                          coyoteRoot
-                          pname
-                          targetPlatform
-                          hostName
-                          ;
-                        driverKernel = driverKernels.${hostName};
-                      };
-                    }
-                  )
-                  [
-                    "ultrascale_plus"
-                    "versal"
-                  ]
+                map (
+                  targetPlatform:
+                  let
+                    pname = "coyote-driver-${targetPlatform}-${hostName}";
+                  in
+                  {
+                    name = pname;
+                    value = coyoteNix.lib.mkCoyoteDriverPackage {
+                      inherit
+                        pkgs
+                        coyoteRoot
+                        pname
+                        targetPlatform
+                        hostName
+                        ;
+                      driverKernel = driverKernels.${hostName};
+                    };
+                  }
+                ) doctor.targetPlatforms
               ) (builtins.attrNames driverKernels)
             )
           else
