@@ -33,20 +33,22 @@
       system:
       let
         pkgs = import nixpkgs { inherit system; };
+        lib = pkgs.lib;
         coyoteRoot = coyote;
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         xilinxShareRoot = doctor.xilinxShareRoot;
-        xilinxShell = doctor.xilinxShell;
+        xilinxShell = if pkgs.stdenv.hostPlatform.isx86_64 then doctor.xilinxShell else null;
         driverKernels = doctor.driverKernels;
+
         tools = coyoteNix.lib.mkTools {
           inherit pkgs coyoteRoot xilinxShareRoot;
           platforms = linuxSystems;
         };
         mkApp = coyoteNix.lib.mkApp;
 
-        hwSource = pkgs.lib.fileset.toSource {
+        hwSource = lib.fileset.toSource {
           root = ./hw;
-          fileset = pkgs.lib.fileset.unions [
+          fileset = lib.fileset.unions [
             ./hw/CMakeLists.txt
             ./hw/constraints
             ./hw/src
@@ -71,7 +73,7 @@
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
             "-DCMAKE_POLICY_DEFAULT_CMP0167=OLD"
           ]
-          ++ pkgs.lib.optionals (!pkgs.stdenv.hostPlatform.isx86_64) [ "-DEN_AVX=0" ];
+          ++ lib.optionals (!pkgs.stdenv.hostPlatform.isx86_64) [ "-DEN_AVX=0" ];
 
           installPhase = ''
             runHook preInstall
@@ -91,7 +93,7 @@
             fi
 
             lib_path="$out/lib:${
-              pkgs.lib.makeLibraryPath [
+              lib.makeLibraryPath [
                 pkgs.boost
                 pkgs.stdenv.cc.cc
               ]
@@ -115,494 +117,33 @@
           };
         };
 
-        mkHeliosHwStagePackage =
-          {
-            pname,
-            platform,
-            qcosPlatform,
-            xilinxVersion,
-            cmakeFlags ? [ ],
-            buildCommands ? [ ],
-            expectedPaths ? [ ],
-            preBuildSetup ? "",
-            extraInstallPhase ? "",
-            description ? "Helios hardware build stage for ${platform}",
-          }:
-          coyoteNix.lib.mkCoyoteHwStagePackage {
+        heliosHwPackages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
+          coyoteNix.lib.mkCoyoteBoardPackages {
             inherit
               pkgs
               tools
               coyoteRoot
               hwSource
-              xilinxShell
               xilinxShareRoot
-              pname
-              platform
-              xilinxVersion
-              cmakeFlags
-              buildCommands
-              expectedPaths
-              preBuildSetup
-              extraInstallPhase
-              description
+              xilinxShell
               ;
-            coyotePlatform = qcosPlatform;
-          };
-
-        mkHeliosHwPackage =
-          {
-            pname,
-            platform,
-            qcosPlatform,
-            xilinxVersion,
-            cmakeFlags ? [ ],
-            bitstreamFiles,
-            extraRequiredPaths ? [ ],
-            extraInstallPhase ? "",
-            buildTargets ? [
-              "project"
-              "bitgen"
-            ],
-            preBuildSetup ? "",
-          }:
-          mkHeliosHwStagePackage {
-            inherit
-              pname
-              platform
-              qcosPlatform
-              xilinxVersion
-              cmakeFlags
-              preBuildSetup
-              ;
-            buildCommands = map (target: "make ${target}") buildTargets;
-            expectedPaths = (map (artifact: "bitstreams/${artifact}") bitstreamFiles) ++ extraRequiredPaths;
-            extraInstallPhase = ''
-              mkdir -p "$out/bitstreams"
-              for artifact in ${pkgs.lib.concatStringsSep " " bitstreamFiles}; do
-                install -m0644 "$build_dir/bitstreams/$artifact" "$out/bitstreams/$artifact"
-              done
-
-              ${extraInstallPhase}
-            '';
-            description = "Helios hardware build for ${platform}";
-          };
-
-        mkHeliosSimPackage =
-          {
-            pname,
-            platform,
-            qcosPlatform,
-            xilinxVersion,
-            cmakeFlags ? [ ],
-            preBuildSetup ? "",
-          }:
-          mkHeliosHwStagePackage {
-            inherit
-              pname
-              platform
-              qcosPlatform
-              xilinxVersion
-              cmakeFlags
-              preBuildSetup
-              ;
-            buildCommands = [
-              "make sim"
-              ''
-                                runtime_prep_script="$build_dir/prepare-sim-runtime.tcl"
-                                cat > "$runtime_prep_script" <<EOF
-                set proj [file normalize "$build_dir/sim/helios-coyote.xpr"]
-                open_project \$proj
-                launch_simulation -simset sim_1 -mode behavioral -scripts_only
-                close_project
-                exit 0
-                EOF
-                                vivado -mode batch -source "$runtime_prep_script"
-
-                                if ! find "$build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" -type f -name compile.sh | grep -q .; then
-                                  echo "ERROR: launch_simulation -scripts_only did not produce compile.sh under $build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" >&2
-                                  exit 1
-                                fi
-                                if ! find "$build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" -type f -name elaborate.sh | grep -q .; then
-                                  echo "ERROR: launch_simulation -scripts_only did not produce elaborate.sh under $build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" >&2
-                                  exit 1
-                                fi
-                                if ! find "$build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" -type f -name simulate.sh | grep -q .; then
-                                  echo "ERROR: launch_simulation -scripts_only did not produce simulate.sh under $build_dir/sim/helios-coyote.sim/sim_1/behav/xsim" >&2
-                                  exit 1
-                                fi
-              ''
-            ];
-            expectedPaths = [ "sim/helios-coyote.xpr" ];
-            extraInstallPhase = ''
-              bash ${coyoteNix}/nix/tools/prepare-xdb-sim-runtime.sh "$build_dir/sim" "$out/project/sim" "${xilinxVersion}" "helios-coyote.xpr"
-            '';
-            description = "Helios simulation project for ${platform}";
-          };
-
-        heliosHwPackages = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
-          let
-            heliosUltrascaleStaticSynth = mkHeliosHwStagePackage {
-              pname = "helios-u280-static-synth";
-              platform = "u280";
-              qcosPlatform = "ultrascale";
-              xilinxVersion = "2023.2";
-              cmakeFlags = [
-                "-DBUILD_APP:STRING=0"
-                "-DBUILD_STATIC:STRING=1"
-                "-DBUILD_SHELL:STRING=0"
-              ];
-              buildCommands = [
-                "make project"
-                "make synth"
-              ];
-              expectedPaths = [
-                "checkpoints/static/static_synthed.dcp"
-                "checkpoints/shell/shell_synthed.dcp"
-                "checkpoints/config_0/user_synthed_c0_0.dcp"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/checkpoints" "$out/reports"
-                cp -r "$build_dir/checkpoints/static" "$out/checkpoints/"
-                cp -r "$build_dir/checkpoints/shell" "$out/checkpoints/"
-                cp -r "$build_dir/checkpoints/config_0" "$out/checkpoints/"
-                if [ -d "$build_dir/reports/static" ]; then
-                  cp -r "$build_dir/reports/static" "$out/reports/"
-                fi
-                if [ -d "$build_dir/reports/shell" ]; then
-                  cp -r "$build_dir/reports/shell" "$out/reports/"
-                fi
-                if [ -d "$build_dir/reports/config_0" ]; then
-                  cp -r "$build_dir/reports/config_0" "$out/reports/"
-                fi
-              '';
-              description = "Helios UltraScale+ static synthesis stage";
-            };
-
-            heliosUltrascaleStaticRouted = mkHeliosHwStagePackage {
-              pname = "helios-u280-static-routed";
-              platform = "u280";
-              qcosPlatform = "ultrascale";
-              xilinxVersion = "2023.2";
-              cmakeFlags = [
-                "-DBUILD_APP:STRING=0"
-                "-DBUILD_STATIC:STRING=1"
-                "-DBUILD_SHELL:STRING=0"
-              ];
-              preBuildSetup = ''
-                mkdir -p \
-                  "$build_dir/checkpoints" \
-                  "$build_dir/checkpoints/static" \
-                  "$build_dir/checkpoints/shell" \
-                  "$build_dir/checkpoints/config_0" \
-                  "$build_dir/reports" \
-                  "$build_dir/reports/static" \
-                  "$build_dir/reports/shell" \
-                  "$build_dir/reports/config_0" \
-                  "$build_dir/logs"
-                cp -r ${heliosUltrascaleStaticSynth}/checkpoints/. "$build_dir/checkpoints/"
-                if [ -d ${heliosUltrascaleStaticSynth}/reports ]; then
-                  cp -r ${heliosUltrascaleStaticSynth}/reports/. "$build_dir/reports/"
-                fi
-                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
-              '';
-              buildCommands = [
-                "make project"
-                "make shell"
-              ];
-              expectedPaths = [
-                "checkpoints/static/static_synthed.dcp"
-                "checkpoints/shell/shell_synthed.dcp"
-                "checkpoints/config_0/user_synthed_c0_0.dcp"
-                "checkpoints/shell_linked.dcp"
-                "checkpoints/shell_opted.dcp"
-                "checkpoints/shell_placed.dcp"
-                "checkpoints/shell_phys_opted.dcp"
-                "checkpoints/shell_routed.dcp"
-                "checkpoints/static_routed_locked.dcp"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/checkpoints" "$out/reports"
-                cp -r "$build_dir/checkpoints/." "$out/checkpoints/"
-                if [ -d "$build_dir/reports" ]; then
-                  cp -r "$build_dir/reports/." "$out/reports/"
-                fi
-              '';
-              description = "Helios UltraScale+ static routed checkpoint stage";
-            };
-
-            heliosUltrascaleStatic = pkgs.stdenvNoCC.mkDerivation {
-              pname = "helios-u280-static";
-              version = "0.1.0";
-              dontUnpack = true;
-              dontConfigure = true;
-              dontBuild = true;
-              installPhase = ''
-                runHook preInstall
-
-                mkdir -p "$out/checkpoints" "$out/reports" "$out/logs"
-                cp -r ${heliosUltrascaleStaticRouted}/checkpoints/. "$out/checkpoints/"
-                if [ -d ${heliosUltrascaleStaticRouted}/reports ]; then
-                  cp -r ${heliosUltrascaleStaticRouted}/reports/. "$out/reports/"
-                fi
-                if [ -d ${heliosUltrascaleStaticRouted}/logs ]; then
-                  cp -r ${heliosUltrascaleStaticRouted}/logs/. "$out/logs/"
-                fi
-                install -m0644 ${heliosUltrascaleStaticRouted}/checkpoints/static_routed_locked.dcp "$out/checkpoints/static_routed_locked_u280.dcp"
-
-                runHook postInstall
-              '';
-              meta = {
-                description = "Helios UltraScale+ static checkpoint export";
-                platforms = [ "x86_64-linux" ];
+            pnamePrefix = "helios";
+            projectName = "helios-coyote";
+            boards = {
+              u280 = {
+                inherit (doctor.boards.u280) xilinxVersion simXilinxVersion;
+              };
+              v80 = {
+                inherit (doctor.boards.v80) xilinxVersion simXilinxVersion;
               };
             };
-
-            heliosU280Sim = mkHeliosSimPackage {
-              pname = "helios-u280-sim";
-              platform = "u280";
-              qcosPlatform = "ultrascale";
-              xilinxVersion = "2022.2";
-            };
-
-            heliosVersalSim = mkHeliosSimPackage {
-              pname = "helios-v80-sim";
-              platform = "v80";
-              qcosPlatform = "versal";
-              xilinxVersion = "2025.1";
-            };
-
-            heliosVersalSynth = mkHeliosHwStagePackage {
-              pname = "helios-v80-synth";
-              platform = "v80";
-              qcosPlatform = "versal";
-              xilinxVersion = "2025.1";
-              buildCommands = [
-                "make project"
-                "make synth"
-              ];
-              expectedPaths = [
-                "checkpoints/shell/shell_synthed.dcp"
-                "checkpoints/config_0/user_synthed_c0_0.dcp"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/checkpoints" "$out/reports"
-                cp -r "$build_dir/checkpoints/shell" "$out/checkpoints/"
-                cp -r "$build_dir/checkpoints/config_0" "$out/checkpoints/"
-                if [ -d "$build_dir/reports/shell" ]; then
-                  cp -r "$build_dir/reports/shell" "$out/reports/"
-                fi
-                if [ -d "$build_dir/reports/config_0" ]; then
-                  cp -r "$build_dir/reports/config_0" "$out/reports/"
-                fi
-              '';
-              description = "Helios Versal synthesis stage";
-            };
-
-            heliosVersalRouted = mkHeliosHwStagePackage {
-              pname = "helios-v80-routed";
-              platform = "v80";
-              qcosPlatform = "versal";
-              xilinxVersion = "2025.1";
-              preBuildSetup = ''
-                mkdir -p \
-                  "$build_dir/checkpoints" \
-                  "$build_dir/checkpoints/shell" \
-                  "$build_dir/checkpoints/config_0" \
-                  "$build_dir/reports" \
-                  "$build_dir/reports/shell" \
-                  "$build_dir/reports/config_0" \
-                  "$build_dir/logs" \
-                  "$build_dir/logs/shell" \
-                  "$build_dir/logs/config_0"
-                cp -r ${heliosVersalSynth}/checkpoints/. "$build_dir/checkpoints/"
-                if [ -d ${heliosVersalSynth}/reports ]; then
-                  cp -r ${heliosVersalSynth}/reports/. "$build_dir/reports/"
-                fi
-                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
-              '';
-              buildCommands = [
-                "make project"
-                "make shell"
-              ];
-              expectedPaths = [
-                "checkpoints/shell/shell_synthed.dcp"
-                "checkpoints/config_0/user_synthed_c0_0.dcp"
-                "checkpoints/shell_linked.dcp"
-                "checkpoints/shell_opted.dcp"
-                "checkpoints/shell_placed.dcp"
-                "checkpoints/shell_phys_opted.dcp"
-                "checkpoints/shell_routed.dcp"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/checkpoints" "$out/reports"
-                cp -r "$build_dir/checkpoints/." "$out/checkpoints/"
-                if [ -d "$build_dir/reports" ]; then
-                  cp -r "$build_dir/reports/." "$out/reports/"
-                fi
-              '';
-              description = "Helios Versal routed checkpoint stage";
-            };
-
-            heliosUltrascaleSynth = mkHeliosHwStagePackage {
-              pname = "helios-u280-synth";
-              platform = "u280";
-              qcosPlatform = "ultrascale";
-              xilinxVersion = "2023.2";
-              cmakeFlags = [
-                "-DBUILD_APP:STRING=0"
-                "-DBUILD_STATIC:STRING=0"
-                "-DBUILD_SHELL:STRING=1"
-              ];
-              buildCommands = [
-                "make project"
-                "make synth"
-              ];
-              expectedPaths = [
-                "checkpoints/shell/shell_synthed.dcp"
-                "checkpoints/config_0/user_synthed_c0_0.dcp"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/checkpoints" "$out/reports"
-                cp -r "$build_dir/checkpoints/shell" "$out/checkpoints/"
-                cp -r "$build_dir/checkpoints/config_0" "$out/checkpoints/"
-                if [ -d "$build_dir/reports/shell" ]; then
-                  cp -r "$build_dir/reports/shell" "$out/reports/"
-                fi
-                if [ -d "$build_dir/reports/config_0" ]; then
-                  cp -r "$build_dir/reports/config_0" "$out/reports/"
-                fi
-              '';
-              description = "Helios UltraScale+ shell synthesis stage";
-            };
-
-            heliosUltrascaleRouted = mkHeliosHwStagePackage {
-              pname = "helios-u280-routed";
-              platform = "u280";
-              qcosPlatform = "ultrascale";
-              xilinxVersion = "2023.2";
-              cmakeFlags = [
-                "-DBUILD_APP:STRING=0"
-                "-DBUILD_STATIC:STRING=0"
-                "-DBUILD_SHELL:STRING=1"
-                "-DSTATIC_PATH=${heliosUltrascaleStatic}/checkpoints"
-              ];
-              preBuildSetup = ''
-                mkdir -p \
-                  "$build_dir/checkpoints" \
-                  "$build_dir/checkpoints/shell" \
-                  "$build_dir/checkpoints/config_0" \
-                  "$build_dir/reports" \
-                  "$build_dir/reports/shell" \
-                  "$build_dir/reports/config_0" \
-                  "$build_dir/logs"
-                cp -r ${heliosUltrascaleSynth}/checkpoints/. "$build_dir/checkpoints/"
-                if [ -d ${heliosUltrascaleSynth}/reports ]; then
-                  cp -r ${heliosUltrascaleSynth}/reports/. "$build_dir/reports/"
-                fi
-                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
-              '';
-              buildCommands = [
-                "make project"
-                "make shell"
-              ];
-              expectedPaths = [
-                "checkpoints/shell/shell_synthed.dcp"
-                "checkpoints/config_0/user_synthed_c0_0.dcp"
-                "checkpoints/shell_linked.dcp"
-                "checkpoints/shell_opted.dcp"
-                "checkpoints/shell_placed.dcp"
-                "checkpoints/shell_phys_opted.dcp"
-                "checkpoints/shell_routed.dcp"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/checkpoints" "$out/reports"
-                cp -r "$build_dir/checkpoints/." "$out/checkpoints/"
-                if [ -d "$build_dir/reports" ]; then
-                  cp -r "$build_dir/reports/." "$out/reports/"
-                fi
-              '';
-              description = "Helios UltraScale+ routed checkpoint stage";
-            };
-
-            heliosUltrascale = mkHeliosHwStagePackage {
-              pname = "helios-u280";
-              platform = "u280";
-              qcosPlatform = "ultrascale";
-              xilinxVersion = "2023.2";
-              cmakeFlags = [
-                "-DBUILD_APP:STRING=0"
-                "-DBUILD_STATIC:STRING=0"
-                "-DBUILD_SHELL:STRING=1"
-                "-DSTATIC_PATH=${heliosUltrascaleStatic}/checkpoints"
-              ];
-              preBuildSetup = ''
-                mkdir -p \
-                  "$build_dir/checkpoints" \
-                  "$build_dir/reports" \
-                  "$build_dir/logs"
-                cp -r ${heliosUltrascaleRouted}/checkpoints/. "$build_dir/checkpoints/"
-                if [ -d ${heliosUltrascaleRouted}/reports ]; then
-                  cp -r ${heliosUltrascaleRouted}/reports/. "$build_dir/reports/"
-                fi
-                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
-              '';
-              buildCommands = [
-                "vivado -mode tcl -source \"$build_dir/bitgen.tcl\" -notrace"
-              ];
-              expectedPaths = [
-                "bitstreams/cyt_top.bit"
-                "bitstreams/cyt_top.ltx"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/bitstreams"
-                install -m0644 "$build_dir/bitstreams/cyt_top.bit" "$out/bitstreams/cyt_top.bit"
-                install -m0644 "$build_dir/bitstreams/cyt_top.ltx" "$out/bitstreams/cyt_top.ltx"
-              '';
-              description = "Helios hardware build for u280";
-            };
-          in
-          {
-            helios-v80 = mkHeliosHwStagePackage {
-              pname = "helios-v80";
-              platform = "v80";
-              qcosPlatform = "versal";
-              xilinxVersion = "2025.1";
-              preBuildSetup = ''
-                mkdir -p \
-                  "$build_dir/checkpoints" \
-                  "$build_dir/reports" \
-                  "$build_dir/logs"
-                cp -r ${heliosVersalRouted}/checkpoints/. "$build_dir/checkpoints/"
-                if [ -d ${heliosVersalRouted}/reports ]; then
-                  cp -r ${heliosVersalRouted}/reports/. "$build_dir/reports/"
-                fi
-                chmod -R u+w "$build_dir/checkpoints" "$build_dir/reports" "$build_dir/logs"
-              '';
-              buildCommands = [
-                "vivado -mode tcl -source \"$build_dir/bitgen.tcl\" -notrace"
-              ];
-              expectedPaths = [
-                "bitstreams/cyt_top.pdi"
-                "bitstreams/cyt_top.ltx"
-              ];
-              extraInstallPhase = ''
-                mkdir -p "$out/bitstreams"
-                install -m0644 "$build_dir/bitstreams/cyt_top.pdi" "$out/bitstreams/cyt_top.pdi"
-                install -m0644 "$build_dir/bitstreams/cyt_top.ltx" "$out/bitstreams/cyt_top.ltx"
-              '';
-              description = "Helios hardware build for v80";
-            };
-            helios-v80-sim = heliosVersalSim;
-            helios-u280-static = heliosUltrascaleStatic;
-            helios-u280 = heliosUltrascale;
-            helios-u280-sim = heliosU280Sim;
           }
         );
 
         coyoteDriverPackages =
           if pkgs.stdenv.hostPlatform.isx86_64 then
             builtins.listToAttrs (
-              pkgs.lib.concatMap (
+              lib.concatMap (
                 hostName:
                 map
                   (
@@ -633,26 +174,11 @@
           else
             { };
 
-        heliosU280SimProject =
-          if pkgs.stdenv.hostPlatform.isx86_64 then
-            "${heliosHwPackages.helios-u280-sim}/project/sim/helios-coyote.xpr"
-          else
-            "";
-
-        heliosU280SimRuntime =
-          if pkgs.stdenv.hostPlatform.isx86_64 then "${heliosHwPackages.helios-u280-sim}/project/sim" else "";
-
-        heliosVersalSimProject =
-          if pkgs.stdenv.hostPlatform.isx86_64 then
-            "${heliosHwPackages.helios-v80-sim}/project/sim/helios-coyote.xpr"
-          else
-            "";
-
-        heliosVersalSimRuntime =
-          if pkgs.stdenv.hostPlatform.isx86_64 then "${heliosHwPackages.helios-v80-sim}/project/sim" else "";
+        packagePath =
+          packageName: path:
+          if pkgs.stdenv.hostPlatform.isx86_64 then "${heliosHwPackages.${packageName}}/${path}" else "";
 
         xdbPackage = xdb.packages.${system}.default;
-
         mkXdbWrapper =
           simXilinxVersion:
           pkgs.writeShellApplication {
@@ -670,12 +196,9 @@
           };
 
         mkCompatShellHook =
-          {
-            qcosPlatform,
-            xilinxVersion,
-          }:
+          { coyotePlatform, xilinxVersion }:
           ''
-            export QCOS_PLATFORM=${qcosPlatform}
+            export QCOS_PLATFORM=${coyotePlatform}
             export QCOS_XILINX_VERSION=${xilinxVersion}
             export QCOS_NCURSES6_LIB="${pkgs.ncurses6}/lib/libtinfo.so.6"
             export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-''${COYOTE_NIX_BUILD_ROOT:-$PWD/.build}}"
@@ -685,33 +208,26 @@
 
         mkXilinxDevShell =
           {
-            qcosPlatform,
-            fdevName,
-            targetPlatform,
-            xilinxVersion,
-            fpgaPartHint,
+            board,
             fpgaPackage,
             fpgaArtifact,
             simPackageProject,
             simPackageRuntime,
             simSession,
-            simXilinxVersion,
           }:
           coyoteNix.lib.mkCoyoteDevShell {
             inherit pkgs tools coyoteRoot;
             withXilinx = true;
-            coyotePlatform = qcosPlatform;
-            inherit
-              fdevName
-              targetPlatform
-              xilinxVersion
-              fpgaPartHint
-              fpgaPackage
-              fpgaArtifact
-              ;
-            packages = [ (mkXdbWrapper simXilinxVersion) ];
+            coyotePlatform = board.coyotePlatform;
+            fdevName = board.board;
+            targetPlatform = board.targetPlatform;
+            fpgaPartHint = board.partHint;
+            fpgaPackage = fpgaPackage;
+            fpgaArtifact = fpgaArtifact;
+            xilinxVersion = board.xilinxVersion;
+            packages = [ (mkXdbWrapper board.simXilinxVersion) ];
             sim = {
-              workspaceSuffix = fdevName;
+              workspaceSuffix = board.board;
               packageProject = simPackageProject;
               packageRuntime = simPackageRuntime;
               projectName = "helios-coyote.xpr";
@@ -720,7 +236,9 @@
               mode = "behavioral";
               session = simSession;
             };
-            shellHook = mkCompatShellHook { inherit qcosPlatform xilinxVersion; };
+            shellHook = mkCompatShellHook {
+              inherit (board) coyotePlatform xilinxVersion;
+            };
           };
       in
       {
@@ -745,45 +263,30 @@
         };
 
         devShells.ultrascale = mkXilinxDevShell {
-          qcosPlatform = "ultrascale";
-          fdevName = "u280";
-          targetPlatform = "ultrascale_plus";
-          xilinxVersion = "2023.2";
-          fpgaPartHint = "xcu280";
+          board = doctor.boards.u280;
           fpgaPackage = "helios-u280";
           fpgaArtifact = "cyt_top.bit";
-          simPackageProject = heliosU280SimProject;
-          simPackageRuntime = heliosU280SimRuntime;
+          simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
+          simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
           simSession = "ultrascale";
-          simXilinxVersion = "2022.2";
         };
 
         devShells.versal = mkXilinxDevShell {
-          qcosPlatform = "versal";
-          fdevName = "v80";
-          targetPlatform = "versal";
-          xilinxVersion = "2025.1";
-          fpgaPartHint = "xcv80";
+          board = doctor.boards.v80;
           fpgaPackage = "helios-v80";
           fpgaArtifact = "cyt_top.pdi";
-          simPackageProject = heliosVersalSimProject;
-          simPackageRuntime = heliosVersalSimRuntime;
+          simPackageProject = packagePath "helios-v80-sim" "project/sim/helios-coyote.xpr";
+          simPackageRuntime = packagePath "helios-v80-sim" "project/sim";
           simSession = "versal";
-          simXilinxVersion = "2025.1";
         };
 
         devShells.xilinx = mkXilinxDevShell {
-          qcosPlatform = "ultrascale";
-          fdevName = "u280";
-          targetPlatform = "ultrascale_plus";
-          xilinxVersion = "2023.2";
-          fpgaPartHint = "xcu280";
+          board = doctor.boards.u280;
           fpgaPackage = "helios-u280";
           fpgaArtifact = "cyt_top.bit";
-          simPackageProject = heliosU280SimProject;
-          simPackageRuntime = heliosU280SimRuntime;
+          simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
+          simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
           simSession = "ultrascale";
-          simXilinxVersion = "2022.2";
         };
 
         packages = {

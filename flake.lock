@@ -57,11 +57,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1778404509,
-        "narHash": "sha256-+ysxVj9yr0EA3a932pXpceaqunwOVphsOLI8M+QtVyA=",
+        "lastModified": 1778410636,
+        "narHash": "sha256-C62GEJAMItK0Fpo5Ash2LJvTGNsfPOqljCO7+dKDiXU=",
         "ref": "refs/heads/master",
-        "rev": "c6a66faa11b3d08b3cb3aaac5867465de921e33e",
-        "revCount": 1,
+        "rev": "f3e284186fa761a1a8c25dd119b0a0d136040c28",
+        "revCount": 2,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/coyote-nix.git"
       },
@@ -163,11 +163,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1778404406,
-        "narHash": "sha256-tnQSsb6QsvrTtNpaCAbwat0ErU5N4BAfxCcOmgxi7U0=",
+        "lastModified": 1778410804,
+        "narHash": "sha256-MajyUvmOr28O7AnNwsu/pD3hwWVrVLp+EjMCvhGn890=",
         "ref": "refs/heads/master",
-        "rev": "11a2066e7fe922caf6783c2e8b4e9a357e4f57d7",
-        "revCount": 1,
+        "rev": "d7a51db77d84d93911f8447212f5974207d1efd3",
+        "revCount": 2,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git"
       },
