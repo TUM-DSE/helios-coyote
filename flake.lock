@@ -885,11 +885,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1778366418,
-        "narHash": "sha256-t0BmcfSZDsqh1wvSPbpBoovmvy2HuFlKBvALGWLTgqE=",
+        "lastModified": 1778415295,
+        "narHash": "sha256-MoubIpSY4HZa1Pkv1BOZUOALvy+kfZXfHzV6MwpB/gU=",
         "owner": "taugoust",
         "repo": "xdb",
-        "rev": "c82b38f3e3f1fdfdca00488fab36bbc272ec7d81",
+        "rev": "92e11da9190f8f48b2860fa8dd080e15ebef20eb",
         "type": "github"
       },
       "original": {
