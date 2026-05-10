@@ -140,34 +140,12 @@
           }
         );
 
-        coyoteDriverPackages =
-          if pkgs.stdenv.hostPlatform.isx86_64 then
-            builtins.listToAttrs (
-              lib.concatMap (
-                hostName:
-                map (
-                  targetPlatform:
-                  let
-                    pname = "coyote-driver-${targetPlatform}-${hostName}";
-                  in
-                  {
-                    name = pname;
-                    value = coyoteNix.lib.mkCoyoteDriverPackage {
-                      inherit
-                        pkgs
-                        coyoteRoot
-                        pname
-                        targetPlatform
-                        hostName
-                        ;
-                      driverKernel = driverKernels.${hostName};
-                    };
-                  }
-                ) doctor.targetPlatforms
-              ) (builtins.attrNames driverKernels)
-            )
-          else
-            { };
+        coyoteDriverPackages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86_64 (
+          coyoteNix.lib.mkCoyoteDriverPackages {
+            inherit pkgs coyoteRoot driverKernels;
+            inherit (doctor) targetPlatforms;
+          }
+        );
 
         packagePath =
           packageName: path:
