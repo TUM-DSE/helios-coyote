@@ -57,11 +57,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1778432497,
-        "narHash": "sha256-O1EJjq3qYgVJeDhNmZXiU66ZjeRvAI0SCg+IKpwh3AM=",
+        "lastModified": 1778437783,
+        "narHash": "sha256-HJwyr+qDnj3LCXM8M1tEFUMPRqqA3Fhp/s19MWqxaIY=",
         "ref": "refs/heads/master",
-        "rev": "6a135d08a0f73b4c75f9f8ec9295344fe1acc952",
-        "revCount": 6,
+        "rev": "16e360bf3ba6bf64b5c039acc369159c7189a173",
+        "revCount": 7,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/coyote-nix.git"
       },
