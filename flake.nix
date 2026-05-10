@@ -159,7 +159,6 @@
             text = ''
               for arg in "$@"; do
                 if [ "$arg" = "sim" ]; then
-                  export QCOS_XILINX_VERSION="${simXilinxVersion}"
                   export COYOTE_NIX_XILINX_VERSION="${simXilinxVersion}"
                   break
                 fi
@@ -167,17 +166,6 @@
               exec ${xdbPackage}/bin/xdb "$@"
             '';
           };
-
-        mkCompatShellHook =
-          { coyotePlatform, xilinxVersion }:
-          ''
-            export QCOS_PLATFORM=${coyotePlatform}
-            export QCOS_XILINX_VERSION=${xilinxVersion}
-            export QCOS_NCURSES6_LIB="${pkgs.ncurses6}/lib/libtinfo.so.6"
-            export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-''${COYOTE_NIX_BUILD_ROOT:-$PWD/.build}}"
-            export COYOTE_NIX_BUILD_ROOT="$QCOS_BUILD_ROOT"
-            export QCOS_SIM_BUILD_ROOT="''${QCOS_BUILD_ROOT}/sim-''${FDEV_NAME}"
-          '';
 
         mkXilinxDevShell =
           {
@@ -209,9 +197,6 @@
               mode = "behavioral";
               session = simSession;
             };
-            shellHook = mkCompatShellHook {
-              inherit (board) coyotePlatform xilinxVersion;
-            };
           };
       in
       {
@@ -228,11 +213,6 @@
             tools.reload-driver
             tools.gen-verible-filelist
           ];
-          shellHook = ''
-            export QCOS_NCURSES6_LIB="${pkgs.ncurses6}/lib/libtinfo.so.6"
-            export QCOS_BUILD_ROOT="''${QCOS_BUILD_ROOT:-''${COYOTE_NIX_BUILD_ROOT:-$PWD/.build}}"
-            export COYOTE_NIX_BUILD_ROOT="$QCOS_BUILD_ROOT"
-          '';
         };
 
         devShells.ultrascale = mkXilinxDevShell {

@@ -65,11 +65,11 @@ Hardware and simulation package names use board-oriented naming (`u280`, `v80`).
 
 Both hardware flows are staged internally so long synthesis, routing, and bitgen steps can be reused without exposing intermediate packages in the public flake interface.
 
-`compile_commands.json` is maintained from `${QCOS_BUILD_ROOT:-.build}/sw/compile_commands.json`.
+`compile_commands.json` is maintained from `${COYOTE_NIX_BUILD_ROOT:-.build}/sw/compile_commands.json`.
 
-`QCOS_BUILD_ROOT` controls mutable local outputs such as the auto-configured `sw` build tree and tool logs, e.g. `export QCOS_BUILD_ROOT=/scratch/theo/helios-coyote-build`.
+`COYOTE_NIX_BUILD_ROOT` controls mutable local outputs such as the auto-configured `sw` build tree and tool logs, e.g. `export COYOTE_NIX_BUILD_ROOT=/scratch/theo/helios-coyote-build`.
 
-`verible.filelist` is auto-maintained from tracked HDL sources via `scripts/gen-verible-filelist.sh` (disable with `QCOS_SKIP_AUTO_VERIBLE_FILELIST=1`).
+`verible.filelist` is auto-maintained from tracked HDL sources via `scripts/gen-verible-filelist.sh` (disable with `COYOTE_NIX_SKIP_AUTO_VERIBLE_FILELIST=1`).
 
 ## Repository Layout
 
@@ -151,7 +151,7 @@ You can still override the image explicitly with a positional argument or `FPGA_
 
 `insert-driver`, `reload-driver`, and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`.
 
-After a secondary-bus reset, `hot-reset` removes the endpoint from the Linux PCI tree and rescans it by default. This avoids stale BAR/register state after FPGA reprogramming that can make the Coyote driver fail to detect XDMA engines. Set `QCOS_HOT_RESET_PCI_RESCAN=0` to keep the old pure hot-reset behavior.
+After a secondary-bus reset, `hot-reset` removes the endpoint from the Linux PCI tree and rescans it by default. This avoids stale BAR/register state after FPGA reprogramming that can make the Coyote driver fail to detect XDMA engines. Set `COYOTE_NIX_HOT_RESET_PCI_RESCAN=0` to keep the old pure hot-reset behavior.
 
 ## Required Environment Variables
 
