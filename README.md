@@ -106,7 +106,6 @@ Exposed command-style tools include:
 - `program-cli`
 - `hot-reset`
 - `insert-driver`
-- `reload-driver`
 
 Use `nix flake show` for the exact package/app outputs.
 
@@ -149,7 +148,7 @@ The packaged simulation project is exposed under `$out/project/sim/helios-coyote
 
 You can still override the image explicitly with a positional argument or `FPGA_BITSTREAM=/path/to/image.{bit,pdi}`.
 
-`insert-driver`, `reload-driver`, and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`.
+`insert-driver` and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`.
 
 After a secondary-bus reset, `hot-reset` removes the endpoint from the Linux PCI tree and rescans it by default. This avoids stale BAR/register state after FPGA reprogramming that can make the Coyote driver fail to detect XDMA engines. Set `COYOTE_NIX_HOT_RESET_PCI_RESCAN=0` to keep the old pure hot-reset behavior.
 
@@ -163,7 +162,7 @@ To avoid host-specific hardcoded defaults, deployment/programming requires expli
 Optional shared path variables:
 
 - `FPGA_PACKAGE`: overrides which flake package `program-cli` and `deploy-hw` use by default
-- `COYOTE_DRIVER_PACKAGE`: overrides which flake package provides the default driver module for `insert-driver`, `reload-driver`, and `deploy-hw` (by default this resolves to `coyote-driver-<target-platform>-<hostname>`)
+- `COYOTE_DRIVER_PACKAGE`: overrides which flake package provides the default driver module for `insert-driver` and `deploy-hw` (by default this resolves to `coyote-driver-<target-platform>-<hostname>`)
 - `FPGA_BITSTREAM`: overrides default image path for `program-cli` and `deploy-hw` (`.bit` on UltraScale+, `.pdi` on Versal)
 - `FPGA_LTX`: probe file path (used by `xdb program`)
 

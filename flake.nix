@@ -244,7 +244,6 @@
               tools.hot-reset
               tools.insert-driver
               tools.set-hugepages
-              tools.reload-driver
               tools.gen-verible-filelist
             ];
             shellHook = heliosCompileCommandsHook;
@@ -295,7 +294,6 @@
           hot-reset = mkApp tools.hot-reset "hot-reset";
           insert-driver = mkApp tools.insert-driver "insert-driver";
           set-hugepages = mkApp tools.set-hugepages "set-hugepages";
-          reload-driver = mkApp tools.reload-driver "reload-driver";
           vivado = mkApp tools.vivado "vivado";
           hw_server = mkApp tools.hw_server "hw_server";
           vitis_hls = mkApp tools.vitis_hls "vitis_hls";
