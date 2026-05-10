@@ -166,6 +166,8 @@
           };
 
         heliosCompileCommandsHook = ''
+          ${doctor.hostFpgaEnvShellFragment}
+
           if [ "''${HELIOS_SKIP_AUTO_COMPILE_COMMANDS:-0}" != "1" ]; then
             helios_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
             helios_sw_dir="$helios_project_root/sw"
