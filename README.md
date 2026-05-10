@@ -65,9 +65,9 @@ Hardware and simulation package names use board-oriented naming (`u280`, `v80`).
 
 Both hardware flows are staged internally so long synthesis, routing, and bitgen steps can be reused without exposing intermediate packages in the public flake interface.
 
-`compile_commands.json` is maintained from `${COYOTE_NIX_BUILD_ROOT:-.build}/sw/compile_commands.json`.
+`compile_commands.json` is maintained automatically for editor tooling by the Helios dev shell. By default, the CMake build tree lives outside the repository under `${XDG_CACHE_HOME:-$HOME/.cache}/helios-coyote/...`, and the repository root contains only a `compile_commands.json` symlink.
 
-`COYOTE_NIX_BUILD_ROOT` controls mutable local outputs such as the auto-configured `sw` build tree and tool logs, e.g. `export COYOTE_NIX_BUILD_ROOT=/scratch/theo/helios-coyote-build`.
+`HELIOS_COMPILE_COMMANDS_ROOT` overrides that external build root if needed, e.g. `export HELIOS_COMPILE_COMMANDS_ROOT=/scratch/theo/helios-coyote-compile-db`. Set `HELIOS_SKIP_AUTO_COMPILE_COMMANDS=1` to disable this behavior.
 
 `verible.filelist` is auto-maintained from tracked HDL sources via `scripts/gen-verible-filelist.sh` (disable with `COYOTE_NIX_SKIP_AUTO_VERIBLE_FILELIST=1`).
 
