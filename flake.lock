@@ -3,15 +3,18 @@
     "buildbot-nix": {
       "inputs": {
         "flake-parts": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "flake-parts"
         ],
         "hercules-ci-effects": "hercules-ci-effects",
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ],
         "treefmt-nix": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "treefmt-nix"
         ]
@@ -46,14 +49,37 @@
         "type": "github"
       }
     },
+    "coyote-nix": {
+      "inputs": {
+        "flake-utils": "flake-utils",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1778404509,
+        "narHash": "sha256-+ysxVj9yr0EA3a932pXpceaqunwOVphsOLI8M+QtVyA=",
+        "ref": "refs/heads/master",
+        "rev": "c6a66faa11b3d08b3cb3aaac5867465de921e33e",
+        "revCount": 1,
+        "type": "git",
+        "url": "ssh://git@github.com/TUM-DSE/coyote-nix.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/TUM-DSE/coyote-nix.git"
+      }
+    },
     "cuda-legacy": {
       "inputs": {
         "flake-parts": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "jetpack-nixos",
           "cuda-legacy"
         ],
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "jetpack-nixos",
           "nixpkgs"
@@ -76,6 +102,7 @@
     "disko": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -125,9 +152,34 @@
         "type": "path"
       }
     },
+    "doctor-cluster-xilinx": {
+      "inputs": {
+        "doctor-cluster-config": "doctor-cluster-config",
+        "flake-utils": "flake-utils_2",
+        "nixpkgs": [
+          "doctor-cluster-xilinx",
+          "doctor-cluster-config",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1778404406,
+        "narHash": "sha256-tnQSsb6QsvrTtNpaCAbwat0ErU5N4BAfxCcOmgxi7U0=",
+        "ref": "refs/heads/master",
+        "rev": "11a2066e7fe922caf6783c2e8b4e9a357e4f57d7",
+        "revCount": 1,
+        "type": "git",
+        "url": "ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git"
+      }
+    },
     "fenix": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "hosthog",
           "nixpkgs"
@@ -151,6 +203,7 @@
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -221,14 +274,52 @@
         "type": "github"
       }
     },
+    "flake-utils_3": {
+      "inputs": {
+        "systems": "systems_3"
+      },
+      "locked": {
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "flake-utils_4": {
+      "inputs": {
+        "systems": "systems_4"
+      },
+      "locked": {
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
     "hercules-ci-effects": {
       "inputs": {
         "flake-parts": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "buildbot-nix",
           "flake-parts"
         ],
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "buildbot-nix",
           "nixpkgs"
@@ -251,6 +342,7 @@
     "home-manager": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -274,10 +366,12 @@
       "inputs": {
         "fenix": "fenix",
         "flake-parts": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "flake-parts"
         ],
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -300,6 +394,7 @@
       "inputs": {
         "cuda-legacy": "cuda-legacy",
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -323,15 +418,18 @@
     "niks3": {
       "inputs": {
         "flake-parts": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "flake-parts"
         ],
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ],
         "process-compose": "process-compose",
         "treefmt-nix": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "treefmt-nix"
         ]
@@ -353,6 +451,7 @@
     "nix-darwin": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "retiolum",
           "nixpkgs"
@@ -375,6 +474,7 @@
     "nix-index-database": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -396,9 +496,11 @@
     "nixos-apple-silicon": {
       "inputs": {
         "flake-compat": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config"
         ],
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -420,10 +522,12 @@
     "nixos-generators": {
       "inputs": {
         "nixlib": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ],
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -575,6 +679,7 @@
       "inputs": {
         "nix-darwin": "nix-darwin",
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -596,8 +701,9 @@
     "root": {
       "inputs": {
         "coyote": "coyote",
-        "doctor-cluster-config": "doctor-cluster-config",
-        "flake-utils": "flake-utils",
+        "coyote-nix": "coyote-nix",
+        "doctor-cluster-xilinx": "doctor-cluster-xilinx",
+        "flake-utils": "flake-utils_3",
         "nixpkgs": "nixpkgs_2",
         "xdb": "xdb"
       }
@@ -622,6 +728,7 @@
     "sops-nix": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -643,6 +750,7 @@
     "srvos": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -691,9 +799,40 @@
         "type": "github"
       }
     },
+    "systems_3": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "systems_4": {
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
     "treefmt-nix": {
       "inputs": {
         "nixpkgs": [
+          "doctor-cluster-xilinx",
           "doctor-cluster-config",
           "nixpkgs"
         ]
@@ -739,7 +878,7 @@
     },
     "xdb": {
       "inputs": {
-        "flake-utils": "flake-utils_2",
+        "flake-utils": "flake-utils_4",
         "nixpkgs": "nixpkgs_3",
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix",
