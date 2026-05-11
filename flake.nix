@@ -10,6 +10,7 @@
     };
     coyote-nix.url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git";
     coyote-nix.inputs.nixpkgs.follows = "nixpkgs";
+    pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
     doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git";
     xdb.url = "github:taugoust/xdb";
   };
@@ -19,6 +20,7 @@
       nixpkgs,
       flake-utils,
       coyote,
+      pycoyote,
       xdb,
       ...
     }:
@@ -45,6 +47,11 @@
           platforms = linuxSystems;
         };
         mkApp = coyoteNix.lib.mkApp;
+        pycoyotePackage = pycoyote.lib.mkPyCoyotePackage {
+          inherit pkgs coyoteRoot;
+          pycoyoteSrc = pycoyote.outPath;
+          python = pkgs.python312;
+        };
 
         hwSource = lib.fileset.toSource {
           root = ./hw;
@@ -300,6 +307,7 @@
 
         packages = {
           helios-host = heliosHost;
+          pycoyote = pycoyotePackage;
           vivado = tools.vivado;
           hw_server = tools.hw_server;
           vitis_hls = tools.vitis_hls;
