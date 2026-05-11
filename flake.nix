@@ -78,8 +78,28 @@
           installPhase = ''
             runHook preInstall
 
-            mkdir -p $out/bin $out/lib
-            install -m755 helios-host $out/bin/helios-host
+            mkdir -p $out/bin $out/lib $out/libexec
+            install -m755 helios-host $out/libexec/helios-host
+
+            cat > $out/bin/helios-host <<EOF
+            #!${pkgs.runtimeShell}
+            set -euo pipefail
+
+            # Coyote uses Boost interprocess named mutexes backed by /dev/shm/sem.*.
+            # With a normal umask they can be created as 0644, which blocks other
+            # users from opening the same vFPGA lock. Make stale mutexes owned by
+            # this user shareable, and create future ones with group/other write
+            # permission.
+            for sem in /dev/shm/sem.mutex_dev_* /dev/shm/sem.reconfig_mtx; do
+              [ -e "\$sem" ] || continue
+              if [ -O "\$sem" ]; then
+                chmod a+rw "\$sem" 2>/dev/null || true
+              fi
+            done
+            umask 000
+            exec $out/libexec/helios-host "\$@"
+            EOF
+            chmod +x $out/bin/helios-host
 
             copied=0
             while IFS= read -r -d $'\0' lib; do
@@ -98,7 +118,7 @@
                 pkgs.stdenv.cc.cc
               ]
             }"
-            patchelf --set-rpath "$lib_path" $out/bin/helios-host
+            patchelf --set-rpath "$lib_path" $out/libexec/helios-host
 
             for so in $out/lib/*.so*; do
               [ -e "$so" ] || continue
