@@ -91,7 +91,7 @@ Exposed command-style tools include:
 - `xdb` (from the standalone `fpgas/xdb` toolkit, available in `nix develop`)
 
 - `vivado` (`nix run .#vivado -- ...`)
-- `hw_server` (`nix run .#hw_server -- ...`)
+- `hw_server` (`nix run .#hw_server -- ...`; logs to `$HW_SERVER_LOG`, `$XDG_RUNTIME_DIR/hw_server.log`, or `/tmp/hw_server-$UID.log`)
 - `vitis_hls` (`nix run .#vitis_hls -- ...`)
 - `check-xilinx-env` (dev shell tool)
 - `deploy-hw`

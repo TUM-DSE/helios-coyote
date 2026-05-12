@@ -192,6 +192,108 @@
             '';
           };
 
+        hwServer = pkgs.writeShellApplication {
+          name = "hw_server";
+          runtimeInputs = [ pkgs.coreutils ];
+          text = ''
+            case "''${1:-}" in
+              -h|--help|-help)
+                exec ${tools.hw_server}/bin/hw_server "$@"
+                ;;
+            esac
+
+            has_log_file=0
+            for arg in "$@"; do
+              case "$arg" in
+                -L|-L*)
+                  has_log_file=1
+                  ;;
+              esac
+            done
+
+            if [ "$has_log_file" -eq 1 ]; then
+              exec ${tools.hw_server}/bin/hw_server "$@"
+            fi
+
+            if [ -n "''${HW_SERVER_LOG:-}" ]; then
+              hw_server_log="$HW_SERVER_LOG"
+            elif [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
+              hw_server_log="$XDG_RUNTIME_DIR/hw_server.log"
+            else
+              hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u).log"
+            fi
+
+            mkdir -p "$(dirname "$hw_server_log")"
+            exec ${tools.hw_server}/bin/hw_server "-L$hw_server_log" "$@"
+          '';
+        };
+
+        legacyHwServerLog = "/tmp" + "/hw_server.log";
+
+        programCli = tools.mkTool {
+          name = "program-cli";
+          description = "Program FPGA via Vivado batch. Defaults can be supplied by the consuming project.";
+          runtimeInputs = [
+            tools.vivado
+            hwServer
+          ];
+          body =
+            builtins.replaceStrings
+              [
+                ''
+                  hw_server -s tcp::3121 >${legacyHwServerLog} 2>&1 &
+                  hw_server_pid="$!"
+                  sleep 2
+
+                  if ! kill -0 "$hw_server_pid" 2>/dev/null; then
+                    echo "ERROR: hw_server exited before programming started." >&2
+                    echo "hw_server log:" >&2
+                    sed 's/^/  /' ${legacyHwServerLog} >&2 || true
+                    exit 1
+                  fi
+                ''
+              ]
+              [
+                ''
+                  hw_server_log="''${HW_SERVER_LOG:-}"
+                  if [ -z "$hw_server_log" ]; then
+                    if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
+                      hw_server_log="$XDG_RUNTIME_DIR/hw_server.log"
+                    else
+                      hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u).log"
+                    fi
+                  fi
+                  mkdir -p "$(dirname "$hw_server_log")"
+
+                  hw_server -L- -s tcp::3121 >"$hw_server_log" 2>&1 &
+                  hw_server_pid="$!"
+                  sleep 2
+
+                  if ! kill -0 "$hw_server_pid" 2>/dev/null; then
+                    echo "ERROR: hw_server exited before programming started." >&2
+                    echo "hw_server log: $hw_server_log" >&2
+                    sed 's/^/  /' "$hw_server_log" >&2 || true
+                    exit 1
+                  fi
+                ''
+              ]
+              (builtins.readFile "${coyoteNix}/nix/tools/program-cli.sh");
+        };
+
+        deployHw = pkgs.writeShellApplication {
+          name = "deploy-hw";
+          runtimeInputs = [
+            programCli
+            tools.unload-driver
+            tools.hot-reset
+            tools.set-hugepages
+            tools.insert-driver
+          ];
+          text = ''
+            exec ${tools.deploy-hw}/bin/deploy-hw "$@"
+          '';
+        };
+
         heliosCompileCommandsHook = ''
           ${doctor.hostFpgaEnvShellFragment}
 
@@ -245,7 +347,12 @@
             withXilinx = true;
             fpgaPackage = fpgaPackage;
             fpgaArtifact = fpgaArtifact;
-            packages = [ (mkXdbWrapper board.simXilinxVersion) ];
+            packages = [
+              (mkXdbWrapper board.simXilinxVersion)
+              hwServer
+              programCli
+              deployHw
+            ];
             sim = {
               workspaceSuffix = board.board;
               packageProject = simPackageProject;
@@ -265,8 +372,8 @@
             inherit pkgs tools coyoteRoot;
             packages = [
               tools.checkXilinxEnv
-              tools.program-cli
-              tools.deploy-hw
+              programCli
+              deployHw
               tools.unload-driver
               tools.hot-reset
               tools.insert-driver
@@ -309,21 +416,21 @@
           helios-host = heliosHost;
           pycoyote = pycoyotePackage;
           vivado = tools.vivado;
-          hw_server = tools.hw_server;
+          hw_server = hwServer;
           vitis_hls = tools.vitis_hls;
         }
         // heliosHwPackages
         // coyoteDriverPackages;
 
         apps = {
-          program-cli = mkApp tools.program-cli "program-cli";
-          deploy-hw = mkApp tools.deploy-hw "deploy-hw";
+          program-cli = mkApp programCli "program-cli";
+          deploy-hw = mkApp deployHw "deploy-hw";
           unload-driver = mkApp tools.unload-driver "unload-driver";
           hot-reset = mkApp tools.hot-reset "hot-reset";
           insert-driver = mkApp tools.insert-driver "insert-driver";
           set-hugepages = mkApp tools.set-hugepages "set-hugepages";
           vivado = mkApp tools.vivado "vivado";
-          hw_server = mkApp tools.hw_server "hw_server";
+          hw_server = mkApp hwServer "hw_server";
           vitis_hls = mkApp tools.vitis_hls "vitis_hls";
           helios-host = mkApp heliosHost "helios-host";
         };
