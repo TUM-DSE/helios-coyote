@@ -91,7 +91,7 @@ Exposed command-style tools include:
 - `xdb` (from the standalone `fpgas/xdb` toolkit, available in `nix develop`)
 
 - `vivado` (`nix run .#vivado -- ...`)
-- `hw_server` (`nix run .#hw_server -- ...`; logs to `$HW_SERVER_LOG`, `$XDG_RUNTIME_DIR/hw_server.log`, or `/tmp/hw_server-$UID.log`)
+- `hw_server` (`nix run .#hw_server -- ...`; defaults to port 3121 for U280 and 3122 for V80/Versal, and logs to `$HW_SERVER_LOG`, `$XDG_RUNTIME_DIR/hw_server-<port>.log`, or `/tmp/hw_server-$UID-<port>.log`; created logs are made world-writable)
 - `vitis_hls` (`nix run .#vitis_hls -- ...`)
 - `check-xilinx-env` (dev shell tool)
 - `deploy-hw`
@@ -151,6 +151,10 @@ You can still override the image explicitly with a positional argument or `FPGA_
 
 `insert-driver` and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`.
 
+`hw_server` and `program-cli` use separate default ports per platform so U280 and V80/Versal sessions do not have to kill each other's server: U280 uses `3121`, V80/Versal uses `3122`. Override with `COYOTE_NIX_HW_SERVER_PORT` or `HW_SERVER_PORT` if needed. `program-cli` only restarts same-port `hw_server` processes owned by the current user. Log files created by these wrappers are made world-writable to avoid cross-user failures from stale shared logs.
+
+For multiple cards of the same platform, choose a distinct `COYOTE_NIX_HW_SERVER_PORT`/`HW_SERVER_LOG` per card or session. On Doctor hosts these per-card settings, plus the Vivado JTAG target selector (`FPGA_JTAG_TARGET`), should come from `doctor-cluster-xilinx` site facts. If needed, set `FPGA_JTAG_TARGET` manually to a substring of the Vivado hardware target name, such as the cable serial, so `program-cli` can pick the intended card.
+
 After a secondary-bus reset, `hot-reset` removes the endpoint from the Linux PCI tree and rescans it by default. This avoids stale BAR/register state after FPGA reprogramming that can make the Coyote driver fail to detect XDMA engines. Set `COYOTE_NIX_HOT_RESET_PCI_RESCAN=0` to keep the old pure hot-reset behavior.
 
 ### Manual Deploy Sequence
@@ -181,6 +185,8 @@ Optional shared path variables:
 - `COYOTE_DRIVER_PACKAGE`: overrides which flake package provides the default driver module for `insert-driver` and `deploy-hw` (by default this resolves to `coyote-driver-<target-platform>-<hostname>`)
 - `FPGA_BITSTREAM`: overrides default image path for `program-cli` and `deploy-hw` (`.bit` on UltraScale+, `.pdi` on Versal)
 - `FPGA_LTX`: probe file path (used by `xdb program`)
+- `COYOTE_NIX_HW_SERVER_PORT` / `HW_SERVER_PORT`: overrides the platform-specific `hw_server` port
+- `FPGA_JTAG_TARGET`: optional Vivado hardware target substring used by `program-cli` to disambiguate identical FPGA parts
 
 Example:
 

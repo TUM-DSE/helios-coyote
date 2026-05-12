@@ -210,6 +210,32 @@
           }
         '';
 
+        hwServerLogShell = ''
+          helios_prepare_hw_server_log() {
+            local log_path="$1"
+            local fallback_path="''${2:-}"
+
+            mkdir -p "$(dirname "$log_path")" 2>/dev/null || true
+            if : >>"$log_path" 2>/dev/null; then
+              chmod a+rw "$log_path" 2>/dev/null || true
+              printf '%s\n' "$log_path"
+              return 0
+            fi
+
+            if [ -n "$fallback_path" ] && [ "$fallback_path" != "$log_path" ]; then
+              mkdir -p "$(dirname "$fallback_path")"
+              : >>"$fallback_path"
+              chmod a+rw "$fallback_path" 2>/dev/null || true
+              echo "hw_server: log $log_path is not writable; using $fallback_path" >&2
+              printf '%s\n' "$fallback_path"
+              return 0
+            fi
+
+            echo "ERROR: hw_server log is not writable: $log_path" >&2
+            return 1
+          }
+        '';
+
         hwServer = pkgs.writeShellApplication {
           name = "hw_server";
           runtimeInputs = [ pkgs.coreutils ];
@@ -221,22 +247,64 @@
             esac
 
             ${hwServerPortShell}
+            ${hwServerLogShell}
+
+            umask 000
 
             has_log_file=0
             has_server_url=0
-            for arg in "$@"; do
-              case "$arg" in
-                -L|-L*)
+            extra_args=()
+            user_args=()
+            hw_server_port="$(helios_hw_server_port)"
+            fallback_hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u)-$hw_server_port.log"
+
+            while [ "$#" -gt 0 ]; do
+              case "$1" in
+                -L)
                   has_log_file=1
+                  user_args+=("$1")
+                  shift
+                  if [ "$#" -eq 0 ]; then
+                    echo "ERROR: -L requires a log path" >&2
+                    exit 1
+                  fi
+                  if [ "$1" = "-" ]; then
+                    user_args+=("$1")
+                  else
+                    hw_server_log="$(helios_prepare_hw_server_log "$1" "$fallback_hw_server_log")"
+                    user_args+=("$hw_server_log")
+                  fi
                   ;;
-                -s|-s*)
+                -L*)
+                  has_log_file=1
+                  hw_server_log="''${1#-L}"
+                  if [ "$hw_server_log" = "-" ]; then
+                    user_args+=("$1")
+                  else
+                    hw_server_log="$(helios_prepare_hw_server_log "$hw_server_log" "$fallback_hw_server_log")"
+                    user_args+=("-L$hw_server_log")
+                  fi
+                  ;;
+                -s)
                   has_server_url=1
+                  user_args+=("$1")
+                  shift
+                  if [ "$#" -eq 0 ]; then
+                    echo "ERROR: -s requires a server URL" >&2
+                    exit 1
+                  fi
+                  user_args+=("$1")
+                  ;;
+                -s*)
+                  has_server_url=1
+                  user_args+=("$1")
+                  ;;
+                *)
+                  user_args+=("$1")
                   ;;
               esac
+              shift
             done
-
-            extra_args=()
-            hw_server_port="$(helios_hw_server_port)"
 
             if [ "$has_log_file" -eq 0 ]; then
               if [ -n "''${HW_SERVER_LOG:-}" ]; then
@@ -244,10 +312,10 @@
               elif [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
                 hw_server_log="$XDG_RUNTIME_DIR/hw_server-$hw_server_port.log"
               else
-                hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u)-$hw_server_port.log"
+                hw_server_log="$fallback_hw_server_log"
               fi
 
-              mkdir -p "$(dirname "$hw_server_log")"
+              hw_server_log="$(helios_prepare_hw_server_log "$hw_server_log" "$fallback_hw_server_log")"
               extra_args+=("-L$hw_server_log")
             fi
 
@@ -255,7 +323,7 @@
               extra_args+=("-s" "tcp::$hw_server_port")
             fi
 
-            exec ${tools.hw_server}/bin/hw_server "''${extra_args[@]}" "$@"
+            exec ${tools.hw_server}/bin/hw_server "''${extra_args[@]}" "''${user_args[@]}"
           '';
         };
 
@@ -361,6 +429,27 @@
                   set needle [string tolower [lindex $argv 1]]
                 ''
                 ''
+                  foreach t $tgts {
+                    puts "Scanning target: $t"
+                    set rc [catch {open_hw_target $t} open_msg]
+                    if {$rc != 0} {
+                      puts "Skipping target $t: $open_msg"
+                      continue
+                    }
+
+                    foreach d [get_hw_devices] {
+                      set part [string tolower [get_property PART $d]]
+                      puts "Found device: $d  PART=$part  TARGET=$t"
+                      if {[string first $needle $part] >= 0} {
+                        lappend matches $d
+                        lappend match_targets $t
+                      }
+                    }
+
+                    catch {close_hw_target $t}
+                  }
+                ''
+                ''
                   connect_hw_server -url localhost:3121
                 ''
                 ''
@@ -370,6 +459,9 @@
               [
                 ''
                   ${hwServerPortShell}
+                  ${hwServerLogShell}
+
+                  umask 000
 
                   hw_server_port="$(helios_hw_server_port)"
                   hw_server_url="localhost:$hw_server_port"
@@ -482,15 +574,16 @@
                   }
                 ''
                 ''
+                  fallback_hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u)-$hw_server_port.log"
                   hw_server_log="''${HW_SERVER_LOG:-}"
                   if [ -z "$hw_server_log" ]; then
                     if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
                       hw_server_log="$XDG_RUNTIME_DIR/hw_server-$hw_server_port.log"
                     else
-                      hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u)-$hw_server_port.log"
+                      hw_server_log="$fallback_hw_server_log"
                     fi
                   fi
-                  mkdir -p "$(dirname "$hw_server_log")"
+                  hw_server_log="$(helios_prepare_hw_server_log "$hw_server_log" "$fallback_hw_server_log")"
 
                   hw_server -L- -s "tcp::$hw_server_port" >"$hw_server_log" 2>&1 &
                   hw_server_pid="$!"
@@ -504,19 +597,47 @@
                   fi
                 ''
                 ''
-                  if {$argc < 3} {
-                    puts "Usage: vivado -mode batch -source <tcl> -tclargs <image> <part_hint> <hw_server_url>"
+                  if {$argc < 4} {
+                    puts "Usage: vivado -mode batch -source <tcl> -tclargs <image> <part_hint> <hw_server_url> <target_hint>"
                     exit 1
                   }
                   set image  [lindex $argv 0]
                   set needle [string tolower [lindex $argv 1]]
                   set hw_server_url [lindex $argv 2]
+                  set target_needle [string tolower [lindex $argv 3]]
+                ''
+                ''
+                  foreach t $tgts {
+                    set target_lower [string tolower $t]
+                    if {$target_needle ne "" && [string first $target_needle $target_lower] < 0} {
+                      puts "Skipping target: $t (does not match FPGA_JTAG_TARGET=$target_needle)"
+                      continue
+                    }
+
+                    puts "Scanning target: $t"
+                    set rc [catch {open_hw_target $t} open_msg]
+                    if {$rc != 0} {
+                      puts "Skipping target $t: $open_msg"
+                      continue
+                    }
+
+                    foreach d [get_hw_devices] {
+                      set part [string tolower [get_property PART $d]]
+                      puts "Found device: $d  PART=$part  TARGET=$t"
+                      if {[string first $needle $part] >= 0} {
+                        lappend matches $d
+                        lappend match_targets $t
+                      }
+                    }
+
+                    catch {close_hw_target $t}
+                  }
                 ''
                 ''
                   connect_hw_server -url $hw_server_url
                 ''
                 ''
-                  vivado -mode batch -log "$vivado_log" -journal "$vivado_jou" -source "$tcl_file" -tclargs "$image" "$part_hint" "$hw_server_url" &
+                  vivado -mode batch -log "$vivado_log" -journal "$vivado_jou" -source "$tcl_file" -tclargs "$image" "$part_hint" "$hw_server_url" "''${FPGA_JTAG_TARGET:-}" &
                 ''
               ]
               (builtins.readFile "${coyoteNix}/nix/tools/program-cli.sh");
