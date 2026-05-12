@@ -104,6 +104,7 @@ Exposed command-style tools include:
 - `coyote-driver-ultrascale_plus-<host>` (e.g. `nix build .#coyote-driver-ultrascale_plus-rose`)
 - `coyote-driver-versal-<host>` (e.g. `nix build .#coyote-driver-versal-rose`)
 - `program-cli`
+- `unload-driver` (unloads the Coyote kernel driver if present)
 - `hot-reset`
 - `insert-driver`
 
