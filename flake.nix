@@ -333,6 +333,7 @@
           name = "program-cli";
           description = "Program FPGA via Vivado batch. Defaults can be supplied by the consuming project.";
           runtimeInputs = [
+            pkgs.util-linux
             tools.vivado
             hwServer
           ];
@@ -342,6 +343,27 @@
                 ''
                   program_lock_dir="''${COYOTE_NIX_PROGRAM_LOCK_DIR:-/tmp/coyote-program-cli.lock}"
                   program_lock_acquired=0
+                ''
+                ''
+                  cleanup_program_cli() {
+                    if [ -n "$vivado_pid" ] && kill -0 "$vivado_pid" 2>/dev/null; then
+                      kill "$vivado_pid" 2>/dev/null || true
+                      wait "$vivado_pid" 2>/dev/null || true
+                    fi
+
+                    if [ -n "$hw_server_pid" ] && kill -0 "$hw_server_pid" 2>/dev/null; then
+                      kill "$hw_server_pid" 2>/dev/null || true
+                      wait "$hw_server_pid" 2>/dev/null || true
+                    fi
+
+                    if [ -n "$tcl_file" ] && [ -f "$tcl_file" ]; then
+                      rm -f "$tcl_file"
+                    fi
+
+                    if [ "$program_lock_acquired" = "1" ] && [ -d "$program_lock_dir" ]; then
+                      rm -rf "$program_lock_dir" 2>/dev/null || true
+                    fi
+                  }
                 ''
                 ''
                   find_foreign_hw_servers() {
@@ -470,6 +492,27 @@
                   program_lock_acquired=0
                 ''
                 ''
+                  cleanup_program_cli() {
+                    if [ -n "$vivado_pid" ] && kill -0 "$vivado_pid" 2>/dev/null; then
+                      kill "$vivado_pid" 2>/dev/null || true
+                      wait "$vivado_pid" 2>/dev/null || true
+                    fi
+
+                    if [ -n "$hw_server_pid" ] && kill -0 "$hw_server_pid" 2>/dev/null; then
+                      kill -- "-$hw_server_pid" 2>/dev/null || kill "$hw_server_pid" 2>/dev/null || true
+                      wait "$hw_server_pid" 2>/dev/null || true
+                    fi
+
+                    if [ -n "$tcl_file" ] && [ -f "$tcl_file" ]; then
+                      rm -f "$tcl_file"
+                    fi
+
+                    if [ "$program_lock_acquired" = "1" ] && [ -d "$program_lock_dir" ]; then
+                      rm -rf "$program_lock_dir" 2>/dev/null || true
+                    fi
+                  }
+                ''
+                ''
                   hw_server_uses_port() {
                     local pid="$1" arg saw_s url
                     local args=()
@@ -585,7 +628,7 @@
                   fi
                   hw_server_log="$(helios_prepare_hw_server_log "$hw_server_log" "$fallback_hw_server_log")"
 
-                  hw_server -L- -s "tcp::$hw_server_port" >"$hw_server_log" 2>&1 &
+                  setsid hw_server -L- -s "tcp::$hw_server_port" >"$hw_server_log" 2>&1 &
                   hw_server_pid="$!"
                   sleep 2
 
