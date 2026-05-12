@@ -192,6 +192,24 @@
             '';
           };
 
+        hwServerPortShell = ''
+          helios_hw_server_port() {
+            if [ -n "''${COYOTE_NIX_HW_SERVER_PORT:-}" ]; then
+              printf '%s\n' "$COYOTE_NIX_HW_SERVER_PORT"
+              return 0
+            fi
+            if [ -n "''${HW_SERVER_PORT:-}" ]; then
+              printf '%s\n' "$HW_SERVER_PORT"
+              return 0
+            fi
+
+            case "''${FDEV_NAME:-''${COYOTE_NIX_PLATFORM:-}}" in
+              v80|*v80*|versal|*versal*) printf '%s\n' 3122 ;;
+              *) printf '%s\n' 3121 ;;
+            esac
+          }
+        '';
+
         hwServer = pkgs.writeShellApplication {
           name = "hw_server";
           runtimeInputs = [ pkgs.coreutils ];
@@ -202,29 +220,42 @@
                 ;;
             esac
 
+            ${hwServerPortShell}
+
             has_log_file=0
+            has_server_url=0
             for arg in "$@"; do
               case "$arg" in
                 -L|-L*)
                   has_log_file=1
                   ;;
+                -s|-s*)
+                  has_server_url=1
+                  ;;
               esac
             done
 
-            if [ "$has_log_file" -eq 1 ]; then
-              exec ${tools.hw_server}/bin/hw_server "$@"
+            extra_args=()
+            hw_server_port="$(helios_hw_server_port)"
+
+            if [ "$has_log_file" -eq 0 ]; then
+              if [ -n "''${HW_SERVER_LOG:-}" ]; then
+                hw_server_log="$HW_SERVER_LOG"
+              elif [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
+                hw_server_log="$XDG_RUNTIME_DIR/hw_server-$hw_server_port.log"
+              else
+                hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u)-$hw_server_port.log"
+              fi
+
+              mkdir -p "$(dirname "$hw_server_log")"
+              extra_args+=("-L$hw_server_log")
             fi
 
-            if [ -n "''${HW_SERVER_LOG:-}" ]; then
-              hw_server_log="$HW_SERVER_LOG"
-            elif [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
-              hw_server_log="$XDG_RUNTIME_DIR/hw_server.log"
-            else
-              hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u).log"
+            if [ "$has_server_url" -eq 0 ]; then
+              extra_args+=("-s" "tcp::$hw_server_port")
             fi
 
-            mkdir -p "$(dirname "$hw_server_log")"
-            exec ${tools.hw_server}/bin/hw_server "-L$hw_server_log" "$@"
+            exec ${tools.hw_server}/bin/hw_server "''${extra_args[@]}" "$@"
           '';
         };
 
@@ -241,6 +272,75 @@
             builtins.replaceStrings
               [
                 ''
+                  program_lock_dir="''${COYOTE_NIX_PROGRAM_LOCK_DIR:-/tmp/coyote-program-cli.lock}"
+                  program_lock_acquired=0
+                ''
+                ''
+                  find_foreign_hw_servers() {
+                    local current_uid pid pid_uid info
+
+                    current_uid="$(id -u)"
+                    for pid in $(pgrep -x hw_server || true); do
+                      pid_uid="$(ps -o uid= -p "$pid" 2>/dev/null | awk '{print $1}' || true)"
+                      [ -n "$pid_uid" ] || continue
+
+                      if [ "$pid_uid" != "$current_uid" ]; then
+                        info="$(ps -o user= -o pid= -o args= -p "$pid" 2>/dev/null || true)"
+                        if [ -n "$info" ]; then
+                          printf '%s\n' "$info"
+                        else
+                          printf 'uid=%s pid=%s hw_server\n' "$pid_uid" "$pid"
+                        fi
+                      fi
+                    done
+                  }
+                ''
+                ''
+                  stop_own_hw_servers() {
+                    local current_uid pid pid_uid remaining_pids attempts
+                    local own_pids=()
+
+                    current_uid="$(id -u)"
+                    for pid in $(pgrep -x hw_server || true); do
+                      pid_uid="$(ps -o uid= -p "$pid" 2>/dev/null | awk '{print $1}' || true)"
+                      [ -n "$pid_uid" ] || continue
+
+                      if [ "$pid_uid" = "$current_uid" ]; then
+                        own_pids+=("$pid")
+                      fi
+                    done
+
+                    if [ "''${#own_pids[@]}" -eq 0 ]; then
+                      return 0
+                    fi
+
+                    echo "Stopping existing hw_server process(es): ''${own_pids[*]}"
+                    kill "''${own_pids[@]}" 2>/dev/null || true
+
+                    attempts=0
+                    while [ "$attempts" -lt 10 ]; do
+                      remaining_pids=()
+                      for pid in "''${own_pids[@]}"; do
+                        if kill -0 "$pid" 2>/dev/null; then
+                          remaining_pids+=("$pid")
+                        fi
+                      done
+
+                      if [ "''${#remaining_pids[@]}" -eq 0 ]; then
+                        return 0
+                      fi
+
+                      sleep 0.2
+                      attempts=$((attempts + 1))
+                    done
+
+                    echo "ERROR: hw_server process(es) did not exit after SIGTERM: ''${remaining_pids[*]}" >&2
+                    echo "Refusing to force-kill them; another programming/debug session may be active." >&2
+                    echo "Stop them manually if they are stale, then retry program-cli." >&2
+                    exit 1
+                  }
+                ''
+                ''
                   hw_server -s tcp::3121 >${legacyHwServerLog} 2>&1 &
                   hw_server_pid="$!"
                   sleep 2
@@ -252,20 +352,147 @@
                     exit 1
                   fi
                 ''
+                ''
+                  if {$argc < 2} {
+                    puts "Usage: vivado -mode batch -source <tcl> -tclargs <image> <part_hint>"
+                    exit 1
+                  }
+                  set image  [lindex $argv 0]
+                  set needle [string tolower [lindex $argv 1]]
+                ''
+                ''
+                  connect_hw_server -url localhost:3121
+                ''
+                ''
+                  vivado -mode batch -log "$vivado_log" -journal "$vivado_jou" -source "$tcl_file" -tclargs "$image" "$part_hint" &
+                ''
               ]
               [
+                ''
+                  ${hwServerPortShell}
+
+                  hw_server_port="$(helios_hw_server_port)"
+                  hw_server_url="localhost:$hw_server_port"
+                  program_lock_platform="''${platform//[^a-zA-Z0-9_.-]/_}"
+                  program_lock_dir="''${COYOTE_NIX_PROGRAM_LOCK_DIR:-/tmp/coyote-program-cli-$program_lock_platform-$hw_server_port.lock}"
+                  program_lock_acquired=0
+                ''
+                ''
+                  hw_server_uses_port() {
+                    local pid="$1" arg saw_s url
+                    local args=()
+
+                    if ! mapfile -d "" -t args <"/proc/$pid/cmdline" 2>/dev/null; then
+                      return 0
+                    fi
+
+                    saw_s=0
+                    for arg in "''${args[@]}"; do
+                      if [ "$saw_s" = "1" ]; then
+                        url="$arg"
+                        case "$url" in
+                          *":$hw_server_port"|"$hw_server_port") return 0 ;;
+                          *) return 1 ;;
+                        esac
+                      fi
+
+                      case "$arg" in
+                        -s)
+                          saw_s=1
+                          ;;
+                        -s*)
+                          url="''${arg#-s}"
+                          [ -n "$url" ] || continue
+                          case "$url" in
+                            *":$hw_server_port"|"$hw_server_port") return 0 ;;
+                            *) return 1 ;;
+                          esac
+                          ;;
+                      esac
+                    done
+
+                    # hw_server defaults to tcp::3121 when no -s option is present.
+                    [ "$hw_server_port" = "3121" ]
+                  }
+
+                  find_foreign_hw_servers() {
+                    local current_uid pid pid_uid info
+
+                    current_uid="$(id -u)"
+                    for pid in $(pgrep -x hw_server || true); do
+                      hw_server_uses_port "$pid" || continue
+                      pid_uid="$(ps -o uid= -p "$pid" 2>/dev/null | awk '{print $1}' || true)"
+                      [ -n "$pid_uid" ] || continue
+
+                      if [ "$pid_uid" != "$current_uid" ]; then
+                        info="$(ps -o user= -o pid= -o args= -p "$pid" 2>/dev/null || true)"
+                        if [ -n "$info" ]; then
+                          printf '%s\n' "$info"
+                        else
+                          printf 'uid=%s pid=%s hw_server port=%s\n' "$pid_uid" "$pid" "$hw_server_port"
+                        fi
+                      fi
+                    done
+                  }
+                ''
+                ''
+                  stop_own_hw_servers() {
+                    local current_uid pid pid_uid remaining_pids attempts
+                    local own_pids=()
+
+                    current_uid="$(id -u)"
+                    for pid in $(pgrep -x hw_server || true); do
+                      hw_server_uses_port "$pid" || continue
+                      pid_uid="$(ps -o uid= -p "$pid" 2>/dev/null | awk '{print $1}' || true)"
+                      [ -n "$pid_uid" ] || continue
+
+                      if [ "$pid_uid" = "$current_uid" ]; then
+                        own_pids+=("$pid")
+                      fi
+                    done
+
+                    if [ "''${#own_pids[@]}" -eq 0 ]; then
+                      return 0
+                    fi
+
+                    echo "Stopping existing hw_server process(es) on port $hw_server_port: ''${own_pids[*]}"
+                    kill "''${own_pids[@]}" 2>/dev/null || true
+
+                    attempts=0
+                    while [ "$attempts" -lt 10 ]; do
+                      remaining_pids=()
+                      for pid in "''${own_pids[@]}"; do
+                        if kill -0 "$pid" 2>/dev/null; then
+                          remaining_pids+=("$pid")
+                        fi
+                      done
+
+                      if [ "''${#remaining_pids[@]}" -eq 0 ]; then
+                        return 0
+                      fi
+
+                      sleep 0.2
+                      attempts=$((attempts + 1))
+                    done
+
+                    echo "ERROR: hw_server process(es) on port $hw_server_port did not exit after SIGTERM: ''${remaining_pids[*]}" >&2
+                    echo "Refusing to force-kill them; another programming/debug session may be active." >&2
+                    echo "Stop them manually if they are stale, then retry program-cli." >&2
+                    exit 1
+                  }
+                ''
                 ''
                   hw_server_log="''${HW_SERVER_LOG:-}"
                   if [ -z "$hw_server_log" ]; then
                     if [ -n "''${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -w "$XDG_RUNTIME_DIR" ]; then
-                      hw_server_log="$XDG_RUNTIME_DIR/hw_server.log"
+                      hw_server_log="$XDG_RUNTIME_DIR/hw_server-$hw_server_port.log"
                     else
-                      hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u).log"
+                      hw_server_log="''${TMPDIR:-/tmp}/hw_server-$(id -u)-$hw_server_port.log"
                     fi
                   fi
                   mkdir -p "$(dirname "$hw_server_log")"
 
-                  hw_server -L- -s tcp::3121 >"$hw_server_log" 2>&1 &
+                  hw_server -L- -s "tcp::$hw_server_port" >"$hw_server_log" 2>&1 &
                   hw_server_pid="$!"
                   sleep 2
 
@@ -275,6 +502,21 @@
                     sed 's/^/  /' "$hw_server_log" >&2 || true
                     exit 1
                   fi
+                ''
+                ''
+                  if {$argc < 3} {
+                    puts "Usage: vivado -mode batch -source <tcl> -tclargs <image> <part_hint> <hw_server_url>"
+                    exit 1
+                  }
+                  set image  [lindex $argv 0]
+                  set needle [string tolower [lindex $argv 1]]
+                  set hw_server_url [lindex $argv 2]
+                ''
+                ''
+                  connect_hw_server -url $hw_server_url
+                ''
+                ''
+                  vivado -mode batch -log "$vivado_log" -journal "$vivado_jou" -source "$tcl_file" -tclargs "$image" "$part_hint" "$hw_server_url" &
                 ''
               ]
               (builtins.readFile "${coyoteNix}/nix/tools/program-cli.sh");
