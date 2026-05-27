@@ -1,11 +1,13 @@
 `timescale 1ns / 1ps
 
+`include "helios_config.svh"
+
 import lynxTypes::*;
 
 module helios_coyote_wrapper #(
-    parameter int GRID_WIDTH_X = 4,
-    parameter int GRID_WIDTH_Z = 1,
-    parameter int GRID_WIDTH_U = 3,
+    parameter int GRID_WIDTH_X = `HELIOS_GRID_WIDTH_X,
+    parameter int GRID_WIDTH_Z = `HELIOS_GRID_WIDTH_Z,
+    parameter int GRID_WIDTH_U = `HELIOS_GRID_WIDTH_U,
     parameter int MAX_WEIGHT   = 2,
     parameter int TX_FLUSH_IDLE_CYCLES = 32
 ) (

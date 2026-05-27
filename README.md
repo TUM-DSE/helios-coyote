@@ -28,8 +28,9 @@ The project is currently bootstrapped from Coyote `examples/01_hello_world` and 
 nix develop
 
 # or enter platform-specific Xilinx shells
-nix develop .#ultrascale  # default u280-oriented env
-nix develop .#versal      # default v80-oriented env
+nix develop .#ultrascale  # default u280-oriented env, code distance 3
+nix develop .#versal      # default v80-oriented env, code distance 3
+nix develop .#versal-d7   # v80-oriented env for code distance 7
 
 # inspect exported commands
 nix flake show
@@ -63,6 +64,8 @@ nix run .#vivado -- -version
 
 Hardware and simulation package names use board-oriented naming (`u280`, `v80`). Only driver packages use platform-oriented naming (`ultrascale_plus`, `versal`).
 
+Hardware packages are emitted per code distance: `helios-d<d>-v80`, `helios-d<d>-v80-sim`, `helios-d<d>-u280`, `helios-d<d>-u280-static`, and `helios-d<d>-u280-sim` for the configured distances 3, 5, 7, 9, 11, and 13. The legacy `helios-v80`, `helios-u280`, and related simulation/static names remain aliases for distance 3.
+
 Both hardware flows are staged internally so long synthesis, routing, and bitgen steps can be reused without exposing intermediate packages in the public flake interface.
 
 `compile_commands.json` is maintained automatically for editor tooling by the Helios dev shell. By default, the CMake build tree lives outside the repository under `${XDG_CACHE_HOME:-$HOME/.cache}/helios-coyote/...`, and the repository root contains only a `compile_commands.json` symlink.
@@ -95,12 +98,10 @@ Exposed command-style tools include:
 - `vitis_hls` (`nix run .#vitis_hls -- ...`)
 - `check-xilinx-env` (dev shell tool)
 - `deploy-hw`
-- `helios-host` (build with `nix build .#helios-host`)
-- `helios-v80` (build with `nix build .#helios-v80`)
-- `helios-u280-static` (build with `nix build .#helios-u280-static`)
-- `helios-u280` (build with `nix build .#helios-u280`)
-- `helios-v80-sim` (build with `nix build .#helios-v80-sim`)
-- `helios-u280-sim` (build with `nix build .#helios-u280-sim`)
+- `helios-host` (build with `nix build .#helios-host`; pass `--distance <d>` for larger designs)
+- `helios-d<d>-v80` / `helios-d<d>-v80-sim` (e.g. `nix build .#helios-d7-v80`)
+- `helios-d<d>-u280-static` / `helios-d<d>-u280` / `helios-d<d>-u280-sim`
+- `helios-v80`, `helios-u280-static`, `helios-u280`, `helios-v80-sim`, `helios-u280-sim` as distance-3 aliases
 - `coyote-driver-ultrascale_plus-<host>` (e.g. `nix build .#coyote-driver-ultrascale_plus-rose`)
 - `coyote-driver-versal-<host>` (e.g. `nix build .#coyote-driver-versal-rose`)
 - `program-cli`

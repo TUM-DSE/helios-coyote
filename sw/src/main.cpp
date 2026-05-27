@@ -11,6 +11,33 @@
 #include <helios/helios_protocol.h>
 #include <helios/helios_transport_coyote.h>
 
+namespace {
+
+std::size_t round_up(std::size_t value, std::size_t multiple) {
+    return ((value + multiple - 1) / multiple) * multiple;
+}
+
+std::size_t helios_response_bytes_for_distance(int distance) {
+    if (distance < 3 || (distance % 2) == 0) {
+        throw std::runtime_error("distance must be an odd integer >= 3");
+    }
+
+    const int grid_width_x = distance + 1;
+    const int grid_width_z = (distance - 1) / 2;
+    const int grid_width_u = distance;
+
+    const int ns_error_count_per_round = (grid_width_x - 1) * grid_width_z;
+    const int ew_error_count_per_round = (grid_width_x - 1) * grid_width_z + 1;
+    const int ud_error_count_per_round = grid_width_x * grid_width_z;
+    const int correction_bits_per_round =
+        ns_error_count_per_round + ew_error_count_per_round + ud_error_count_per_round;
+    const int correction_bytes_per_round = (correction_bits_per_round + 7) / 8;
+
+    return 3 + static_cast<std::size_t>(grid_width_u) * correction_bytes_per_round;
+}
+
+} // namespace
+
 int main(int argc, char* argv[]) {
     namespace po = boost::program_options;
 
@@ -20,8 +47,9 @@ int main(int argc, char* argv[]) {
     bool include_start = true;
     bool verbose = false;
     int timeout_ms = 1000;
+    int distance = 3;
     constexpr int COYOTE_HOST_STREAM_BEAT_BYTES = 64;
-    int rx_window = COYOTE_HOST_STREAM_BEAT_BYTES;
+    int rx_window = 0;
 
     po::options_description opts("Helios host runner options");
     opts.add_options()
@@ -31,7 +59,8 @@ int main(int argc, char* argv[]) {
         ("output-file", po::value<std::string>(&output_file), "Optional output file for raw RX bytes")
         ("no-start", po::bool_switch()->default_value(false), "Do not prepend START_DECODING_MSG")
         ("timeout-ms", po::value<int>(&timeout_ms)->default_value(1000), "Roundtrip timeout in milliseconds")
-        ("rx-window", po::value<int>(&rx_window)->default_value(COYOTE_HOST_STREAM_BEAT_BYTES), "Receive DMA window in bytes; current hardware emits one 64-byte Coyote stream beat")
+        ("distance,d", po::value<int>(&distance)->default_value(3), "Helios code distance; used to size the receive window")
+        ("rx-window", po::value<int>(&rx_window)->default_value(0), "Receive DMA window in bytes; 0 chooses a distance-derived 64-byte-aligned window")
         ("verbose,v", po::bool_switch(&verbose), "Enable verbose logging");
 
     po::variables_map vm;
@@ -45,9 +74,13 @@ int main(int argc, char* argv[]) {
 
     include_start = !vm["no-start"].as<bool>();
 
-    if (rx_window > COYOTE_HOST_STREAM_BEAT_BYTES) {
-        throw std::runtime_error(
-            "rx-window > 64 is not supported by the current one-beat Helios/Coyote response path");
+    const auto expected_response_bytes = helios_response_bytes_for_distance(distance);
+    if (rx_window == 0) {
+        rx_window = static_cast<int>(round_up(expected_response_bytes, COYOTE_HOST_STREAM_BEAT_BYTES));
+    } else if (rx_window < 0) {
+        throw std::runtime_error("rx-window must be non-negative");
+    } else if (static_cast<std::size_t>(rx_window) < expected_response_bytes) {
+        throw std::runtime_error("rx-window is smaller than the expected response for the selected distance");
     }
 
     std::vector<uint8_t> measurement_bytes;
@@ -67,6 +100,9 @@ int main(int argc, char* argv[]) {
 
     const auto tx = helios::encode_request(req);
     if (verbose) {
+        std::cout << "distance=" << distance
+                  << " expected_response_bytes=" << expected_response_bytes
+                  << " rx_window=" << rx_window << "\n";
         std::cout << "TX bytes: " << tx.size() << "\n";
         std::cout << "TX[0:64]: " << helios::to_hex_string(tx, 64) << "\n";
     }
