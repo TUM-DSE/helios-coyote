@@ -956,11 +956,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1779958657,
-        "narHash": "sha256-UjrOeHhihrxO92IFcLaJD1v/wY7sLMtjf9L1Bv9409M=",
+        "lastModified": 1779966385,
+        "narHash": "sha256-nQMX8bYmdoddpAx5Sy/MQL9AYL2pirrCv9wpcFwDt7Y=",
         "owner": "taugoust",
         "repo": "xdb",
-        "rev": "a813ad4516914a60a7964df2ce6b3c53c0e6eed9",
+        "rev": "32f50f59d33b3f0cd1e51145b826d0cc82e9fe05",
         "type": "github"
       },
       "original": {
