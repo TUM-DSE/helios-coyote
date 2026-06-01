@@ -8,8 +8,13 @@
       url = "github:taugoust/Coyote";
       flake = false;
     };
-    coyote-nix.url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git";
-    coyote-nix.inputs.nixpkgs.follows = "nixpkgs";
+    coyote-nix = {
+      type = "github";
+      owner = "TUM-DSE";
+      repo = "coyote-nix";
+      ref = "refactor-deploy";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
     doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git";
     xdb.url = "github:taugoust/xdb";
@@ -42,76 +47,9 @@
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
 
-        coyoteTools = coyoteNix.lib.mkTools {
+        tools = coyoteNix.lib.mkTools {
           inherit pkgs coyoteRoot xilinxShareRoot;
           platforms = linuxSystems;
-        };
-        explicitImageProgramCli = pkgs.writeShellApplication {
-          name = "program-cli";
-          text = ''
-            case "''${1:-}" in
-              -h|--help)
-                exec ${coyoteTools.program-cli}/bin/program-cli "$@"
-                ;;
-            esac
-            if [ $# -eq 0 ] && [ -z "''${FPGA_BITSTREAM:-}" ]; then
-              echo "ERROR: program-cli requires an explicit image path or FPGA_BITSTREAM." >&2
-              echo "Usage: program-cli image.bit|image.pdi" >&2
-              exit 1
-            fi
-            exec ${coyoteTools.program-cli}/bin/program-cli "$@"
-          '';
-        };
-        explicitImageDeployHw = pkgs.writeShellApplication {
-          name = "deploy-hw";
-          text = ''
-            image_arg=""
-            expect_value=""
-            for arg in "$@"; do
-              if [ -n "$expect_value" ]; then
-                expect_value=""
-                continue
-              fi
-              case "$arg" in
-                -h|--help)
-                  exec ${coyoteTools.deploy-hw}/bin/deploy-hw "$@"
-                  ;;
-                --timeout|--program-timeout|--program-cmd)
-                  expect_value="$arg"
-                  ;;
-                -v|-vv|--verbose|--very-verbose)
-                  ;;
-                --*)
-                  ;;
-                *)
-                  image_arg="$arg"
-                  ;;
-              esac
-            done
-            if [ -z "$image_arg" ] && [ -z "''${FPGA_BITSTREAM:-}" ]; then
-              echo "ERROR: deploy-hw requires an explicit image path or FPGA_BITSTREAM." >&2
-              echo "Usage: deploy-hw [options] image.bit|image.pdi" >&2
-              exit 1
-            fi
-            exec ${coyoteTools.deploy-hw}/bin/deploy-hw "$@"
-          '';
-        };
-        tools = coyoteTools // {
-          program-cli = explicitImageProgramCli;
-          deploy-hw = explicitImageDeployHw;
-          all = [
-            coyoteTools.checkXilinxEnv
-            explicitImageProgramCli
-            explicitImageDeployHw
-            coyoteTools.unload-driver
-            coyoteTools.hot-reset
-            coyoteTools.insert-driver
-            coyoteTools.set-hugepages
-            coyoteTools.gen-verible-filelist
-            coyoteTools.vivado
-            coyoteTools.hw_server
-            coyoteTools.vitis_hls
-          ];
         };
         mkApp = coyoteNix.lib.mkApp;
         pycoyotePackage = pycoyote.lib.mkPyCoyotePackage {
@@ -354,8 +292,6 @@
           }
         );
 
-        packagePath = packageName: path: "${heliosHwPackages.${packageName}}/${path}";
-
         xdbPackage = xdb.packages.${system}.default;
         mkXdbWrapper =
           simXilinxVersion:
@@ -374,16 +310,6 @@
 
         heliosCompileCommandsHook = ''
           ${doctor.hostFpgaEnvShellFragment}
-
-          # Helios has multiple hardware variants per platform/distance. Do not
-          # let Coyote deploy tools infer an FPGA image from package defaults;
-          # require an explicit image path or FPGA_BITSTREAM.
-          unset FPGA_PACKAGE
-          unset COYOTE_NIX_FPGA_PACKAGE
-          unset COYOTE_NIX_ULTRASCALE_FPGA_PACKAGE
-          unset COYOTE_NIX_VERSAL_FPGA_PACKAGE
-          unset COYOTE_NIX_ULTRASCALE_FPGA_ARTIFACT
-          unset COYOTE_NIX_VERSAL_FPGA_ARTIFACT
 
           if [ "''${HELIOS_SKIP_AUTO_COMPILE_COMMANDS:-0}" != "1" ]; then
             helios_project_root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -417,14 +343,7 @@
         '';
 
         mkXilinxDevShell =
-          {
-            board,
-            simPackageProject,
-            simPackageRuntime,
-            simSession,
-            simWorkspaceSuffix ? board.board,
-            simProjectName ? "helios-coyote.xpr",
-          }:
+          board:
           coyoteNix.lib.mkCoyoteDevShell {
             inherit
               pkgs
@@ -435,14 +354,12 @@
             withXilinx = true;
             packages = [ (mkXdbWrapper board.simXilinxVersion) ];
             sim = {
-              workspaceSuffix = simWorkspaceSuffix;
-              packageProject = simPackageProject;
-              packageRuntime = simPackageRuntime;
-              projectName = simProjectName;
+              workspaceSuffix = board.board;
+              projectName = "helios-coyote.xpr";
               simset = "sim_1";
               top = "tb_user";
               mode = "behavioral";
-              session = simSession;
+              session = board.board;
             };
             shellHook = heliosCompileCommandsHook;
           };
@@ -467,26 +384,11 @@
           };
         }
         // lib.optionalAttrs isX86_64 {
-          ultrascale = mkXilinxDevShell {
-            board = doctor.boards.u280;
-            simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
-            simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
-            simSession = "ultrascale";
-          };
+          ultrascale = mkXilinxDevShell doctor.boards.u280;
 
-          versal = mkXilinxDevShell {
-            board = doctor.boards.v80;
-            simPackageProject = packagePath "helios-v80-sim" "project/sim/helios-coyote.xpr";
-            simPackageRuntime = packagePath "helios-v80-sim" "project/sim";
-            simSession = "versal";
-          };
+          versal = mkXilinxDevShell doctor.boards.v80;
 
-          xilinx = mkXilinxDevShell {
-            board = doctor.boards.u280;
-            simPackageProject = packagePath "helios-u280-sim" "project/sim/helios-coyote.xpr";
-            simPackageRuntime = packagePath "helios-u280-sim" "project/sim";
-            simSession = "ultrascale";
-          };
+          xilinx = mkXilinxDevShell doctor.boards.u280;
         };
 
         packages = {

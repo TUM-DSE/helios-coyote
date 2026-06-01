@@ -57,17 +57,18 @@
         ]
       },
       "locked": {
-        "lastModified": 1779965108,
-        "narHash": "sha256-wu4vRKJuv5n63CZC1kZ/ExMtIx7/o32jiRtUerTzO4I=",
-        "ref": "refs/heads/master",
-        "rev": "4b14feeffe5c91e4e41bc4c9a2f3cc2ecdcec529",
-        "revCount": 13,
-        "type": "git",
-        "url": "ssh://git@github.com/TUM-DSE/coyote-nix.git"
+        "lastModified": 1780318144,
+        "narHash": "sha256-Y50+TnKQP3CwbL1WktL9UfrwuWpSmsvYBzC6zbFkcp4=",
+        "owner": "TUM-DSE",
+        "repo": "coyote-nix",
+        "rev": "704439f9b272939256daa3b5d842e09ead4180ea",
+        "type": "github"
       },
       "original": {
-        "type": "git",
-        "url": "ssh://git@github.com/TUM-DSE/coyote-nix.git"
+        "owner": "TUM-DSE",
+        "ref": "refactor-deploy",
+        "repo": "coyote-nix",
+        "type": "github"
       }
     },
     "cuda-legacy": {
@@ -956,11 +957,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1779969193,
-        "narHash": "sha256-o86rVAuRrdxvYqVrDnXG2W8pDGUT8YDtalXFzODivsI=",
+        "lastModified": 1780321019,
+        "narHash": "sha256-Enh5TGaaoD4EuBYhPQTIa+XKuV9/Ke5qD+bfW67u63I=",
         "owner": "taugoust",
         "repo": "xdb",
-        "rev": "265b4185677728c6c382c30885616bf9b924632a",
+        "rev": "3f6f77ced440caea4669f29a10a261677f71d99a",
         "type": "github"
       },
       "original": {

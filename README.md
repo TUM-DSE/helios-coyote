@@ -113,33 +113,31 @@ Use `nix flake show` for the exact package/app outputs.
 
 ## Simulation Workflow
 
-Platform dev shells export `xdb sim` defaults for the distance-3 phenom packaged Vivado simulation project:
-
-- `XDB_SIM_PACKAGE_PROJECT`
-- `XDB_SIM_WORKSPACE`
-- `XDB_SIM_PROJECT`
-- `XDB_SIM_SIMSET`
-- `XDB_SIM_TOP`
-- `XDB_SIM_MODE`
-- `XDB_SIM_SESSION`
-
-Typical flow:
+Platform dev shells provide the shared `xdb sim` defaults (`XDB_SIM_WORKSPACE`, `XDB_SIM_PROJECT`, `XDB_SIM_SIMSET`, `XDB_SIM_TOP`, `XDB_SIM_MODE`, and `XDB_SIM_SESSION`). The specific simulation package is selected when launching:
 
 ```bash
-nix build .#helios-v80-sim
+nix build .#helios-d7-circuit-v80-sim
 nix develop .#versal
-xdb sim launch
+xdb sim launch ./result
 ```
 
-Or on UltraScale:
+For U280:
 
 ```bash
-nix build .#helios-u280-sim
+nix build .#helios-d7-phenom-u280-sim
 nix develop .#ultrascale
-xdb sim launch
+xdb sim launch ./result
 ```
 
-The packaged simulation project is exposed under `$out/project/sim/helios-coyote.xpr`. `xdb` is expected to materialize that read-only package into `XDB_SIM_WORKSPACE` before opening the writable `XDB_SIM_PROJECT` path.
+After launch, manage the persistent session normally from the same platform shell:
+
+```bash
+xdb sim status
+xdb sim run 1us
+xdb sim close
+```
+
+The packaged simulation runtime is exposed under `$out/project/sim`; `xdb sim launch` accepts either the package output root (`$out`/`./result`) or the runtime directory directly. `xdb` materializes that read-only package into `XDB_SIM_WORKSPACE` before opening the writable `XDB_SIM_PROJECT` path.
 
 ## Platform-Aware Build/Deploy Behavior
 
