@@ -308,7 +308,7 @@ generate
         end
     end
     
-    if(CIRCUIT_NOISE == 1) begin
+    if(CIRCUIT_NOISE == 1) begin: circuit_noise_links
     // Generate DIAGONAL NS link
         for (k=0; k <= GRID_WIDTH_U+1; k=k+1) begin: diag_ns_k
             for (i=0; i <= GRID_WIDTH_X; i=i+1) begin: diag_ns_i
@@ -438,9 +438,9 @@ generate
             for (i=0; i <= GRID_WIDTH_X; i=i+1) begin: diag_ns_i_extra
                 for (j=0; j <= GRID_WIDTH_Z; j=j+1) begin: diag_ns_j_extra
                     if (i < GRID_WIDTH_X && i > 0 && i%2 == 1 && j > 0) begin // odd rows 
-                        assign diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].is_error_systolic_in = diag_ns_k[k+1].diag_ns_i[i].diag_ns_j[j].is_error_out;
+                        assign circuit_noise_links.diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].is_error_systolic_in = circuit_noise_links.diag_ns_k[k+1].diag_ns_i[i].diag_ns_j[j].is_error_out;
                     end else if(i < GRID_WIDTH_X && i > 0 && i%2 == 0 && j > 0) begin // Even rows
-                        assign diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].is_error_systolic_in = diag_ns_k[k+1].diag_ns_i[i].diag_ns_j[j].is_error_out;
+                        assign circuit_noise_links.diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].is_error_systolic_in = circuit_noise_links.diag_ns_k[k+1].diag_ns_i[i].diag_ns_j[j].is_error_out;
                     end
                 end
             end
@@ -450,13 +450,13 @@ generate
             for (i=0; i <= GRID_WIDTH_X; i=i+1) begin: diag_ew_i_extra
                 for (j=0; j <= GRID_WIDTH_Z; j=j+1) begin: diag_ew_j_extra
                     if (i < GRID_WIDTH_X && i > 0 && i%2 == 0 && j < GRID_WIDTH_Z) begin // even rows which are always internal
-                        assign diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
+                        assign circuit_noise_links.diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = circuit_noise_links.diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
                     end else if(i < GRID_WIDTH_X && i > 0 && i%2 == 1 && j == 0) begin // First element of odd rows
-                        assign diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
+                        assign circuit_noise_links.diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = circuit_noise_links.diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
                     end else if(i == GRID_WIDTH_X -1 && j == GRID_WIDTH_Z) begin // Last element of last odd row
-                        assign diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
+                        assign circuit_noise_links.diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = circuit_noise_links.diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
                     end else if(i < GRID_WIDTH_X && i > 0 && i%2 == 1 && j > 0 && j < GRID_WIDTH_Z) begin // Middle elements of odd rows
-                        assign diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
+                        assign circuit_noise_links.diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].is_error_systolic_in = circuit_noise_links.diag_ew_k[k+1].diag_ew_i[i].diag_ew_j[j].is_error_out;
                     end
                 end
             end
@@ -466,9 +466,9 @@ generate
             for (i=0; i < GRID_WIDTH_X; i=i+1) begin: diag_hook_i_extra
                 for (j=0; j < GRID_WIDTH_Z*2; j=j+1) begin: diag_hook_j_extra
                     if (i < GRID_WIDTH_X && i > 0 && i%2 == 1 && j > 0) begin // odd rows 
-                        assign diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].is_error_systolic_in = diag_hook_k[k+1].diag_hook_i[i].diag_hook_j[j].is_error_out;
+                        assign circuit_noise_links.diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].is_error_systolic_in = circuit_noise_links.diag_hook_k[k+1].diag_hook_i[i].diag_hook_j[j].is_error_out;
                     end else if(i < GRID_WIDTH_X && i > 0 && i%2 == 0 && j > 0) begin // Even rows
-                        assign diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].is_error_systolic_in = diag_hook_k[k+1].diag_hook_i[i].diag_hook_j[j].is_error_out;
+                        assign circuit_noise_links.diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].is_error_systolic_in = circuit_noise_links.diag_hook_k[k+1].diag_hook_i[i].diag_hook_j[j].is_error_out;
                     end
                 end
             end
@@ -499,9 +499,9 @@ generate
         for (i=1; i < GRID_WIDTH_X; i=i+1) begin: diag_ns_i_output
             for (j=1; j <= GRID_WIDTH_Z; j=j+1) begin: diag_ns_j_output
                 if (i % 2 == 1) begin
-                    assign `CORRECTION_DIAG_NS(i,j-(i/2)) = diag_ns_k[0].diag_ns_i[i].diag_ns_j[j].is_error_out;
+                    assign `CORRECTION_DIAG_NS(i,j-(i/2)) = circuit_noise_links.diag_ns_k[0].diag_ns_i[i].diag_ns_j[j].is_error_out;
                 end else if (i % 2 == 0 && j < GRID_WIDTH_Z) begin
-                    assign `CORRECTION_DIAG_NS(i,j - ((i-1)/2)) = diag_ns_k[0].diag_ns_i[i].diag_ns_j[j].is_error_out;
+                    assign `CORRECTION_DIAG_NS(i,j - ((i-1)/2)) = circuit_noise_links.diag_ns_k[0].diag_ns_i[i].diag_ns_j[j].is_error_out;
                 end
             end
         end
@@ -509,16 +509,16 @@ generate
         for (i=1; i < GRID_WIDTH_X; i=i+1) begin: diag_ew_i_output
             for (j=0; j < GRID_WIDTH_Z; j=j+1) begin: diag_ew_j_output
                 if (i % 2 == 0) begin
-                    assign `CORRECTION_DIAG_EW(i,j - ((i-1)/2)) = diag_ew_k[0].diag_ew_i[i].diag_ew_j[j].is_error_out;
+                    assign `CORRECTION_DIAG_EW(i,j - ((i-1)/2)) = circuit_noise_links.diag_ew_k[0].diag_ew_i[i].diag_ew_j[j].is_error_out;
                 end else if (i % 2 == 1 && j > 0) begin
-                    assign `CORRECTION_DIAG_EW(i,(j-(i/2))) = diag_ew_k[0].diag_ew_i[i].diag_ew_j[j].is_error_out;  
+                    assign `CORRECTION_DIAG_EW(i,(j-(i/2))) = circuit_noise_links.diag_ew_k[0].diag_ew_i[i].diag_ew_j[j].is_error_out;  
                 end
             end
         end
         
         for (i=1; i < GRID_WIDTH_X-1; i=i+1) begin: diag_hook_i_output
             for (j=1; j < GRID_WIDTH_Z; j=j+1) begin: diag_hook_j_output
-                assign `CORRECTION_DIAG_HOOK(i,j) = diag_hook_k[0].diag_hook_i[i].diag_hook_j[j].is_error_out;  
+                assign `CORRECTION_DIAG_HOOK(i,j) = circuit_noise_links.diag_hook_k[0].diag_hook_i[i].diag_hook_j[j].is_error_out;  
             end
         end
     end
@@ -566,9 +566,9 @@ generate
             for (i=0; i <= GRID_WIDTH_X; i=i+1) begin: diag_ns_i_weight
                 for (j=0; j <= GRID_WIDTH_Z; j=j+1) begin: diag_ns_j_weight
                     if (i < GRID_WIDTH_X && i > 0 && j > 0 && k < GRID_WIDTH_U) begin
-                        assign diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].weight_in = `WEIGHT_NS(i,j);
+                        assign circuit_noise_links.diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].weight_in = `WEIGHT_NS(i,j);
                     end else begin // Fake edges
-                        assign diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].weight_in = 2;
+                        assign circuit_noise_links.diag_ns_k[k].diag_ns_i[i].diag_ns_j[j].weight_in = 2;
                     end
                 end
             end
@@ -578,11 +578,11 @@ generate
             for (i=0; i <= GRID_WIDTH_X; i=i+1) begin: diag_ew_i_weight
                 for (j=0; j <= GRID_WIDTH_Z; j=j+1) begin: diag_ew_j_weight
                     if (i < GRID_WIDTH_X && i > 0 && j < GRID_WIDTH_Z && k < GRID_WIDTH_U) begin
-                        assign diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].weight_in = `WEIGHT_EW(i,j);
+                        assign circuit_noise_links.diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].weight_in = `WEIGHT_EW(i,j);
                     end else if (i == GRID_WIDTH_X-1 && j == GRID_WIDTH_Z && k < GRID_WIDTH_U) begin
-                        assign diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].weight_in = `WEIGHT_EW(i,j);
+                        assign circuit_noise_links.diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].weight_in = `WEIGHT_EW(i,j);
                     end else begin // Fake edges
-                        assign diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].weight_in = 2;
+                        assign circuit_noise_links.diag_ew_k[k].diag_ew_i[i].diag_ew_j[j].weight_in = 2;
                     end
                 end
             end
@@ -592,9 +592,9 @@ generate
             for (i=0; i < GRID_WIDTH_X; i=i+1) begin: diag_hook_i_weight
                 for (j=0; j < GRID_WIDTH_Z*2; j=j+1) begin: diag_hook_j_weight
                     if(i > 0 && i < GRID_WIDTH_X-1 && j < GRID_WIDTH_Z && j > 0 && k < GRID_WIDTH_U-1) begin
-                        assign diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].weight_in = `WEIGHT_UD(i,j);
+                        assign circuit_noise_links.diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].weight_in = `WEIGHT_UD(i,j);
                     end else begin // Fake edges
-                        assign diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].weight_in = 2;
+                        assign circuit_noise_links.diag_hook_k[k].diag_hook_i[i].diag_hook_j[j].weight_in = 2;
                     end
                 end
             end
