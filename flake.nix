@@ -69,6 +69,10 @@
           9
           11
           13
+          15
+          17
+          19
+          21
         ];
 
         codeDistanceDims =
@@ -374,6 +378,7 @@
               tools.insert-driver
               tools.set-hugepages
               tools.gen-verible-filelist
+              xdbPackage
             ];
             shellHook = heliosCompileCommandsHook;
           };
