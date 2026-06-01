@@ -28,9 +28,8 @@ The project is currently bootstrapped from Coyote `examples/01_hello_world` and 
 nix develop
 
 # or enter platform-specific Xilinx shells
-nix develop .#ultrascale  # default u280-oriented env, code distance 3
-nix develop .#versal      # default v80-oriented env, code distance 3
-nix develop .#versal-d7   # v80-oriented env for code distance 7
+nix develop .#ultrascale  # u280-oriented env
+nix develop .#versal      # v80-oriented env
 
 # inspect exported commands
 nix flake show
@@ -114,7 +113,7 @@ Use `nix flake show` for the exact package/app outputs.
 
 ## Simulation Workflow
 
-Platform dev shells now export `xdb sim` defaults for the packaged Vivado simulation project:
+Platform dev shells export `xdb sim` defaults for the distance-3 phenom packaged Vivado simulation project:
 
 - `XDB_SIM_PACKAGE_PROJECT`
 - `XDB_SIM_WORKSPACE`
@@ -144,12 +143,18 @@ The packaged simulation project is exposed under `$out/project/sim/helios-coyote
 
 ## Platform-Aware Build/Deploy Behavior
 
-`program-cli` and `deploy-hw` default to packaged hardware outputs when no explicit image path is provided:
+`program-cli` and `deploy-hw` require an explicit FPGA image path or `FPGA_BITSTREAM`. The dev shells intentionally do not set a default hardware package/image because multiple Helios hardware variants can exist for the same platform and distance.
 
-- `u280`: `nix build .#helios-u280`
-- `v80`: `nix build .#helios-v80`
+Build the desired image package first, then pass its bitstream/PDI explicitly:
 
-You can still override the image explicitly with a positional argument or `FPGA_BITSTREAM=/path/to/image.{bit,pdi}`.
+```bash
+nix build .#helios-d7-v80
+program-cli ./result/cyt_top.pdi
+# or
+FPGA_BITSTREAM=$PWD/result/cyt_top.pdi deploy-hw
+```
+
+Use `.bit` images on UltraScale+/U280 and `.pdi` images on Versal/V80.
 
 `insert-driver` and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`.
 
@@ -166,13 +171,13 @@ After a secondary-bus reset, `hot-reset` removes the endpoint from the Linux PCI
 ```bash
 unload-driver
 hot-reset
-program-cli [image.bit|image.pdi]
+program-cli image.bit|image.pdi
 hot-reset
 set-hugepages
-insert-driver [driver.ko] [image.bit|image.pdi]
+insert-driver [driver.ko] image.bit|image.pdi
 ```
 
-The image and driver arguments are optional when the platform dev shell/default package variables can resolve them. Pass them explicitly when debugging path resolution or using a non-default build output.
+The image path is required for programming/deploying, either as a positional argument or via `FPGA_BITSTREAM`. The driver argument remains optional when the host-specific driver package can be resolved.
 
 ## Required Environment Variables
 
@@ -183,9 +188,8 @@ To avoid host-specific hardcoded defaults, deployment/programming requires expli
 
 Optional shared path variables:
 
-- `FPGA_PACKAGE`: overrides which flake package `program-cli` and `deploy-hw` use by default
 - `COYOTE_DRIVER_PACKAGE`: overrides which flake package provides the default driver module for `insert-driver` and `deploy-hw` (by default this resolves to `coyote-driver-<target-platform>-<hostname>`)
-- `FPGA_BITSTREAM`: overrides default image path for `program-cli` and `deploy-hw` (`.bit` on UltraScale+, `.pdi` on Versal)
+- `FPGA_BITSTREAM`: explicit image path for `program-cli` and `deploy-hw` (`.bit` on UltraScale+, `.pdi` on Versal)
 - `FPGA_LTX`: probe file path (used by `xdb program`)
 - `COYOTE_NIX_HW_SERVER_PORT` / `HW_SERVER_PORT`: overrides the platform-specific `hw_server` port
 - `FPGA_JTAG_TARGET`: optional Vivado hardware target substring used by `program-cli` to disambiguate identical FPGA parts
