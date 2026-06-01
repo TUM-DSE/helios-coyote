@@ -30,10 +30,14 @@ Run with inline hex measurements:
 ```bash
 ./.build/helios-host \
   --input-hex "aa55ff00" \
+  --distance 7 \
+  --noise-model phenom \
   --timeout-ms 1000 \
   --rx-window 4096 \
   --verbose
 ```
+
+Use `--noise-model circuit` when running against a `helios-d<d>-circuit-*` bitstream so the receive window is sized for the larger circuit-level correction payload.
 
 Run with binary input file:
 
@@ -51,6 +55,7 @@ Run with binary input file:
   - byte 1: cycle count high
   - byte 2: cycle count low
   - remaining bytes: correction payload
+- The expected correction payload size is selected by `--distance` and `--noise-model`; this must match the programmed bitstream.
 
 See `.plans/protocol-host-helios.md` for AXIS lane-order and framing details.
 

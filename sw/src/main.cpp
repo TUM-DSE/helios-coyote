@@ -17,9 +17,12 @@ std::size_t round_up(std::size_t value, std::size_t multiple) {
     return ((value + multiple - 1) / multiple) * multiple;
 }
 
-std::size_t helios_response_bytes_for_distance(int distance) {
+std::size_t helios_response_bytes_for_distance(int distance, const std::string& noise_model) {
     if (distance < 3 || (distance % 2) == 0) {
         throw std::runtime_error("distance must be an odd integer >= 3");
+    }
+    if (noise_model != "phenom" && noise_model != "circuit") {
+        throw std::runtime_error("noise-model must be either 'phenom' or 'circuit'");
     }
 
     const int grid_width_x = distance + 1;
@@ -29,8 +32,18 @@ std::size_t helios_response_bytes_for_distance(int distance) {
     const int ns_error_count_per_round = (grid_width_x - 1) * grid_width_z;
     const int ew_error_count_per_round = (grid_width_x - 1) * grid_width_z + 1;
     const int ud_error_count_per_round = grid_width_x * grid_width_z;
-    const int correction_bits_per_round =
+
+    int correction_bits_per_round =
         ns_error_count_per_round + ew_error_count_per_round + ud_error_count_per_round;
+
+    if (noise_model == "circuit") {
+        const int diag_ns_error_count_per_round = ((grid_width_x - 1) * grid_width_z) - grid_width_z;
+        const int diag_ew_error_count_per_round = ((grid_width_x - 1) * grid_width_z) - (grid_width_z + 1);
+        const int diag_hook_error_count_per_round = (grid_width_u > 3) ? grid_width_u - 1 : 0;
+        correction_bits_per_round +=
+            diag_ns_error_count_per_round + diag_ew_error_count_per_round + diag_hook_error_count_per_round;
+    }
+
     const int correction_bytes_per_round = (correction_bits_per_round + 7) / 8;
 
     return 3 + static_cast<std::size_t>(grid_width_u) * correction_bytes_per_round;
@@ -48,6 +61,7 @@ int main(int argc, char* argv[]) {
     bool verbose = false;
     int timeout_ms = 1000;
     int distance = 3;
+    std::string noise_model = "phenom";
     constexpr int COYOTE_HOST_STREAM_BEAT_BYTES = 64;
     int rx_window = 0;
 
@@ -60,7 +74,8 @@ int main(int argc, char* argv[]) {
         ("no-start", po::bool_switch()->default_value(false), "Do not prepend START_DECODING_MSG")
         ("timeout-ms", po::value<int>(&timeout_ms)->default_value(1000), "Roundtrip timeout in milliseconds")
         ("distance,d", po::value<int>(&distance)->default_value(3), "Helios code distance; used to size the receive window")
-        ("rx-window", po::value<int>(&rx_window)->default_value(0), "Receive DMA window in bytes; 0 chooses a distance-derived 64-byte-aligned window")
+        ("noise-model", po::value<std::string>(&noise_model)->default_value("phenom"), "Hardware noise model: phenom or circuit; used to size the receive window")
+        ("rx-window", po::value<int>(&rx_window)->default_value(0), "Receive DMA window in bytes; 0 chooses a distance/noise-model-derived 64-byte-aligned window")
         ("verbose,v", po::bool_switch(&verbose), "Enable verbose logging");
 
     po::variables_map vm;
@@ -74,7 +89,7 @@ int main(int argc, char* argv[]) {
 
     include_start = !vm["no-start"].as<bool>();
 
-    const auto expected_response_bytes = helios_response_bytes_for_distance(distance);
+    const auto expected_response_bytes = helios_response_bytes_for_distance(distance, noise_model);
     if (rx_window == 0) {
         rx_window = static_cast<int>(round_up(expected_response_bytes, COYOTE_HOST_STREAM_BEAT_BYTES));
     } else if (rx_window < 0) {
@@ -101,6 +116,7 @@ int main(int argc, char* argv[]) {
     const auto tx = helios::encode_request(req);
     if (verbose) {
         std::cout << "distance=" << distance
+                  << " noise_model=" << noise_model
                   << " expected_response_bytes=" << expected_response_bytes
                   << " rx_window=" << rx_window << "\n";
         std::cout << "TX bytes: " << tx.size() << "\n";
