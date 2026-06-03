@@ -316,7 +316,11 @@ generate
                     wire is_error_systolic_in;
                     wire is_error_out;
                     wire [LINK_BIT_WIDTH-1:0] weight_in;
-                    if(k == GRID_WIDTH_U && j < GRID_WIDTH_Z && i < GRID_WIDTH_X) begin
+                    if(k == GRID_WIDTH_U && j < GRID_WIDTH_Z && i < GRID_WIDTH_X &&
+                       !(i == 0 || (i % 2 == 0 && j == 0))) begin
+                        // The synthetic k==GRID_WIDTH_U layer wraps DIAG_NORTH links back to k==0.
+                        // Do not instantiate links for k==0 spatial-boundary directions that were
+                        // already driven above by the first-row/even-row fake-edge cases.
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, 0, `NEIGHBOR_IDX_DIAG_NORTH, 2)
                     end else if(i==0 && j < GRID_WIDTH_Z && k < GRID_WIDTH_U) begin // First row
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, k, `NEIGHBOR_IDX_DIAG_NORTH, 2)
