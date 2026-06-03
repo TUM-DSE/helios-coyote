@@ -435,6 +435,13 @@
     );
 
   nixConfig = {
-    extra-sandbox-paths = "/share/xilinx";
+    # Vivado-spawned helper scripts such as ISEWrap.sh may run outside the
+    # Doctor xilinx-shell FHS namespace while still inside the Nix sandbox. They
+    # use absolute /bin/touch for run-state markers, so provide it explicitly.
+    extra-sandbox-paths = [
+      "/share/xilinx"
+      "/bin/touch=/run/current-system/sw/bin/touch"
+      "/bin/lscpu=/run/current-system/sw/bin/lscpu"
+    ];
   };
 }
