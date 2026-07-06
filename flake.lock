@@ -778,6 +778,38 @@
         "type": "github"
       }
     },
+    "qshell": {
+      "inputs": {
+        "coyote": [
+          "coyote"
+        ],
+        "coyote-nix": [
+          "coyote-nix"
+        ],
+        "doctor-cluster-xilinx": [
+          "doctor-cluster-xilinx"
+        ],
+        "flake-utils": [
+          "flake-utils"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1783338136,
+        "narHash": "sha256-ONR5saSCjmxfpJepDgZu2R81/MQV8uZyvMTQ9qdmKS0=",
+        "ref": "refs/heads/master",
+        "rev": "c22e4b81f84f1b7a7e731cc4b359a6535e9fa58b",
+        "revCount": 4,
+        "type": "git",
+        "url": "ssh://git@github.com/TUM-DSE/QShell.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://git@github.com/TUM-DSE/QShell.git"
+      }
+    },
     "retiolum": {
       "inputs": {
         "nix-darwin": "nix-darwin_2",
@@ -809,6 +841,7 @@
         "flake-utils": "flake-utils_3",
         "nixpkgs": "nixpkgs_2",
         "pycoyote": "pycoyote",
+        "qshell": "qshell",
         "xdb": "xdb"
       }
     },
