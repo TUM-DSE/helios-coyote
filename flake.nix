@@ -12,7 +12,7 @@
       type = "github";
       owner = "TUM-DSE";
       repo = "coyote-nix";
-      ref = "refactor-deploy";
+      ref = "master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
