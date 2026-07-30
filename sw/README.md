@@ -45,12 +45,29 @@ Run with binary input file:
 ./.build/helios-host --input-file measurements.bin --output-file rx.bin
 ```
 
+For the initial QShell d3 phenomenological application, wrap the native Helios
+request in the shared 12-byte QShell record header:
+
+```bash
+nix run .#helios-host -- --qshell \
+  --distance 3 --noise-model phenom \
+  --context 4660 --round 1 --schema 1 --route 0 \
+  --input-hex 01020304 --verbose
+```
+
+The response must preserve context, round, schema, and route, report ABI 1, and
+set the correction flag. The initial hardware adapter accepts one 64-byte
+request beat and emits one 64-byte response beat; larger distances are not yet
+exposed as QShell packages.
+
 ## Protocol notes
 
 - Command bytes:
   - `0x01` = START_DECODING_MSG
   - `0x02` = MEASUREMENT_DATA_HEADER
-- Response decoding assumes:
+- With `--qshell`, bytes 0--11 carry the QShell ABI-1 header and the native
+  Helios protocol starts at byte 12.
+- Native response decoding assumes:
   - byte 0: iteration count
   - byte 1: cycle count high
   - byte 2: cycle count low

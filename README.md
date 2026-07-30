@@ -45,6 +45,37 @@ nix build .#helios-u280-sim
 nix run .#vivado -- -version
 ```
 
+## QShell Migration
+
+The `qshell-migration` branch preserves every standalone Helios package and adds
+one narrow QShell application slice:
+
+```bash
+nix build .#helios-d3-phenom-qshell-u280-app
+# alias
+nix build .#helios-qshell-u280-app
+```
+
+This output is a `BUILD_APP=1` package against the exact U280 shell exported by
+QShell revision `645af2111f401e03945b2c14814048b06e2eed8c`; it does not build or
+contain a replacement shell. The first slice deliberately supports only the d3
+phenomenological decoder and one 64-byte QShell request/response record. The
+adapter strips the 12-byte QShell ABI-1 header before the unchanged Helios
+wrapper and restores the request identity while marking the response as a
+correction. Larger distances require a multi-beat record adapter.
+
+The host runner can generate and decode this record format:
+
+```bash
+nix run .#helios-host -- --qshell \
+  --distance 3 --noise-model phenom \
+  --context 4660 --round 1 --schema 1 --route 0 \
+  --input-hex 01020304 --verbose
+```
+
+Do not use the standalone full-image deployment commands for this application;
+the compatible QShell shell must already be resident.
+
 Or directly:
 
 ```bash
@@ -99,6 +130,7 @@ Exposed command-style tools include:
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`; pass `--distance <d>` for larger designs)
 - `helios-d<d>-phenom-v80` / `helios-d<d>-phenom-v80-sim` and `helios-d<d>-circuit-v80` / `helios-d<d>-circuit-v80-sim` (e.g. `nix build .#helios-d7-circuit-v80`)
+- `helios-d3-phenom-qshell-u280-app` (`helios-qshell-u280-app` alias) for the initial QShell-backed application-only build
 - `helios-d<d>-phenom-u280-static` / `helios-d<d>-phenom-u280` / `helios-d<d>-phenom-u280-sim` and matching `helios-d<d>-circuit-u280*` packages
 - `helios-d<d>-v80`, `helios-d<d>-u280`, and related simulation/static names as phenom aliases
 - `helios-v80`, `helios-u280-static`, `helios-u280`, `helios-v80-sim`, `helios-u280-sim` as distance-3 aliases

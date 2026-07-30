@@ -30,6 +30,7 @@ find_package(Boost CONFIG REQUIRED COMPONENTS program_options)
 
 add_library(helios_protocol STATIC
     ${TARGET_DIR}/helios_protocol.cpp
+    ${TARGET_DIR}/helios_qshell_protocol.cpp
 )
 target_include_directories(helios_protocol PUBLIC ${INCLUDE_DIR})
 

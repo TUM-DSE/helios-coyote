@@ -15,6 +15,11 @@
       ref = "master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    qshell = {
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=external-dynamic-service&rev=645af2111f401e03945b2c14814048b06e2eed8c";
+      inputs.flake-utils.follows = "flake-utils";
+      inputs.doctor-cluster-xilinx.follows = "doctor-cluster-xilinx";
+    };
     pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
     doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git";
     xdb.url = "github:taugoust/xdb";
@@ -26,6 +31,7 @@
       flake-utils,
       coyote,
       pycoyote,
+      qshell,
       xdb,
       ...
     }:
@@ -43,6 +49,7 @@
         lib = pkgs.lib;
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
+        qshellLib = qshell.lib.${system};
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
@@ -58,13 +65,22 @@
           python = pkgs.python312;
         };
 
+        # Keep QShell-only adapter sources out of the standalone Coyote builds.
+        # The dedicated QShell source below adds them back with the shared ABI.
         baseHwSource = lib.fileset.toSource {
           root = ./hw;
           fileset = lib.fileset.unions [
             ./hw/CMakeLists.txt
             ./hw/constraints
-            ./hw/src
+            ./hw/src/hdl
+            ./hw/src/init_ip.tcl
+            ./hw/src/vfpga_top.svh
           ];
+        };
+
+        qshellAdapterSource = lib.fileset.toSource {
+          root = ./hw;
+          fileset = ./hw/src/qshell;
         };
 
         codeDistances = [
@@ -134,6 +150,21 @@
 
             `endif
             EOF
+          '';
+
+        mkHeliosQshellHwSource =
+          d: noiseModel:
+          let
+            dStr = toString d;
+            generatedSource = mkHeliosHwSource d noiseModel;
+          in
+          pkgs.runCommand "helios-qshell-${noiseModel}-hw-src-d${dStr}" { } ''
+            mkdir -p "$out"
+            cp -r ${generatedSource}/. "$out/"
+            chmod -R u+w "$out"
+
+            cp -r ${qshellAdapterSource}/src/qshell "$out/src/"
+            cp -r ${qshellLib.qshellAbiSource}/src/abi "$out/src/"
           '';
 
         heliosHost = pkgs.stdenv.mkDerivation {
@@ -285,6 +316,98 @@
 
         heliosHwPackages = heliosDistanceHwPackages // heliosDefaultHwPackageAliases;
 
+        # First QShell migration slice: one small d3 phenomenological Helios
+        # decoder built strictly as an application against QShell's exact U280
+        # shell package. Larger responses need a multi-beat record adapter.
+        heliosQshellD3U280App = qshellLib.mkQshellAppPackage {
+          pname = "helios-d3-phenom-qshell-u280-app";
+          version = "0.1.0";
+          hwSource = mkHeliosQshellHwSource 3 "phenom";
+          board = "u280";
+          cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
+          provenance = {
+            application = "helios";
+            codeDistance = 3;
+            noiseModel = "phenom";
+            qshellRecordAbi = 1;
+          };
+        };
+
+        heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
+          helios-d3-phenom-qshell-u280-app = heliosQshellD3U280App;
+          helios-qshell-u280-app = heliosQshellD3U280App;
+        };
+
+        heliosQshellPackageApiCheck =
+          assert heliosQshellD3U280App.coyoteTwoStage.kind == "app";
+          assert heliosQshellD3U280App.coyoteTwoStage.board == "u280";
+          assert heliosQshellD3U280App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.u280;
+          pkgs.runCommand "helios-qshell-package-api" { } ''
+            mkdir -p "$out"
+            cat > "$out/contract" <<'EOF'
+            QShell U280 shell -> Helios d3 phenom BUILD_APP
+            EOF
+          '';
+
+        heliosQshellSourceContractCheck =
+          let
+            qshellSource = mkHeliosQshellHwSource 3 "phenom";
+            standaloneSource = mkHeliosHwSource 3 "phenom";
+          in
+          pkgs.runCommand "helios-qshell-source-contract" { nativeBuildInputs = [ pkgs.verible ]; } ''
+            test -f ${qshellSource}/src/abi/hdl/00_qshell_pkg.sv
+            test -f ${qshellSource}/src/abi/hdl/qshell_abi.svh
+            test -f ${qshellSource}/src/qshell/hdl/helios_qshell_wrapper.sv
+            test -f ${qshellSource}/src/qshell/vfpga_top.svh
+            test ! -e ${standaloneSource}/src/qshell
+            test ! -e ${standaloneSource}/src/abi
+
+            grep -F 'set(HELIOS_APP_SOURCES "src/qshell src/hdl/helios src/abi")' \
+              ${qshellSource}/CMakeLists.txt >/dev/null
+            grep -F '`define HELIOS_CODE_DISTANCE 3' \
+              ${qshellSource}/src/hdl/helios/helios_config.svh >/dev/null
+            grep -F '`define HELIOS_NOISE_MODEL_PHENOM 1' \
+              ${qshellSource}/src/hdl/helios/helios_config.svh >/dev/null
+
+            verible-verilog-syntax \
+              ${qshellSource}/src/abi/hdl/00_qshell_pkg.sv \
+              ${qshellSource}/src/hdl/helios/helios_coyote_wrapper.sv \
+              ${qshellSource}/src/qshell/hdl/helios_qshell_wrapper.sv
+
+            touch "$out"
+          '';
+
+        heliosQshellWrapperTest =
+          let
+            qshellSource = mkHeliosQshellHwSource 3 "phenom";
+          in
+          pkgs.runCommand "helios-qshell-wrapper-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              mkdir -p build
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module tb \
+                --Mdir build \
+                -I${qshellSource}/src/abi/hdl \
+                -I${qshellSource}/src/hdl/helios \
+                -I${qshellSource}/src/qshell/hdl \
+                ${qshellSource}/src/abi/hdl/00_qshell_pkg.sv \
+                ${./hw/tests/helios_qshell_wrapper_tb.sv}
+              timeout 30s ./build/Vtb
+              touch "$out"
+            '';
+
         coyoteDriverPackages = lib.optionalAttrs isX86_64 (
           coyoteNix.lib.mkCoyoteDriverPackages {
             inherit pkgs coyoteRoot driverKernels;
@@ -399,6 +522,7 @@
           vitis_hls = tools.vitis_hls;
         }
         // heliosHwPackages
+        // heliosQshellHwPackages
         // coyoteDriverPackages;
 
         apps = {
@@ -414,21 +538,28 @@
           helios-host = mkApp heliosHost "helios-host";
         };
 
-        checks.shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-          cd ${./.}
-          shellcheck -s bash scripts/*.sh
-          touch $out
-        '';
-
-        checks.sw-protocol-test = heliosHost.overrideAttrs (old: {
-          pname = "sw-protocol-test";
-          doCheck = true;
-          checkPhase = (old.checkPhase or "") + ''
-            runHook preCheck
-            ctest --output-on-failure -R helios-protocol-test
-            runHook postCheck
+        checks = {
+          shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
+            cd ${./.}
+            shellcheck -s bash scripts/*.sh
+            touch $out
           '';
-        });
+
+          sw-protocol-test = heliosHost.overrideAttrs (old: {
+            pname = "sw-protocol-test";
+            doCheck = true;
+            checkPhase = (old.checkPhase or "") + ''
+              runHook preCheck
+              ctest --output-on-failure -R helios-protocol-test
+              runHook postCheck
+            '';
+          });
+        }
+        // lib.optionalAttrs isX86_64 {
+          qshell-package-api = heliosQshellPackageApiCheck;
+          qshell-source-contract = heliosQshellSourceContractCheck;
+          qshell-wrapper-test = heliosQshellWrapperTest;
+        };
 
         formatter = pkgs.nixfmt-rfc-style;
       }
