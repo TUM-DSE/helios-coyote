@@ -1,7 +1,5 @@
 `timescale 1ns / 1ps
 
-`include "helios_config.svh"
-
 import lynxTypes::*;
 import qshell_pkg::*;
 
@@ -13,9 +11,6 @@ import qshell_pkg::*;
 // response. Only the d3 service is packaged through this adapter, so its native
 // response fits in the remaining 52 bytes of one output beat.
 module helios_qshell_wrapper #(
-    parameter int GRID_WIDTH_X = `HELIOS_GRID_WIDTH_X,
-    parameter int GRID_WIDTH_Z = `HELIOS_GRID_WIDTH_Z,
-    parameter int GRID_WIDTH_U = `HELIOS_GRID_WIDTH_U,
     parameter int MAX_WEIGHT   = 2,
     parameter int TX_FLUSH_IDLE_CYCLES = 32
 ) (
@@ -77,9 +72,6 @@ always_comb begin
 end
 
 helios_coyote_wrapper #(
-    .GRID_WIDTH_X(GRID_WIDTH_X),
-    .GRID_WIDTH_Z(GRID_WIDTH_Z),
-    .GRID_WIDTH_U(GRID_WIDTH_U),
     .MAX_WEIGHT(MAX_WEIGHT),
     .TX_FLUSH_IDLE_CYCLES(TX_FLUSH_IDLE_CYCLES)
 ) inst_helios_native (

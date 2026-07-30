@@ -27,11 +27,12 @@ set(N_REGIONS 1)
 # Since timing closure with HBM can be difficult, run place and route with optimizations 
 set(BUILD_OPT 1)
 
-# Keep the standalone Helios application unchanged. The QShell package selects a
-# separate vFPGA top and adds the shared QShell ABI source directory; BUILD_APP
-# then imports the exact resident-shell contract through SHELL_PATH.
+# Keep the standalone Helios application unchanged. The QShell source derivation
+# assembles the adapter, Helios RTL, and shared ABI under one application source
+# directory because Coyote stages each load_apps source directory independently.
+# BUILD_APP then imports the exact resident-shell contract through SHELL_PATH.
 if(HELIOS_QSHELL_APP)
-    set(HELIOS_APP_SOURCES "src/qshell src/hdl/helios src/abi")
+    set(HELIOS_APP_SOURCES "src/qshell")
     message("*** Helios QShell application adapter enabled ***")
 else()
     set(HELIOS_APP_SOURCES "src")

@@ -165,6 +165,14 @@
 
             cp -r ${qshellAdapterSource}/src/qshell "$out/src/"
             cp -r ${qshellLib.qshellAbiSource}/src/abi "$out/src/"
+            chmod -R u+w "$out/src/qshell" "$out/src/abi"
+
+            # Coyote copies each load_apps source directory into a separate
+            # staging subtree. Assemble all QShell-application RTL under the
+            # first source directory so Vivado resolves modules and includes
+            # exactly as it does for the standalone single-directory app.
+            cp -r ${generatedSource}/src/hdl/helios/. "$out/src/qshell/hdl/"
+            cp -r ${qshellLib.qshellAbiSource}/src/abi/hdl/. "$out/src/qshell/hdl/"
           '';
 
         heliosHost = pkgs.stdenv.mkDerivation {
@@ -362,8 +370,12 @@
             test ! -e ${standaloneSource}/src/qshell
             test ! -e ${standaloneSource}/src/abi
 
-            grep -F 'set(HELIOS_APP_SOURCES "src/qshell src/hdl/helios src/abi")' \
+            grep -F 'set(HELIOS_APP_SOURCES "src/qshell")' \
               ${qshellSource}/CMakeLists.txt >/dev/null
+            test -f ${qshellSource}/src/qshell/hdl/helios_coyote_wrapper.sv
+            test -f ${qshellSource}/src/qshell/hdl/helios_config.svh
+            test -f ${qshellSource}/src/qshell/hdl/00_qshell_pkg.sv
+            test -f ${qshellSource}/src/qshell/hdl/qshell_abi.svh
             grep -F '`define HELIOS_CODE_DISTANCE 3' \
               ${qshellSource}/src/hdl/helios/helios_config.svh >/dev/null
             grep -F '`define HELIOS_NOISE_MODEL_PHENOM 1' \
@@ -400,7 +412,6 @@
                 --top-module tb \
                 --Mdir build \
                 -I${qshellSource}/src/abi/hdl \
-                -I${qshellSource}/src/hdl/helios \
                 -I${qshellSource}/src/qshell/hdl \
                 ${qshellSource}/src/abi/hdl/00_qshell_pkg.sv \
                 ${./hw/tests/helios_qshell_wrapper_tb.sv}
