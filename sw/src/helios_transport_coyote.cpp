@@ -37,7 +37,8 @@ void HeliosCoyoteTransport::ensure_capacity(std::size_t bytes) {
 std::vector<uint8_t> HeliosCoyoteTransport::roundtrip(
     const std::vector<uint8_t>& tx_bytes,
     std::size_t rx_window_bytes,
-    std::chrono::milliseconds timeout) {
+    std::chrono::milliseconds timeout,
+    bool trim_trailing_zeros) {
 
     if (tx_bytes.empty()) {
         throw std::runtime_error("TX payload must not be empty");
@@ -78,8 +79,10 @@ std::vector<uint8_t> HeliosCoyoteTransport::roundtrip(
 
     std::vector<uint8_t> rx(dst_mem_, dst_mem_ + rx_window_bytes);
 
-    while (!rx.empty() && rx.back() == 0) {
-        rx.pop_back();
+    if (trim_trailing_zeros) {
+        while (!rx.empty() && rx.back() == 0) {
+            rx.pop_back();
+        }
     }
 
     return rx;

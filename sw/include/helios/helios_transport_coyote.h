@@ -16,7 +16,8 @@ public:
     std::vector<uint8_t> roundtrip(
         const std::vector<uint8_t>& tx_bytes,
         std::size_t rx_window_bytes,
-        std::chrono::milliseconds timeout);
+        std::chrono::milliseconds timeout,
+        bool trim_trailing_zeros = true);
 
 private:
     coyote::cThread thread_;

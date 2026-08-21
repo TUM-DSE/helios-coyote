@@ -40,6 +40,7 @@
     },
     "coyote-nix_2": {
       "inputs": {
+        "coyote": "coyote_2",
         "flake-utils": [
           "qshell",
           "flake-utils"
@@ -50,34 +51,34 @@
         ]
       },
       "locked": {
-        "lastModified": 1784203769,
-        "narHash": "sha256-M2aTNycAsf7UZMkrkYojzKB5+NJf7d5nbTCyRqnN494=",
+        "lastModified": 1787224499,
+        "narHash": "sha256-r4biTvStw548BdVQ21iUpUyH/PwYcjzjui/rNb4XbVE=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "91f9d4bc52ddbcaf3e0b724b8dc4885426e8c5d3",
+        "rev": "20cba063cb31a92fabc31b81391bd9504a97d733",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "91f9d4bc52ddbcaf3e0b724b8dc4885426e8c5d3",
+        "rev": "20cba063cb31a92fabc31b81391bd9504a97d733",
         "type": "github"
       }
     },
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1784208153,
-        "narHash": "sha256-/pBeGWQcV949Sbtj1o/EhCqIQvFqMpcMQEeemmziKcU=",
+        "lastModified": 1785511077,
+        "narHash": "sha256-uYbtCyoqjaBYSnwinkYp6h3u+jYWJEZXBWt39gj4BjU=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "63f4acb2c815bf8cdcd16432908cde3af7140cd6",
+        "rev": "99abf1c724482489ae21350a5adfedf780e0fd19",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "63f4acb2c815bf8cdcd16432908cde3af7140cd6",
+        "rev": "99abf1c724482489ae21350a5adfedf780e0fd19",
         "type": "github"
       }
     },
@@ -893,7 +894,11 @@
     },
     "qshell": {
       "inputs": {
-        "coyote": "coyote_2",
+        "coyote": [
+          "qshell",
+          "coyote-nix",
+          "coyote"
+        ],
         "coyote-nix": "coyote-nix_2",
         "doctor-cluster-xilinx": [
           "doctor-cluster-xilinx"
@@ -902,20 +907,21 @@
           "flake-utils"
         ],
         "nixpkgs": "nixpkgs_4",
+        "treefmt-nix": "treefmt-nix_2",
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1784217405,
-        "narHash": "sha256-/XML/7YFOZMCo86bPRsY4JLC8QkcXOyewMX2GafoM3w=",
-        "ref": "external-dynamic-service",
-        "rev": "645af2111f401e03945b2c14814048b06e2eed8c",
-        "revCount": 7,
+        "lastModified": 1787224939,
+        "narHash": "sha256-posE/kPnSiXEwiG/2Y1OMt0jZwIXHbmHwF9a9JP4v2k=",
+        "ref": "master",
+        "rev": "28aebf0378dd4e06387a70503351b36e50e7578e",
+        "revCount": 57,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "external-dynamic-service",
-        "rev": "645af2111f401e03945b2c14814048b06e2eed8c",
+        "ref": "master",
+        "rev": "28aebf0378dd4e06387a70503351b36e50e7578e",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
@@ -1137,6 +1143,27 @@
         "owner": "numtide",
         "repo": "treefmt-nix",
         "rev": "db947814a175b7ca6ded66e21383d938df01c227",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "treefmt-nix_2": {
+      "inputs": {
+        "nixpkgs": [
+          "qshell",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1785360170,
+        "narHash": "sha256-XE1lKgQ3eIO3E7zWryqcRsax+mYXod/5RHBn4YaR9YE=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "d1187f8bc71fb8aab02395869ec3f5c1920f75c0",
         "type": "github"
       },
       "original": {

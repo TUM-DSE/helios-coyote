@@ -67,8 +67,12 @@ int main(int argc, char* argv[]) {
     std::string noise_model = "phenom";
     std::uint32_t context_id = 0;
     std::uint32_t round_id = 0;
-    std::uint32_t schema_id = 0;
-    std::uint32_t route_id = 0;
+    std::uint32_t schema_id = helios::qshell::schema_helios_phenom_syndrome;
+    std::uint32_t source_endpoint_id = 0;
+    std::uint32_t decoder_endpoint_id = 0;
+    std::uint32_t route_capability_id = 0;
+    std::uint32_t expected_route_version = 1;
+    std::uint32_t record_sequence = 0;
     std::uint32_t flags = helios::qshell::flag_end_of_round;
     constexpr int COYOTE_HOST_STREAM_BEAT_BYTES = 64;
     int rx_window = 0;
@@ -80,12 +84,16 @@ int main(int argc, char* argv[]) {
         ("input-file", po::value<std::string>(&input_file), "Path to file containing raw measurement bytes")
         ("output-file", po::value<std::string>(&output_file), "Optional output file for raw RX bytes")
         ("no-start", po::bool_switch()->default_value(false), "Do not prepend START_DECODING_MSG")
-        ("qshell", po::bool_switch(&qshell_record), "Wrap the native Helios request in a QShell ABI-1 record")
+        ("qshell", po::bool_switch(&qshell_record), "Wrap the native Helios request in a QSH2 record")
         ("context", po::value<std::uint32_t>(&context_id)->default_value(0), "QShell context id")
         ("round", po::value<std::uint32_t>(&round_id)->default_value(0), "QShell round id")
-        ("schema", po::value<std::uint32_t>(&schema_id)->default_value(0), "QShell schema id")
-        ("route", po::value<std::uint32_t>(&route_id)->default_value(0), "QShell route id")
-        ("flags", po::value<std::uint32_t>(&flags)->default_value(helios::qshell::flag_end_of_round), "QShell flags byte")
+        ("schema", po::value<std::uint32_t>(&schema_id)->default_value(helios::qshell::schema_helios_phenom_syndrome), "QShell syndrome schema id")
+        ("source-endpoint", po::value<std::uint32_t>(&source_endpoint_id)->default_value(0), "QShell source endpoint id")
+        ("decoder-endpoint", po::value<std::uint32_t>(&decoder_endpoint_id)->default_value(0), "Expected correction producer endpoint id")
+        ("route", po::value<std::uint32_t>(&route_capability_id)->default_value(0), "QShell route capability id")
+        ("route-version", po::value<std::uint32_t>(&expected_route_version)->default_value(1), "Expected active route version")
+        ("sequence", po::value<std::uint32_t>(&record_sequence)->default_value(0), "QShell request sequence")
+        ("flags", po::value<std::uint32_t>(&flags)->default_value(helios::qshell::flag_end_of_round), "QShell flags")
         ("timeout-ms", po::value<int>(&timeout_ms)->default_value(1000), "Roundtrip timeout in milliseconds")
         ("distance,d", po::value<int>(&distance)->default_value(3), "Helios code distance; used to size the receive window")
         ("noise-model", po::value<std::string>(&noise_model)->default_value("phenom"), "Hardware noise model: phenom or circuit; used to size the receive window")
@@ -106,8 +114,8 @@ int main(int argc, char* argv[]) {
     if (qshell_record && (distance != 3 || noise_model != "phenom")) {
         throw std::runtime_error("the initial QShell migration package supports only d3 phenom");
     }
-    if (context_id > 0xffffu || schema_id > 0xffffu || route_id > 0xffffu || flags > 0xffu) {
-        throw std::runtime_error("QShell context/schema/route must fit in 16 bits and flags must fit in 8 bits");
+    if (flags > 0xffffu) {
+        throw std::runtime_error("QShell flags must fit in 16 bits");
     }
 
     const auto native_response_bytes = helios_response_bytes_for_distance(distance, noise_model);
@@ -137,14 +145,16 @@ int main(int argc, char* argv[]) {
     req.include_start_decoding = include_start;
 
     std::vector<std::uint8_t> tx;
+    helios::qshell::RecordHeader qshell_header;
     if (qshell_record) {
-        helios::qshell::RecordHeader header;
-        header.context_id = static_cast<std::uint16_t>(context_id);
-        header.round_id = round_id;
-        header.schema_id = static_cast<std::uint16_t>(schema_id);
-        header.flags = static_cast<std::uint8_t>(flags);
-        header.route_id = static_cast<std::uint16_t>(route_id);
-        tx = helios::qshell::encode_request(header, req);
+        qshell_header.context_id = context_id;
+        qshell_header.round_id = round_id;
+        qshell_header.schema_id = schema_id;
+        qshell_header.flags = static_cast<std::uint16_t>(flags);
+        qshell_header.source_endpoint_id = source_endpoint_id;
+        qshell_header.route_capability_id = route_capability_id;
+        qshell_header.record_sequence = record_sequence;
+        tx = helios::qshell::encode_request(qshell_header, req);
     } else {
         tx = helios::encode_request(req);
     }
@@ -167,7 +177,8 @@ int main(int argc, char* argv[]) {
     const auto rx = transport.roundtrip(
         tx,
         static_cast<std::size_t>(rx_window),
-        std::chrono::milliseconds(timeout_ms));
+        std::chrono::milliseconds(timeout_ms),
+        !qshell_record);
 
     if (verbose) {
         std::cout << "RX bytes: " << rx.size() << "\n";
@@ -176,13 +187,18 @@ int main(int argc, char* argv[]) {
 
     helios::HeliosDecodeResponse rsp;
     if (qshell_record) {
-        const auto qshell_rsp = helios::qshell::decode_response(rx);
+        const auto qshell_rsp = helios::qshell::decode_response(
+            rx, qshell_header, decoder_endpoint_id, expected_route_version);
         std::cout << "context=" << qshell_rsp.header.context_id
                   << " round=" << qshell_rsp.header.round_id
                   << " schema=" << qshell_rsp.header.schema_id
-                  << " route=" << qshell_rsp.header.route_id
+                  << " source=" << qshell_rsp.header.source_endpoint_id
+                  << " destination=" << qshell_rsp.header.destination_endpoint_id
+                  << " route=" << qshell_rsp.header.route_capability_id
+                  << " route_version=" << qshell_rsp.header.route_version
+                  << " sequence=" << qshell_rsp.header.record_sequence
                   << " abi=" << static_cast<unsigned>(qshell_rsp.header.abi_version)
-                  << " flags=0x" << std::hex << static_cast<unsigned>(qshell_rsp.header.flags)
+                  << " flags=0x" << std::hex << qshell_rsp.header.flags
                   << std::dec << "\n";
         rsp = qshell_rsp.decoder;
     } else {

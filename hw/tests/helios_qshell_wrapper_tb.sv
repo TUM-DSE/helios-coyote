@@ -142,39 +142,64 @@ module tb;
         aresetn = 1'b1;
         @(posedge aclk);
 
-        // QShell header: context 0x1234, round 0x89abcdef, schema 0x4567,
-        // flags 0x01, route 0x7777, ABI 1. Native Helios request follows.
-        set_input_byte(0, 8'h34);
-        set_input_byte(1, 8'h12);
-        set_input_byte(2, 8'hef);
-        set_input_byte(3, 8'hcd);
-        set_input_byte(4, 8'hab);
-        set_input_byte(5, 8'h89);
-        set_input_byte(6, 8'h67);
-        set_input_byte(7, 8'h45);
-        set_input_byte(8, 8'h01);
-        set_input_byte(9, 8'h77);
-        set_input_byte(10, 8'h77);
-        set_input_byte(11, 8'h01);
-        set_input_byte(12, 8'h01);
-        set_input_byte(13, 8'h02);
-        set_input_byte(14, 8'h01);
-        set_input_byte(15, 8'h02);
-        set_input_byte(16, 8'h03);
-        set_input_byte(17, 8'h04);
-        axis_in.tkeep = 64'h0000_0000_0003_ffff;
-        axis_in.tvalid = 1'b1;
+        // QSH2 header followed by one six-byte native Helios d3 request.
+        axis_in.tdata = '0;
+        axis_in.tdata[31:0] = 32'h3248_5351;
+        axis_in.tdata[39:32] = 8'd2;
+        axis_in.tdata[47:40] = 8'd1;
+        axis_in.tdata[63:48] = 16'h0001;
+        axis_in.tdata[79:64] = 16'd48;
+        axis_in.tdata[95:80] = 16'd0;
+        axis_in.tdata[127:96] = 32'd6;
+        axis_in.tdata[159:128] = 32'h1234_5678;
+        axis_in.tdata[191:160] = 32'h89ab_cdef;
+        axis_in.tdata[223:192] = 32'h0001_0001;
+        axis_in.tdata[255:224] = 32'h1111_1111;
+        axis_in.tdata[287:256] = 32'h2222_2222;
+        axis_in.tdata[319:288] = 32'h7777_7777;
+        axis_in.tdata[351:320] = 32'h3333_3333;
+        axis_in.tdata[383:352] = 32'h4444_4444;
+        set_input_byte(48, 8'h01);
+        set_input_byte(49, 8'h02);
+        set_input_byte(50, 8'h01);
+        set_input_byte(51, 8'h02);
+        set_input_byte(52, 8'h03);
+        set_input_byte(53, 8'h04);
+        axis_in.tkeep = 64'h003f_ffff_ffff_ffff;
+        axis_in.tid = 6'h15;
 
+        // A wrong schema is consumed and dropped without reaching Helios.
+        axis_in.tdata[223:192] = 32'h0001_ffff;
+        axis_in.tvalid = 1'b1;
+        wait (axis_in.tready);
+        @(posedge aclk);
+        @(negedge aclk);
+        axis_in.tvalid = 1'b0;
+        assert (!dut.header_valid);
+        assert (!axis_out.tvalid);
+
+        // Submit the valid syndrome record.
+        axis_in.tdata[223:192] = 32'h0001_0001;
+        axis_in.tvalid = 1'b1;
         wait (axis_in.tready);
         @(posedge aclk);
         @(negedge aclk);
         axis_in.tvalid = 1'b0;
         assert (axis_out.tvalid);
 
-        expected_data[95:0] = 96'h0177_7703_4567_89ab_cdef_1234;
-        expected_data[159:96] = 64'h3000_1000_0023_0002;
+        expected_data = axis_in.tdata;
+        expected_data[47:40] = 8'd2;
+        expected_data[63:48] = 16'h0001;
+        expected_data[127:96] = 32'd8;
+        expected_data[223:192] = 32'h0001_0002;
+        expected_data[255:224] = 32'h2222_2222;
+        expected_data[287:256] = 32'h1111_1111;
+        expected_data[383:352] = 32'd0;
+        expected_data[511:384] = '0;
+        expected_data[447:384] = 64'h3000_1000_0023_0002;
         assert (axis_out.tdata == expected_data);
-        assert (axis_out.tkeep == 64'h0000_0000_000f_ffff);
+        assert (axis_out.tkeep == 64'h00ff_ffff_ffff_ffff);
+        assert (axis_out.tid == 6'h15);
         assert (axis_out.tlast == 1'b1);
 
         axis_out.tready = 1'b1;

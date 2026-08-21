@@ -16,7 +16,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=external-dynamic-service&rev=645af2111f401e03945b2c14814048b06e2eed8c";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=master&rev=28aebf0378dd4e06387a70503351b36e50e7578e";
       inputs.flake-utils.follows = "flake-utils";
       inputs.doctor-cluster-xilinx.follows = "doctor-cluster-xilinx";
     };
@@ -50,6 +50,7 @@
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
         qshellLib = qshell.lib.${system};
+        qshellRevision = "28aebf0378dd4e06387a70503351b36e50e7578e";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
@@ -324,9 +325,9 @@
 
         heliosHwPackages = heliosDistanceHwPackages // heliosDefaultHwPackageAliases;
 
-        # First QShell migration slice: one small d3 phenomenological Helios
-        # decoder built strictly as an application against QShell's exact U280
-        # shell package. Larger responses need a multi-beat record adapter.
+        # One small d3 phenomenological Helios decoder built strictly as an
+        # application against QShell's exact U280 shell package. The QSH2
+        # header leaves 16 payload bytes, which is sufficient for this slice.
         heliosQshellD3U280App = qshellLib.mkQshellAppPackage {
           pname = "helios-d3-phenom-qshell-u280-app";
           version = "0.1.0";
@@ -337,23 +338,28 @@
             application = "helios";
             codeDistance = 3;
             noiseModel = "phenom";
-            qshellRecordAbi = 1;
+            qshellRecordAbi = 2;
           };
         };
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
           helios-d3-phenom-qshell-u280-app = heliosQshellD3U280App;
+          helios-d3-phenom-qshell-u280-app-synth = heliosQshellD3U280App.passthru.coyoteTwoStage.stages.synth;
+          helios-d3-phenom-qshell-u280-app-routed =
+            heliosQshellD3U280App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-u280-app = heliosQshellD3U280App;
         };
 
         heliosQshellPackageApiCheck =
+          assert qshell.rev == qshellRevision;
           assert heliosQshellD3U280App.coyoteTwoStage.kind == "app";
           assert heliosQshellD3U280App.coyoteTwoStage.board == "u280";
           assert heliosQshellD3U280App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.u280;
-          pkgs.runCommand "helios-qshell-package-api" { } ''
+          pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
+            test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
             mkdir -p "$out"
             cat > "$out/contract" <<'EOF'
-            QShell U280 shell -> Helios d3 phenom BUILD_APP
+            QShell QSH2 U280 shell -> Helios d3 phenom BUILD_APP
             EOF
           '';
 
@@ -363,8 +369,13 @@
             standaloneSource = mkHeliosHwSource 3 "phenom";
           in
           pkgs.runCommand "helios-qshell-source-contract" { nativeBuildInputs = [ pkgs.verible ]; } ''
-            test -f ${qshellSource}/src/abi/hdl/00_qshell_pkg.sv
-            test -f ${qshellSource}/src/abi/hdl/qshell_abi.svh
+            test -f ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh
+            grep -F 'QSHELL_ABI_VERSION = 2' \
+              ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh >/dev/null
+            grep -F 'QSHELL_SCHEMA_HELIOS_PHENOM_SYNDROME' \
+              ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh >/dev/null
+            grep -F 'QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION' \
+              ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh >/dev/null
             test -f ${qshellSource}/src/qshell/hdl/helios_qshell_wrapper.sv
             test -f ${qshellSource}/src/qshell/vfpga_top.svh
             test ! -e ${standaloneSource}/src/qshell
@@ -374,15 +385,13 @@
               ${qshellSource}/CMakeLists.txt >/dev/null
             test -f ${qshellSource}/src/qshell/hdl/helios_coyote_wrapper.sv
             test -f ${qshellSource}/src/qshell/hdl/helios_config.svh
-            test -f ${qshellSource}/src/qshell/hdl/00_qshell_pkg.sv
-            test -f ${qshellSource}/src/qshell/hdl/qshell_abi.svh
+            test -f ${qshellSource}/src/qshell/hdl/qshell_abi_generated.svh
             grep -F '`define HELIOS_CODE_DISTANCE 3' \
               ${qshellSource}/src/hdl/helios/helios_config.svh >/dev/null
             grep -F '`define HELIOS_NOISE_MODEL_PHENOM 1' \
               ${qshellSource}/src/hdl/helios/helios_config.svh >/dev/null
 
             verible-verilog-syntax \
-              ${qshellSource}/src/abi/hdl/00_qshell_pkg.sv \
               ${qshellSource}/src/hdl/helios/helios_coyote_wrapper.sv \
               ${qshellSource}/src/qshell/hdl/helios_qshell_wrapper.sv
 
@@ -413,7 +422,6 @@
                 --Mdir build \
                 -I${qshellSource}/src/abi/hdl \
                 -I${qshellSource}/src/qshell/hdl \
-                ${qshellSource}/src/abi/hdl/00_qshell_pkg.sv \
                 ${./hw/tests/helios_qshell_wrapper_tb.sv}
               timeout 30s ./build/Vtb
               touch "$out"
