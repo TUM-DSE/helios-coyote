@@ -52,17 +52,21 @@ one QShell vFPGA application slice. Deploy QShell once, then build Helios
 separately:
 
 ```bash
-# In the QShell repository:
+# In the QShell repository, select the target board:
 nix build -L .#qshell-u280-shell -o result-u280-shell
+nix build -L .#qshell-v80-shell -o result-v80-shell
 
-# In this repository; this may be started concurrently with the shell build:
-nix build -L .#helios-d3-phenom-qshell-u280-app -o result-helios-app
-# Short alias:
+# In this repository; either app build may start concurrently with its shell:
+nix build -L .#helios-d3-phenom-qshell-u280-app -o result-helios-u280-app
+nix build -L .#helios-d3-phenom-qshell-v80-app -o result-helios-v80-app
+
+# Short aliases:
 nix build -L .#helios-qshell-u280-app
+nix build -L .#helios-qshell-v80-app
 ```
 
-The Helios output is a `BUILD_APP=1` package against the exact U280 shell
-exported by QShell `master` revision
+Each Helios output is a `BUILD_APP=1` package against the exact same-board
+shell exported by QShell `master` revision
 `28aebf0378dd4e06387a70503351b36e50e7578e`; it does not build or contain a
 replacement shell. Nix deduplicates the shared shell dependency and routes the
 application once that exact shell checkpoint is available. Helios has no
@@ -141,7 +145,7 @@ Exposed command-style tools include:
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`; pass `--distance <d>` for larger designs)
 - `helios-d<d>-phenom-v80` / `helios-d<d>-phenom-v80-sim` and `helios-d<d>-circuit-v80` / `helios-d<d>-circuit-v80-sim` (e.g. `nix build .#helios-d7-circuit-v80`)
-- `helios-d3-phenom-qshell-u280-app` (`helios-qshell-u280-app` alias) for the QSH2 application-only build; `*-app-synth` and `*-app-routed` expose durable intermediate roots
+- `helios-d3-phenom-qshell-u280-app` / `helios-d3-phenom-qshell-v80-app` (`helios-qshell-<board>-app` aliases) for QSH2 application-only builds; `*-app-synth` and `*-app-routed` expose durable intermediate roots
 - `helios-d<d>-phenom-u280-static` / `helios-d<d>-phenom-u280` / `helios-d<d>-phenom-u280-sim` and matching `helios-d<d>-circuit-u280*` packages
 - `helios-d<d>-v80`, `helios-d<d>-u280`, and related simulation/static names as phenom aliases
 - `helios-v80`, `helios-u280-static`, `helios-u280`, `helios-v80-sim`, `helios-u280-sim` as distance-3 aliases

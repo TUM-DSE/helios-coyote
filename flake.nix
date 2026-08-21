@@ -326,21 +326,26 @@
         heliosHwPackages = heliosDistanceHwPackages // heliosDefaultHwPackageAliases;
 
         # One small d3 phenomenological Helios decoder built strictly as an
-        # application against QShell's exact U280 shell package. The QSH2
-        # header leaves 16 payload bytes, which is sufficient for this slice.
-        heliosQshellD3U280App = qshellLib.mkQshellAppPackage {
-          pname = "helios-d3-phenom-qshell-u280-app";
-          version = "0.1.0";
-          hwSource = mkHeliosQshellHwSource 3 "phenom";
-          board = "u280";
-          cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
-          provenance = {
-            application = "helios";
-            codeDistance = 3;
-            noiseModel = "phenom";
-            qshellRecordAbi = 2;
+        # application against each exact QShell shell package. The QSH2 header
+        # leaves 16 payload bytes, which is sufficient for this slice.
+        mkHeliosQshellD3App =
+          board:
+          qshellLib.mkQshellAppPackage {
+            pname = "helios-d3-phenom-qshell-${board}-app";
+            version = "0.1.0";
+            hwSource = mkHeliosQshellHwSource 3 "phenom";
+            inherit board;
+            cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
+            provenance = {
+              application = "helios";
+              codeDistance = 3;
+              noiseModel = "phenom";
+              qshellRecordAbi = 2;
+            };
           };
-        };
+
+        heliosQshellD3U280App = mkHeliosQshellD3App "u280";
+        heliosQshellD3V80App = mkHeliosQshellD3App "v80";
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
           helios-d3-phenom-qshell-u280-app = heliosQshellD3U280App;
@@ -348,6 +353,11 @@
           helios-d3-phenom-qshell-u280-app-routed =
             heliosQshellD3U280App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-u280-app = heliosQshellD3U280App;
+
+          helios-d3-phenom-qshell-v80-app = heliosQshellD3V80App;
+          helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
+          helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
+          helios-qshell-v80-app = heliosQshellD3V80App;
         };
 
         heliosQshellPackageApiCheck =
@@ -355,11 +365,15 @@
           assert heliosQshellD3U280App.coyoteTwoStage.kind == "app";
           assert heliosQshellD3U280App.coyoteTwoStage.board == "u280";
           assert heliosQshellD3U280App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.u280;
+          assert heliosQshellD3V80App.coyoteTwoStage.kind == "app";
+          assert heliosQshellD3V80App.coyoteTwoStage.board == "v80";
+          assert heliosQshellD3V80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
           pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
             mkdir -p "$out"
             cat > "$out/contract" <<'EOF'
             QShell QSH2 U280 shell -> Helios d3 phenom BUILD_APP
+            QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
             EOF
           '';
 
