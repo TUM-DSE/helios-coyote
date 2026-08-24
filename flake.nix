@@ -16,7 +16,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=early-timing-oracle&rev=a1e353a83485f895ec4189e295c3ef64999e68ff";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=early-timing-oracle&rev=79e8c50a38331f1d7cb97c4b58dee44c63062716";
       inputs.flake-utils.follows = "flake-utils";
       inputs.doctor-cluster-xilinx.follows = "doctor-cluster-xilinx";
     };
@@ -50,7 +50,7 @@
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
         qshellLib = qshell.lib.${system};
-        qshellRevision = "a1e353a83485f895ec4189e295c3ef64999e68ff";
+        qshellRevision = "79e8c50a38331f1d7cb97c4b58dee44c63062716";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
