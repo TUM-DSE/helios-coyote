@@ -16,7 +16,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=master&rev=28aebf0378dd4e06387a70503351b36e50e7578e";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-physical-closure&rev=b4f9a6befd8621b2a855be790339e67e1501867d";
       inputs.flake-utils.follows = "flake-utils";
       inputs.doctor-cluster-xilinx.follows = "doctor-cluster-xilinx";
     };
@@ -50,7 +50,7 @@
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
         qshellLib = qshell.lib.${system};
-        qshellRevision = "28aebf0378dd4e06387a70503351b36e50e7578e";
+        qshellRevision = "b4f9a6befd8621b2a855be790339e67e1501867d";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
