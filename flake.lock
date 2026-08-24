@@ -54,34 +54,34 @@
         ]
       },
       "locked": {
-        "lastModified": 1787568298,
-        "narHash": "sha256-gPB5BqDJlnsyUvxQizeiO6UeBSlpA0B+Ba0Mq/Z5Lz8=",
+        "lastModified": 1787576346,
+        "narHash": "sha256-LVTcddeaIlPkKe8prPhYFy+i9FzHZ/UY95wmSNgpQwY=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "a7e8e8921789255c79b26c218a10024b3d660732",
+        "rev": "23612d574174ef4db7de6b7b67ac46b83b8aa8c5",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "a7e8e8921789255c79b26c218a10024b3d660732",
+        "rev": "23612d574174ef4db7de6b7b67ac46b83b8aa8c5",
         "type": "github"
       }
     },
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1787568221,
+        "lastModified": 1787576182,
         "narHash": "sha256-bg81znNFp/reqLjIKmNMDEXg0DaoNvwcBuNzuySoAYI=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "170faa125d297207a2e7901a5c590339e0fbd5b9",
+        "rev": "bbb08a18a4e69a8be6fdec74979677fa9127e071",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "170faa125d297207a2e7901a5c590339e0fbd5b9",
+        "rev": "bbb08a18a4e69a8be6fdec74979677fa9127e071",
         "type": "github"
       }
     },
@@ -810,11 +810,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1776659114,
-        "narHash": "sha256-qapCOQmR++yZSY43dzrp3wCrkOTLpod+ONtJWBk6iKU=",
+        "lastModified": 1786936886,
+        "narHash": "sha256-8SFyOdmcG6Nsh/JzlH812lTI/v+ur06fpQhj/acNn8k=",
         "owner": "pyproject-nix",
         "repo": "build-system-pkgs",
-        "rev": "ffaa2161dd5d63e0e94591f86b54fc239660fb2e",
+        "rev": "90ffdeee1a4929b231913df067448cd9803d3e07",
         "type": "github"
       },
       "original": {
@@ -861,11 +861,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1776715674,
-        "narHash": "sha256-Gs1VnEkCkkRZxJQAC/Dhz0Jbfi22mFXChbtNg9w/Ybg=",
+        "lastModified": 1786031528,
+        "narHash": "sha256-cROiHKO3UbIKqF5FG5NikvydzlfIj4EcR1Cty9qOVt4=",
         "owner": "pyproject-nix",
         "repo": "pyproject.nix",
-        "rev": "69f57f27e52a87c54e28138a75ec741cd46663c9",
+        "rev": "1b1485546d85f6f6c7aadb10c4923dbc09633263",
         "type": "github"
       },
       "original": {
@@ -910,17 +910,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1787568565,
-        "narHash": "sha256-DJchKDT+E1m0P12ZoWVFsHG8EMly13GgkJfiXt8t0PA=",
-        "ref": "early-timing-oracle",
-        "rev": "79e8c50a38331f1d7cb97c4b58dee44c63062716",
-        "revCount": 60,
+        "lastModified": 1787576621,
+        "narHash": "sha256-Fs6oauZFFKH9dnTDEO+y99l/wxwvFrwBs5aWXoMqrNM=",
+        "ref": "master",
+        "rev": "dcc76758372e47ea51309ec030b07c556c735ff3",
+        "revCount": 64,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "early-timing-oracle",
-        "rev": "79e8c50a38331f1d7cb97c4b58dee44c63062716",
+        "ref": "master",
+        "rev": "dcc76758372e47ea51309ec030b07c556c735ff3",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
@@ -1171,6 +1171,28 @@
         "type": "github"
       }
     },
+    "treefmt-nix_3": {
+      "inputs": {
+        "nixpkgs": [
+          "qshell",
+          "xdb",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1786901030,
+        "narHash": "sha256-WSFCsDSE5ffgD2MqzkM2CYjeFiKhRF/dJUN8uedb6YE=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "27b3b12a8e6375f28ebe122f07d230ca5459bbfa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
     "tribuchet": {
       "inputs": {
         "crane": [
@@ -1213,11 +1235,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1777463177,
-        "narHash": "sha256-1PcD0+IZPQXyvmXJ1OYH+23sRc9IyOKrUUBYZonVBm8=",
+        "lastModified": 1786615403,
+        "narHash": "sha256-U++y7nM/6xiEcWI7q4fQoPZjPvRaTwkSqzBOVoEBjUE=",
         "owner": "pyproject-nix",
         "repo": "uv2nix",
-        "rev": "6c53dcf4d3f63240f57e0b0c826cb15eda61f249",
+        "rev": "4b59abb2ae1896d2a0e1abfc47fbc9bf985ea730",
         "type": "github"
       },
       "original": {
@@ -1263,20 +1285,21 @@
         ],
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix",
+        "treefmt-nix": "treefmt-nix_3",
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1784215725,
-        "narHash": "sha256-WIxPVZVeyi6rEcDiMgjwmovCsKXHIRSpZl/oJ4yuJYs=",
+        "lastModified": 1787566740,
+        "narHash": "sha256-O/NshUgIHwm9CsKuTQRwsb+xr7LkLiH9q4LI+QZToUY=",
         "owner": "taugoust",
         "repo": "xdb",
-        "rev": "2b37bb4c592906a972a21de91b50d08c0c736b2e",
+        "rev": "810f97d45525edfec34272939e947abb46baf640",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
         "repo": "xdb",
-        "rev": "2b37bb4c592906a972a21de91b50d08c0c736b2e",
+        "rev": "810f97d45525edfec34272939e947abb46baf640",
         "type": "github"
       }
     },
