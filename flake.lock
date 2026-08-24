@@ -40,7 +40,10 @@
     },
     "coyote-nix_2": {
       "inputs": {
-        "coyote": "coyote_2",
+        "coyote": [
+          "qshell",
+          "coyote"
+        ],
         "flake-utils": [
           "qshell",
           "flake-utils"
@@ -51,34 +54,34 @@
         ]
       },
       "locked": {
-        "lastModified": 1787224499,
-        "narHash": "sha256-r4biTvStw548BdVQ21iUpUyH/PwYcjzjui/rNb4XbVE=",
+        "lastModified": 1787568298,
+        "narHash": "sha256-gPB5BqDJlnsyUvxQizeiO6UeBSlpA0B+Ba0Mq/Z5Lz8=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "20cba063cb31a92fabc31b81391bd9504a97d733",
+        "rev": "a7e8e8921789255c79b26c218a10024b3d660732",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "20cba063cb31a92fabc31b81391bd9504a97d733",
+        "rev": "a7e8e8921789255c79b26c218a10024b3d660732",
         "type": "github"
       }
     },
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1785511077,
-        "narHash": "sha256-uYbtCyoqjaBYSnwinkYp6h3u+jYWJEZXBWt39gj4BjU=",
+        "lastModified": 1787568221,
+        "narHash": "sha256-bg81znNFp/reqLjIKmNMDEXg0DaoNvwcBuNzuySoAYI=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "99abf1c724482489ae21350a5adfedf780e0fd19",
+        "rev": "170faa125d297207a2e7901a5c590339e0fbd5b9",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "99abf1c724482489ae21350a5adfedf780e0fd19",
+        "rev": "170faa125d297207a2e7901a5c590339e0fbd5b9",
         "type": "github"
       }
     },
@@ -894,11 +897,7 @@
     },
     "qshell": {
       "inputs": {
-        "coyote": [
-          "qshell",
-          "coyote-nix",
-          "coyote"
-        ],
+        "coyote": "coyote_2",
         "coyote-nix": "coyote-nix_2",
         "doctor-cluster-xilinx": [
           "doctor-cluster-xilinx"
@@ -911,17 +910,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1787224939,
-        "narHash": "sha256-posE/kPnSiXEwiG/2Y1OMt0jZwIXHbmHwF9a9JP4v2k=",
-        "ref": "master",
-        "rev": "28aebf0378dd4e06387a70503351b36e50e7578e",
-        "revCount": 57,
+        "lastModified": 1787568565,
+        "narHash": "sha256-DJchKDT+E1m0P12ZoWVFsHG8EMly13GgkJfiXt8t0PA=",
+        "ref": "early-timing-oracle",
+        "rev": "79e8c50a38331f1d7cb97c4b58dee44c63062716",
+        "revCount": 60,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "master",
-        "rev": "28aebf0378dd4e06387a70503351b36e50e7578e",
+        "ref": "early-timing-oracle",
+        "rev": "79e8c50a38331f1d7cb97c4b58dee44c63062716",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
