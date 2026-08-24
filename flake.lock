@@ -54,34 +54,34 @@
         ]
       },
       "locked": {
-        "lastModified": 1787224499,
-        "narHash": "sha256-r4biTvStw548BdVQ21iUpUyH/PwYcjzjui/rNb4XbVE=",
+        "lastModified": 1787567493,
+        "narHash": "sha256-9MTSamTgHcUSs843yX56UaBMmp3Ejqr34eqntVY0Lls=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "20cba063cb31a92fabc31b81391bd9504a97d733",
+        "rev": "3bbce83ffe3e1b26f1d9020c9b6896a452dca002",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "20cba063cb31a92fabc31b81391bd9504a97d733",
+        "rev": "3bbce83ffe3e1b26f1d9020c9b6896a452dca002",
         "type": "github"
       }
     },
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1787562666,
-        "narHash": "sha256-xhoOUG1G9UPP8AT1qmoPNwIaKNNpMB3sXOlsMLlITcw=",
+        "lastModified": 1787567197,
+        "narHash": "sha256-Z9Kseo5hZFAaz3Bylbr0NKbuSo0p6Dfwq528xbUMH/Y=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "025fd33e1a17f5b24e18899542c13ff5a73060df",
+        "rev": "3611e7319cf804fa6ec073dd0e89ec0fb22df246",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "025fd33e1a17f5b24e18899542c13ff5a73060df",
+        "rev": "3611e7319cf804fa6ec073dd0e89ec0fb22df246",
         "type": "github"
       }
     },
@@ -910,17 +910,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1787563386,
-        "narHash": "sha256-IKztKOwXZCQLi7RrBPrURBKUnel6Rupgwb0aldITQ9g=",
-        "ref": "v80-physical-closure",
-        "rev": "b4f9a6befd8621b2a855be790339e67e1501867d",
-        "revCount": 58,
+        "lastModified": 1787567949,
+        "narHash": "sha256-CJKOY1TrGTAuHk9KKwaCKns2P5Nold61rZ5pxECOqi8=",
+        "ref": "early-timing-oracle",
+        "rev": "a1e353a83485f895ec4189e295c3ef64999e68ff",
+        "revCount": 59,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "v80-physical-closure",
-        "rev": "b4f9a6befd8621b2a855be790339e67e1501867d",
+        "ref": "early-timing-oracle",
+        "rev": "a1e353a83485f895ec4189e295c3ef64999e68ff",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
