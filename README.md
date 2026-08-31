@@ -47,30 +47,36 @@ nix run .#vivado -- -version
 
 ## QShell Migration
 
-The `qshell-migration` branch preserves every standalone Helios package and adds
-one QShell vFPGA application slice. Deploy QShell once, then build Helios
-separately:
+The `qshell-migration` branch preserves every standalone Helios package. U280
+uses the accepted aggregate QShell flow, while V80 retains its separate
+application package:
 
 ```bash
-# In the QShell repository, select the target board:
-nix build -L .#qshell-u280-shell -o result-u280-shell
-nix build -L .#qshell-v80-shell -o result-v80-shell
+# U280: imported static + QShell/Aurora + Helios, implemented together.
+nix build -L .#helios-d3-phenom-qshell-u280-integrated \
+  -o result-helios-u280-integrated --keep-failed
 
-# In this repository; either app build may start concurrently with its shell:
-nix build -L .#helios-d3-phenom-qshell-u280-app -o result-helios-u280-app
+# V80: build QShell once, then route Helios as an application.
+# Run the first command in the QShell repository.
+nix build -L .#qshell-v80-shell -o result-v80-shell
 nix build -L .#helios-d3-phenom-qshell-v80-app -o result-helios-v80-app
 
 # Short aliases:
-nix build -L .#helios-qshell-u280-app
+nix build -L .#helios-qshell-u280-integrated
 nix build -L .#helios-qshell-v80-app
 ```
 
-Each Helios output is a `BUILD_APP=1` package against the exact same-board
-shell exported by QShell `master` revision
-`28aebf0378dd4e06387a70503351b36e50e7578e`; it does not build or contain a
-replacement shell. Nix deduplicates the shared shell dependency and routes the
-application once that exact shell checkpoint is available. Helios has no
-co-processor dependency.
+The U280 target pins QShell `u280-narrow-retry`
+`c4179da5303db1007a6c5ecdc69b8e51c70b1f14`, Coyote
+`6b9b0ae2b2928d9d0c9afce4313fcec3f128b705`, and coyote-nix
+`e5903283e89e0bff63be0cbc42788e94c8a7b758`. It imports Coyote's routed static
+checkpoint, synthesizes QShell/Aurora and Helios config 0, links all three
+layers before one implementation pass, and packages the aggregate routed
+checkpoint with final PR disabled. The result is a deployable full `.bit`/`.ltx`
+image, not a separately routed application partial.
+
+V80 remains a `BUILD_APP=1` package against the exact QShell shell from the same
+QShell revision. Helios has no co-processor dependency.
 
 The application supports the d3 phenomenological decoder in one QSH2
 request/response beat. Its adapter validates and removes the 48-byte ABI-2
@@ -88,8 +94,8 @@ nix run .#helios-host -- --qshell \
   --input-hex 01020304 --verbose
 ```
 
-Do not use the standalone full-image deployment commands for this application;
-the compatible QShell shell must already be resident.
+Do not treat the U280 integrated image as a runtime application replacement.
+The V80 application still requires its compatible QShell shell to be resident.
 
 Or directly:
 
@@ -145,7 +151,8 @@ Exposed command-style tools include:
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`; pass `--distance <d>` for larger designs)
 - `helios-d<d>-phenom-v80` / `helios-d<d>-phenom-v80-sim` and `helios-d<d>-circuit-v80` / `helios-d<d>-circuit-v80-sim` (e.g. `nix build .#helios-d7-circuit-v80`)
-- `helios-d3-phenom-qshell-u280-app` / `helios-d3-phenom-qshell-v80-app` (`helios-qshell-<board>-app` aliases) for QSH2 application-only builds; `*-app-synth` and `*-app-routed` expose durable intermediate roots
+- `helios-d3-phenom-qshell-u280-integrated` (`helios-qshell-u280-integrated` alias) for the imported-static aggregate QShell/Aurora/Helios full image
+- `helios-d3-phenom-qshell-v80-app` (`helios-qshell-v80-app` alias) for the QSH2 V80 application-only build; `*-app-synth` and `*-app-routed` expose durable intermediate roots
 - `helios-d<d>-phenom-u280-static` / `helios-d<d>-phenom-u280` / `helios-d<d>-phenom-u280-sim` and matching `helios-d<d>-circuit-u280*` packages
 - `helios-d<d>-v80`, `helios-d<d>-u280`, and related simulation/static names as phenom aliases
 - `helios-v80`, `helios-u280-static`, `helios-u280`, `helios-v80-sim`, `helios-u280-sim` as distance-3 aliases

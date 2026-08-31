@@ -16,10 +16,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=master&rev=dcc76758372e47ea51309ec030b07c556c735ff3";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-narrow-retry&rev=c4179da5303db1007a6c5ecdc69b8e51c70b1f14";
       inputs.flake-utils.follows = "flake-utils";
       inputs.doctor-cluster-xilinx.follows = "doctor-cluster-xilinx";
     };
+    qshell-coyote.follows = "qshell/coyote";
+    qshell-coyote-nix.follows = "qshell/coyote-nix";
     pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
     doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git";
     xdb.url = "github:taugoust/xdb";
@@ -49,14 +51,23 @@
         lib = pkgs.lib;
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
+        qshellCoyoteRoot = inputs.qshell-coyote;
+        qshellCoyoteNix = inputs.qshell-coyote-nix;
         qshellLib = qshell.lib.${system};
-        qshellRevision = "dcc76758372e47ea51309ec030b07c556c735ff3";
+        qshellRevision = "c4179da5303db1007a6c5ecdc69b8e51c70b1f14";
+        qshellCoyoteRevision = "6b9b0ae2b2928d9d0c9afce4313fcec3f128b705";
+        qshellCoyoteNixRevision = "e5903283e89e0bff63be0cbc42788e94c8a7b758";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
 
         tools = coyoteNix.lib.mkTools {
           inherit pkgs coyoteRoot xilinxShareRoot;
+          platforms = linuxSystems;
+        };
+        qshellTools = qshellCoyoteNix.lib.mkTools {
+          inherit pkgs xilinxShareRoot;
+          coyoteRoot = qshellCoyoteRoot;
           platforms = linuxSystems;
         };
         mkApp = coyoteNix.lib.mkApp;
@@ -174,6 +185,24 @@
             # exactly as it does for the standalone single-directory app.
             cp -r ${generatedSource}/src/hdl/helios/. "$out/src/qshell/hdl/"
             cp -r ${qshellLib.qshellAbiSource}/src/abi/hdl/. "$out/src/qshell/hdl/"
+          '';
+
+        mkHeliosQshellIntegratedHwSource =
+          d: noiseModel:
+          let
+            dStr = toString d;
+            applicationSource = mkHeliosQshellHwSource d noiseModel;
+          in
+          pkgs.runCommand "helios-qshell-${noiseModel}-integrated-hw-src-d${dStr}" { } ''
+            mkdir -p "$out"
+            cp -r ${qshellLib.qshellShellHwSource}/. "$out/"
+            chmod -R u+w "$out"
+
+            # The aggregate U280 flow links this Helios application with the
+            # imported static layer and resident QShell before one route pass.
+            rm -rf "$out/src/app/service"
+            mkdir -p "$out/src/app/helios"
+            cp -r ${applicationSource}/src/qshell/. "$out/src/app/helios/"
           '';
 
         heliosHost = pkgs.stdenv.mkDerivation {
@@ -325,34 +354,52 @@
 
         heliosHwPackages = heliosDistanceHwPackages // heliosDefaultHwPackageAliases;
 
-        # One small d3 phenomenological Helios decoder built strictly as an
-        # application against each exact QShell shell package. The QSH2 header
-        # leaves 16 payload bytes, which is sufficient for this slice.
-        mkHeliosQshellD3App =
-          board:
-          qshellLib.mkQshellAppPackage {
-            pname = "helios-d3-phenom-qshell-${board}-app";
-            version = "0.1.0";
-            hwSource = mkHeliosQshellHwSource 3 "phenom";
-            inherit board;
-            cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
-            provenance = {
-              application = "helios";
-              codeDistance = 3;
-              noiseModel = "phenom";
-              qshellRecordAbi = 2;
-            };
+        # V80 retains the separately implemented application flow. U280 uses
+        # the accepted aggregate imported-static flow below instead of nested
+        # application reimplementation.
+        heliosQshellD3V80App = qshellLib.mkQshellAppPackage {
+          pname = "helios-d3-phenom-qshell-v80-app";
+          version = "0.1.0";
+          hwSource = mkHeliosQshellHwSource 3 "phenom";
+          board = "v80";
+          cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
+          provenance = {
+            application = "helios";
+            codeDistance = 3;
+            noiseModel = "phenom";
+            qshellRecordAbi = 2;
           };
+        };
 
-        heliosQshellD3U280App = mkHeliosQshellD3App "u280";
-        heliosQshellD3V80App = mkHeliosQshellD3App "v80";
+        heliosQshellD3U280IntegratedPackages = qshellCoyoteNix.lib.mkCoyoteBoardPackages {
+          inherit pkgs xilinxShareRoot;
+          tools = qshellTools;
+          coyoteRoot = qshellCoyoteRoot;
+          xilinxShell = doctor.xilinxShell;
+          hwSource = mkHeliosQshellIntegratedHwSource 3 "phenom";
+          pnamePrefix = "helios-d3-phenom-qshell-u280-integrated";
+          projectName = "qshell-fpga";
+          boards.u280 = qshellLib.boards.u280 // {
+            staticSynthPname = "helios-d3-phenom-qshell-u280-integrated-static-synth";
+            staticRoutedPname = "helios-d3-phenom-qshell-u280-integrated-static-routed";
+            staticPname = "helios-d3-phenom-qshell-u280-integrated-static";
+            synthPname = "helios-d3-phenom-qshell-u280-integrated-synth";
+            routedPname = "helios-d3-phenom-qshell-u280-integrated-routed";
+            finalPname = "helios-d3-phenom-qshell-u280-integrated";
+            staticCheckpointDirectory = "${qshellCoyoteRoot}/hw/checkpoints";
+            skipIntermediateRouteCheckpoints = true;
+            finalEnablePr = false;
+            appCmakeFlags = [
+              "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
+            ];
+          };
+        };
+        heliosQshellD3U280Integrated =
+          heliosQshellD3U280IntegratedPackages.helios-d3-phenom-qshell-u280-integrated;
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
-          helios-d3-phenom-qshell-u280-app = heliosQshellD3U280App;
-          helios-d3-phenom-qshell-u280-app-synth = heliosQshellD3U280App.passthru.coyoteTwoStage.stages.synth;
-          helios-d3-phenom-qshell-u280-app-routed =
-            heliosQshellD3U280App.passthru.coyoteTwoStage.stages.routed;
-          helios-qshell-u280-app = heliosQshellD3U280App;
+          helios-d3-phenom-qshell-u280-integrated = heliosQshellD3U280Integrated;
+          helios-qshell-u280-integrated = heliosQshellD3U280Integrated;
 
           helios-d3-phenom-qshell-v80-app = heliosQshellD3V80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
@@ -360,19 +407,44 @@
           helios-qshell-v80-app = heliosQshellD3V80App;
         };
 
+        heliosQshellIntegratedBuildPhaseRaw = heliosQshellD3U280Integrated.buildPhase;
+        heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellIntegratedBuildPhaseRaw;
+        heliosQshellIntegratedBuildContext = builtins.attrNames (
+          builtins.getContext heliosQshellIntegratedBuildPhaseRaw
+        );
+        integratedContextHas =
+          needle: lib.any (path: lib.hasInfix needle path) heliosQshellIntegratedBuildContext;
+
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
-          assert heliosQshellD3U280App.coyoteTwoStage.kind == "app";
-          assert heliosQshellD3U280App.coyoteTwoStage.board == "u280";
-          assert heliosQshellD3U280App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.u280;
+          assert qshellCoyoteRoot.rev == qshellCoyoteRevision;
+          assert qshellCoyoteNix.rev == qshellCoyoteNixRevision;
+          assert heliosQshellD3U280Integrated.pname == "helios-d3-phenom-qshell-u280-integrated";
+          assert lib.hasInfix ''expected_en_pr="0"'' heliosQshellIntegratedBuildPhase;
+          assert lib.hasInfix ''"-DBUILD_APP:STRING=0"'' heliosQshellIntegratedBuildPhase;
+          assert lib.hasInfix ''"-DBUILD_STATIC:STRING=0"'' heliosQshellIntegratedBuildPhase;
+          assert lib.hasInfix ''"-DBUILD_SHELL:STRING=1"'' heliosQshellIntegratedBuildPhase;
+          assert lib.hasInfix "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
+            heliosQshellIntegratedBuildPhase;
+          assert lib.hasInfix "bitstreams/cyt_top.bit" heliosQshellIntegratedBuildPhase;
+          assert lib.hasInfix "bitstreams/cyt_top.ltx" heliosQshellIntegratedBuildPhase;
+          assert !lib.hasInfix "vfpga_c0_0.bin" heliosQshellIntegratedBuildPhase;
+          assert !lib.hasInfix ''"-DBUILD_APP:STRING=1"'' heliosQshellIntegratedBuildPhase;
+          assert integratedContextHas "-helios-d3-phenom-qshell-u280-integrated-static.drv";
+          assert integratedContextHas "-helios-d3-phenom-qshell-u280-integrated-routed-0.1.0.drv";
           assert heliosQshellD3V80App.coyoteTwoStage.kind == "app";
           assert heliosQshellD3V80App.coyoteTwoStage.board == "v80";
           assert heliosQshellD3V80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
           pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
+            jq -e --arg rev ${qshellCoyoteRevision} \
+              'any(.nodes[]; .locked.rev? == $rev)' ${./flake.lock} >/dev/null
+            jq -e --arg rev ${qshellCoyoteNixRevision} \
+              'any(.nodes[]; .locked.rev? == $rev)' ${./flake.lock} >/dev/null
+            jq -e 'all(.nodes[]; (.locked.type? // "") != "path")' ${./flake.lock} >/dev/null
             mkdir -p "$out"
             cat > "$out/contract" <<'EOF'
-            QShell QSH2 U280 shell -> Helios d3 phenom BUILD_APP
+            QShell QSH2 U280 imported static + resident service + Helios aggregate route -> full image
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
             EOF
           '';
@@ -380,6 +452,7 @@
         heliosQshellSourceContractCheck =
           let
             qshellSource = mkHeliosQshellHwSource 3 "phenom";
+            integratedSource = mkHeliosQshellIntegratedHwSource 3 "phenom";
             standaloneSource = mkHeliosHwSource 3 "phenom";
           in
           pkgs.runCommand "helios-qshell-source-contract" { nativeBuildInputs = [ pkgs.verible ]; } ''
@@ -394,6 +467,14 @@
             test -f ${qshellSource}/src/qshell/vfpga_top.svh
             test ! -e ${standaloneSource}/src/qshell
             test ! -e ${standaloneSource}/src/abi
+
+            grep -F 'register_dynamic_service(' ${integratedSource}/CMakeLists.txt >/dev/null
+            grep -F 'QSHELL_APPLICATION_SOURCE_DIRS' ${integratedSource}/CMakeLists.txt >/dev/null
+            test ! -e ${integratedSource}/src/app/service
+            test -f ${integratedSource}/src/app/helios/vfpga_top.svh
+            test -f ${integratedSource}/src/app/helios/hdl/helios_qshell_wrapper.sv
+            test -f ${integratedSource}/src/app/helios/hdl/helios_coyote_wrapper.sv
+            test -f ${integratedSource}/src/app/helios/hdl/qshell_abi_generated.svh
 
             grep -F 'set(HELIOS_APP_SOURCES "src/qshell")' \
               ${qshellSource}/CMakeLists.txt >/dev/null

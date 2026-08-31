@@ -54,34 +54,34 @@
         ]
       },
       "locked": {
-        "lastModified": 1787576346,
-        "narHash": "sha256-LVTcddeaIlPkKe8prPhYFy+i9FzHZ/UY95wmSNgpQwY=",
+        "lastModified": 1788176668,
+        "narHash": "sha256-qtuNdd3Y76sqBBOVv+EamvnpX5y2+hdNs25aJS2hQcM=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "23612d574174ef4db7de6b7b67ac46b83b8aa8c5",
+        "rev": "e5903283e89e0bff63be0cbc42788e94c8a7b758",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
+        "ref": "u280-static-checkpoint-reuse",
         "repo": "coyote-nix",
-        "rev": "23612d574174ef4db7de6b7b67ac46b83b8aa8c5",
         "type": "github"
       }
     },
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1787576182,
-        "narHash": "sha256-bg81znNFp/reqLjIKmNMDEXg0DaoNvwcBuNzuySoAYI=",
+        "lastModified": 1788167858,
+        "narHash": "sha256-gcI8O8zDu4JRiBBZ1PZaDYFjboDF5noAwID4CbekpHY=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "bbb08a18a4e69a8be6fdec74979677fa9127e071",
+        "rev": "6b9b0ae2b2928d9d0c9afce4313fcec3f128b705",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
+        "ref": "u280-narrow-retry",
         "repo": "Coyote",
-        "rev": "bbb08a18a4e69a8be6fdec74979677fa9127e071",
         "type": "github"
       }
     },
@@ -910,17 +910,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1787576621,
-        "narHash": "sha256-Fs6oauZFFKH9dnTDEO+y99l/wxwvFrwBs5aWXoMqrNM=",
-        "ref": "master",
-        "rev": "dcc76758372e47ea51309ec030b07c556c735ff3",
-        "revCount": 64,
+        "lastModified": 1788176760,
+        "narHash": "sha256-ZtaejI3/AY5pSXmU7G0Pg8HEk5T7xNZVFSu663Br5UY=",
+        "ref": "u280-narrow-retry",
+        "rev": "c4179da5303db1007a6c5ecdc69b8e51c70b1f14",
+        "revCount": 118,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "master",
-        "rev": "dcc76758372e47ea51309ec030b07c556c735ff3",
+        "ref": "u280-narrow-retry",
+        "rev": "c4179da5303db1007a6c5ecdc69b8e51c70b1f14",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
@@ -957,6 +957,14 @@
         "nixpkgs": "nixpkgs_2",
         "pycoyote": "pycoyote",
         "qshell": "qshell",
+        "qshell-coyote": [
+          "qshell",
+          "coyote"
+        ],
+        "qshell-coyote-nix": [
+          "qshell",
+          "coyote-nix"
+        ],
         "xdb": "xdb_2"
       }
     },
@@ -1289,17 +1297,17 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1787566740,
-        "narHash": "sha256-O/NshUgIHwm9CsKuTQRwsb+xr7LkLiH9q4LI+QZToUY=",
+        "lastModified": 1787755865,
+        "narHash": "sha256-8N4xyiYBc732eHQ3daE+mhxvYyR1qItmGORrg/tfcAI=",
         "owner": "taugoust",
         "repo": "xdb",
-        "rev": "810f97d45525edfec34272939e947abb46baf640",
+        "rev": "70903c1fbbab8eabd53f8f52d342af3caa552b71",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
+        "ref": "resident-service-simulation-control",
         "repo": "xdb",
-        "rev": "810f97d45525edfec34272939e947abb46baf640",
         "type": "github"
       }
     },
