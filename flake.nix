@@ -15,6 +15,14 @@
       ref = "master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    deployment-coyote = {
+      url = "git+ssh://git@github.com/taugoust/Coyote.git?ref=linux-7-driver-compat&rev=0e4e5ae66f42f53436d9b31f56d0704ccab9dbfb";
+      flake = false;
+    };
+    deployment-coyote-nix = {
+      url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git?ref=multifunction-endpoint-reset&rev=61e60fd8517c52dfcbcba1a01d34b73101eeb234";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     qshell = {
       url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-narrow-retry&rev=c4179da5303db1007a6c5ecdc69b8e51c70b1f14";
       inputs.flake-utils.follows = "flake-utils";
@@ -51,6 +59,8 @@
         lib = pkgs.lib;
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
+        deploymentCoyoteRoot = inputs.deployment-coyote;
+        deploymentCoyoteNix = inputs.deployment-coyote-nix;
         qshellCoyoteRoot = inputs.qshell-coyote;
         qshellCoyoteNix = inputs.qshell-coyote-nix;
         qshellLib = qshell.lib.${system};
@@ -58,11 +68,18 @@
         qshellCoyoteRevision = "6b9b0ae2b2928d9d0c9afce4313fcec3f128b705";
         qshellCoyoteNixRevision = "e5903283e89e0bff63be0cbc42788e94c8a7b758";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
+        driverPkgs =
+          doctorClusterXilinx.inputs.doctor-cluster-config.inputs.nixpkgs.legacyPackages.${system};
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
 
         tools = coyoteNix.lib.mkTools {
           inherit pkgs coyoteRoot xilinxShareRoot;
+          platforms = linuxSystems;
+        };
+        deploymentTools = deploymentCoyoteNix.lib.mkTools {
+          inherit pkgs xilinxShareRoot;
+          coyoteRoot = deploymentCoyoteRoot;
           platforms = linuxSystems;
         };
         qshellTools = qshellCoyoteNix.lib.mkTools {
@@ -523,8 +540,10 @@
             '';
 
         coyoteDriverPackages = lib.optionalAttrs isX86_64 (
-          coyoteNix.lib.mkCoyoteDriverPackages {
-            inherit pkgs coyoteRoot driverKernels;
+          deploymentCoyoteNix.lib.mkCoyoteDriverPackages {
+            pkgs = driverPkgs;
+            inherit driverKernels;
+            coyoteRoot = deploymentCoyoteRoot;
             inherit (doctor) targetPlatforms;
           }
         );
@@ -581,13 +600,10 @@
 
         mkXilinxDevShell =
           board:
-          coyoteNix.lib.mkCoyoteDevShell {
-            inherit
-              pkgs
-              tools
-              coyoteRoot
-              board
-              ;
+          deploymentCoyoteNix.lib.mkCoyoteDevShell {
+            inherit pkgs board;
+            tools = deploymentTools;
+            coyoteRoot = deploymentCoyoteRoot;
             withXilinx = true;
             packages = [ (mkXdbWrapper board.simXilinxVersion) ];
             sim = {
@@ -604,17 +620,19 @@
       in
       {
         devShells = {
-          default = coyoteNix.lib.mkCoyoteDevShell {
-            inherit pkgs tools coyoteRoot;
+          default = deploymentCoyoteNix.lib.mkCoyoteDevShell {
+            inherit pkgs;
+            tools = deploymentTools;
+            coyoteRoot = deploymentCoyoteRoot;
             packages = [
-              tools.checkXilinxEnv
-              tools.program-cli
-              tools.deploy-hw
-              tools.unload-driver
-              tools.hot-reset
-              tools.insert-driver
-              tools.set-hugepages
-              tools.gen-verible-filelist
+              deploymentTools.checkXilinxEnv
+              deploymentTools.program-cli
+              deploymentTools.deploy-hw
+              deploymentTools.unload-driver
+              deploymentTools.hot-reset
+              deploymentTools.insert-driver
+              deploymentTools.set-hugepages
+              deploymentTools.gen-verible-filelist
               xdbPackage
             ];
             shellHook = heliosCompileCommandsHook;
@@ -640,12 +658,12 @@
         // coyoteDriverPackages;
 
         apps = {
-          program-cli = mkApp tools.program-cli "program-cli";
-          deploy-hw = mkApp tools.deploy-hw "deploy-hw";
-          unload-driver = mkApp tools.unload-driver "unload-driver";
-          hot-reset = mkApp tools.hot-reset "hot-reset";
-          insert-driver = mkApp tools.insert-driver "insert-driver";
-          set-hugepages = mkApp tools.set-hugepages "set-hugepages";
+          program-cli = mkApp deploymentTools.program-cli "program-cli";
+          deploy-hw = mkApp deploymentTools.deploy-hw "deploy-hw";
+          unload-driver = mkApp deploymentTools.unload-driver "unload-driver";
+          hot-reset = mkApp deploymentTools.hot-reset "hot-reset";
+          insert-driver = mkApp deploymentTools.insert-driver "insert-driver";
+          set-hugepages = mkApp deploymentTools.set-hugepages "set-hugepages";
           vivado = mkApp tools.vivado "vivado";
           hw_server = mkApp tools.hw_server "hw_server";
           vitis_hls = mkApp tools.vitis_hls "vitis_hls";
