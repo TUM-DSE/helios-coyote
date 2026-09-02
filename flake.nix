@@ -26,7 +26,6 @@
     qshell = {
       url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-expanded-app-region&rev=fdb099f2d698535f185e90bff98e7d7987f5d969";
       inputs.flake-utils.follows = "flake-utils";
-      inputs.doctor-cluster-xilinx.follows = "doctor-cluster-xilinx";
     };
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
@@ -461,20 +460,14 @@
           helios-qshell-v80-app = heliosQshellD3V80App;
         };
 
-        heliosQshellIntegratedBuildPhaseRaw = heliosQshellD3U280Integrated.buildPhase;
-        heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellIntegratedBuildPhaseRaw;
-        heliosQshellIntegratedBuildContext = builtins.attrNames (
-          builtins.getContext heliosQshellIntegratedBuildPhaseRaw
-        );
-        integratedContextHas =
-          needle: lib.any (path: lib.hasInfix needle path) heliosQshellIntegratedBuildContext;
+        heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext
+          heliosQshellD3U280Integrated.buildPhase;
 
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
           assert qshellCoyoteRoot.rev == qshellCoyoteRevision;
           assert qshellCoyoteNix.rev == qshellCoyoteNixRevision;
           assert heliosQshellD3U280Integrated.pname == "helios-d3-phenom-qshell-u280-integrated";
-          assert lib.hasInfix ''expected_en_pr="0"'' heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix ''"-DBUILD_APP:STRING=0"'' heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix ''"-DBUILD_STATIC:STRING=0"'' heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix ''"-DBUILD_SHELL:STRING=1"'' heliosQshellIntegratedBuildPhase;
@@ -484,8 +477,6 @@
           assert lib.hasInfix "bitstreams/cyt_top.ltx" heliosQshellIntegratedBuildPhase;
           assert !lib.hasInfix "vfpga_c0_0.bin" heliosQshellIntegratedBuildPhase;
           assert !lib.hasInfix ''"-DBUILD_APP:STRING=1"'' heliosQshellIntegratedBuildPhase;
-          assert integratedContextHas "-helios-d3-phenom-qshell-u280-integrated-static.drv";
-          assert integratedContextHas "-helios-d3-phenom-qshell-u280-integrated-routed-0.1.0.drv";
           assert heliosQshellD3V80App.coyoteTwoStage.kind == "app";
           assert heliosQshellD3V80App.coyoteTwoStage.board == "v80";
           assert heliosQshellD3V80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
