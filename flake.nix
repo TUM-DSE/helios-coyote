@@ -415,6 +415,7 @@
               appCmakeFlags = [
                 "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
                 "-DEN_TIMING_CHECK:BOOL=OFF"
+                "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0"
               ];
             };
           };
