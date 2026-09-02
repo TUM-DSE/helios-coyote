@@ -40,10 +40,25 @@ localparam int MEASUREMENT_BYTES_PER_ROUND =
     (GRID_WIDTH_X * GRID_WIDTH_Z + 7) / 8;
 localparam int MAX_REQUEST_BYTES =
     2 + (GRID_WIDTH_U + 1) * MEASUREMENT_BYTES_PER_ROUND;
-localparam int CORRECTION_BITS_PER_ROUND =
+localparam int BASE_CORRECTION_BITS_PER_ROUND =
     (GRID_WIDTH_X - 1) * GRID_WIDTH_Z +
     ((GRID_WIDTH_X - 1) * GRID_WIDTH_Z + 1) +
     GRID_WIDTH_X * GRID_WIDTH_Z;
+localparam int CIRCUIT_DIAG_NS_BITS_PER_ROUND =
+    (GRID_WIDTH_X - 2) * GRID_WIDTH_Z;
+localparam int CIRCUIT_DIAG_EW_BITS_PER_ROUND =
+    (GRID_WIDTH_X - 2) * GRID_WIDTH_Z - 1;
+localparam int CIRCUIT_DIAG_HOOK_BITS_PER_ROUND =
+    GRID_WIDTH_U > 3 ? GRID_WIDTH_U - 1 : 0;
+`ifdef HELIOS_NOISE_MODEL_CIRCUIT
+localparam int CORRECTION_BITS_PER_ROUND =
+    BASE_CORRECTION_BITS_PER_ROUND +
+    CIRCUIT_DIAG_NS_BITS_PER_ROUND +
+    CIRCUIT_DIAG_EW_BITS_PER_ROUND +
+    CIRCUIT_DIAG_HOOK_BITS_PER_ROUND;
+`else
+localparam int CORRECTION_BITS_PER_ROUND = BASE_CORRECTION_BITS_PER_ROUND;
+`endif
 localparam int CORRECTION_BYTES_PER_ROUND =
     (CORRECTION_BITS_PER_ROUND + 7) / 8;
 localparam int MAX_RESPONSE_BYTES =
@@ -71,7 +86,8 @@ typedef enum logic [2:0] {
     ST_SUBMIT,
     ST_WAIT_RESPONSE,
     ST_EMIT,
-    ST_DISCARD
+    ST_DISCARD,
+    ST_DISCARD_RESPONSE
 } state_t;
 
 state_t state;
@@ -95,6 +111,7 @@ logic [HEADER_BITS-1:0] correction_header;
 logic [31:0] first_payload_bytes;
 logic [BEAT_BYTE_COUNT_W-1:0] native_response_bytes;
 logic [RESPONSE_ACCUM_W-1:0] response_next_count;
+logic native_response_shape_valid;
 
 function automatic logic [AXIS_KEEP_W-1:0] keep_for_bytes(input logic [31:0] bytes);
     logic [AXIS_KEEP_W:0] shifted;
@@ -165,6 +182,11 @@ always_comb begin
     native_response_bytes = count_keep(helios_axis_out.tkeep);
     response_next_count = RESPONSE_ACCUM_W'(response_count) +
         RESPONSE_ACCUM_W'(native_response_bytes);
+    native_response_shape_valid =
+        native_response_bytes != 0 &&
+        helios_axis_out.tkeep == keep_for_bytes(32'(native_response_bytes)) &&
+        (helios_axis_out.tlast ||
+            native_response_bytes == BEAT_BYTE_COUNT_W'(AXIS_KEEP_W));
 
     correction_header = request_header;
     correction_header[QSHELL_RECORD_CLASS_LSB +: QSHELL_RECORD_CLASS_W] =
@@ -204,8 +226,11 @@ always_comb begin
         };
     end
 
-    helios_axis_out.tready = state == ST_WAIT_RESPONSE &&
-        response_next_count <= RESPONSE_ACCUM_W'(MAX_RESPONSE_BYTES);
+    // Always retire malformed or over-bound native responses. The valid
+    // prefix is discarded rather than allowing a bad producer to overrun the
+    // bounded beat array or permanently wedge the application stream.
+    helios_axis_out.tready =
+        state == ST_WAIT_RESPONSE || state == ST_DISCARD_RESPONSE;
 
     axis_out.tdata = '0;
     axis_out.tkeep = '0;
@@ -322,17 +347,35 @@ always_ff @(posedge aclk) begin
 
             ST_WAIT_RESPONSE: begin
                 if (native_response_fire) begin
-                    response_beats[response_capture_beat] <= helios_axis_out.tdata;
-                    response_count <= RESPONSE_COUNT_W'(response_next_count);
-                    if (helios_axis_out.tlast) begin
-                        response_emit_remaining <=
-                            RESPONSE_COUNT_W'(response_next_count);
-                        output_beat <= '0;
-                        state <= ST_EMIT;
+                    if (!native_response_shape_valid ||
+                        response_next_count >
+                            RESPONSE_ACCUM_W'(MAX_RESPONSE_BYTES)) begin
+                        header_valid <= 1'b0;
+                        response_count <= '0;
+                        response_emit_remaining <= '0;
+                        response_capture_beat <= '0;
+                        state <= helios_axis_out.tlast ?
+                            ST_FIRST : ST_DISCARD_RESPONSE;
                     end else begin
-                        response_capture_beat <= response_capture_beat + 1'b1;
+                        response_beats[response_capture_beat] <=
+                            helios_axis_out.tdata;
+                        response_count <= RESPONSE_COUNT_W'(response_next_count);
+                        if (helios_axis_out.tlast) begin
+                            response_emit_remaining <=
+                                RESPONSE_COUNT_W'(response_next_count);
+                            output_beat <= '0;
+                            state <= ST_EMIT;
+                        end else begin
+                            response_capture_beat <=
+                                response_capture_beat + 1'b1;
+                        end
                     end
                 end
+            end
+
+            ST_DISCARD_RESPONSE: begin
+                if (native_response_fire && helios_axis_out.tlast)
+                    state <= ST_FIRST;
             end
 
             ST_EMIT: begin

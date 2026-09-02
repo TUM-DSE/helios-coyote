@@ -538,9 +538,35 @@
             touch "$out"
           '';
 
+        heliosCoyoteWrapperTest =
+          pkgs.runCommand "helios-coyote-wrapper-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              mkdir -p build
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module helios_coyote_wrapper_tb \
+                --Mdir build \
+                -I${./hw/src/hdl/helios} \
+                ${./hw/tests/helios_coyote_wrapper_tb.sv}
+              timeout 30s ./build/Vhelios_coyote_wrapper_tb
+              touch "$out"
+            '';
+
         heliosQshellWrapperTest =
           let
             qshellSource = mkHeliosQshellHwSource 3 "phenom";
+            circuitQshellSource = mkHeliosQshellHwSource 13 "circuit";
           in
           pkgs.runCommand "helios-qshell-wrapper-test"
             {
@@ -564,6 +590,19 @@
                 -I${qshellSource}/src/qshell/hdl \
                 ${./hw/tests/helios_qshell_wrapper_tb.sv}
               timeout 30s ./build/Vtb
+
+              mkdir -p build-circuit
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module tb \
+                --Mdir build-circuit \
+                -I${circuitQshellSource}/src/abi/hdl \
+                -I${circuitQshellSource}/src/qshell/hdl \
+                ${./hw/tests/helios_qshell_wrapper_tb.sv}
+              timeout 30s ./build-circuit/Vtb
               touch "$out"
             '';
 
@@ -785,6 +824,7 @@
           });
         }
         // lib.optionalAttrs isX86_64 {
+          coyote-wrapper-test = heliosCoyoteWrapperTest;
           qshell-package-api = heliosQshellPackageApiCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;

@@ -34,8 +34,8 @@ endinterface
 
 // Deterministic native-Helios stub. A six-byte request receives the historical
 // eight-byte d3 fixture. A 145-byte request receives a 70-byte, two-beat sparse
-// response so the QSH2 adapter's multi-beat paths are exercised independently
-// of the decoder implementation.
+// response. A 156-byte request receives the maximum 653-byte circuit-level d13
+// response so the circuit package's complete response envelope is exercised.
 module helios_coyote_wrapper #(
     parameter int GRID_WIDTH_X = 4,
     parameter int GRID_WIDTH_Z = 1,
@@ -56,8 +56,8 @@ module helios_coyote_wrapper #(
     output logic [2:0] dbg_stage
 );
     logic response_valid;
-    logic response_large;
-    logic response_second;
+    integer response_mode;
+    integer response_offset;
     integer input_bytes;
 
     function automatic integer keep_bytes(input logic [63:0] keep);
@@ -74,28 +74,35 @@ module helios_coyote_wrapper #(
     always_ff @(posedge aclk) begin
         if (!aresetn) begin
             response_valid <= 1'b0;
-            response_large <= 1'b0;
-            response_second <= 1'b0;
+            response_mode <= 0;
+            response_offset <= 0;
             input_bytes <= 0;
         end else begin
             if (axis_in.tvalid && axis_in.tready) begin
                 if (axis_in.tlast) begin
                     assert (input_bytes + keep_bytes(axis_in.tkeep) == 6 ||
-                        input_bytes + keep_bytes(axis_in.tkeep) == 145);
-                    response_large <= input_bytes + keep_bytes(axis_in.tkeep) == 145;
+                        input_bytes + keep_bytes(axis_in.tkeep) == 145 ||
+                        input_bytes + keep_bytes(axis_in.tkeep) == 156);
+                    if (input_bytes + keep_bytes(axis_in.tkeep) == 156)
+                        response_mode <= 2;
+                    else if (input_bytes + keep_bytes(axis_in.tkeep) == 145)
+                        response_mode <= 1;
+                    else
+                        response_mode <= 0;
                     response_valid <= 1'b1;
-                    response_second <= 1'b0;
+                    response_offset <= 0;
                     input_bytes <= 0;
                 end else begin
                     assert (axis_in.tkeep == '1);
                     input_bytes <= input_bytes + 64;
                 end
             end else if (axis_out.tvalid && axis_out.tready) begin
-                if (response_large && !response_second) begin
-                    response_second <= 1'b1;
+                if ((response_mode == 1 && response_offset == 0) ||
+                    (response_mode == 2 && response_offset < 640)) begin
+                    response_offset <= response_offset + 64;
                 end else begin
                     response_valid <= 1'b0;
-                    response_second <= 1'b0;
+                    response_offset <= 0;
                 end
             end
         end
@@ -107,20 +114,28 @@ module helios_coyote_wrapper #(
         axis_out.tid = '0;
         axis_out.tlast = 1'b1;
         axis_out.tvalid = response_valid;
-        if (!response_large) begin
+        if (response_mode == 0) begin
             axis_out.tdata[63:0] = 64'h3000_1000_0023_0002;
             axis_out.tkeep = 64'h0000_0000_0000_00ff;
-        end else if (!response_second) begin
+        end else if (response_mode == 1 && response_offset == 0) begin
             for (int lane = 0; lane < 64; lane++) begin
                 axis_out.tdata[lane*8 +: 8] = 8'h80 + lane;
             end
             axis_out.tkeep = '1;
             axis_out.tlast = 1'b0;
-        end else begin
+        end else if (response_mode == 1) begin
             for (int lane = 0; lane < 6; lane++) begin
                 axis_out.tdata[lane*8 +: 8] = 8'hc0 + lane;
             end
             axis_out.tkeep = 64'h0000_0000_0000_003f;
+        end else begin
+            for (int lane = 0; lane < 64; lane++) begin
+                if (response_offset + lane < 653) begin
+                    axis_out.tdata[lane*8 +: 8] = response_offset + lane;
+                    axis_out.tkeep[lane] = 1'b1;
+                end
+            end
+            axis_out.tlast = response_offset >= 640;
         end
 
         dbg_rx_byte_valid = axis_in.tvalid;
@@ -331,6 +346,63 @@ module tb;
         @(negedge aclk);
         assert (axis_in.tready);
         assert (!dut.header_valid);
+
+`ifdef HELIOS_NOISE_MODEL_CIRCUIT
+        // Circuit-level d13 has 396 correction bits per round. Including the
+        // three status bytes, its maximum response is 653 bytes and must fit
+        // without truncation or native-side deadlock.
+        axis_out.tready = 1'b0;
+        make_header(156);
+        for (int lane = 0; lane < 16; lane++)
+            set_input_byte(48 + lane, lane);
+        send_input(axis_in.tdata, '1, 1'b0, 6'h3b);
+
+        axis_in.tdata = '0;
+        for (int lane = 0; lane < 64; lane++)
+            set_input_byte(lane, 16 + lane);
+        send_input(axis_in.tdata, '1, 1'b0, 6'h3b);
+
+        axis_in.tdata = '0;
+        for (int lane = 0; lane < 64; lane++)
+            set_input_byte(lane, 80 + lane);
+        send_input(axis_in.tdata, '1, 1'b0, 6'h3b);
+
+        axis_in.tdata = '0;
+        for (int lane = 0; lane < 12; lane++)
+            set_input_byte(lane, 144 + lane);
+        send_input(axis_in.tdata, 64'h0000_0000_0000_0fff, 1'b1, 6'h3b);
+
+        for (int beat = 0; beat < 11; beat++) begin
+            wait (axis_out.tvalid);
+            assert (axis_out.tid == 6'h3b);
+            assert (axis_out.tlast == (beat == 10));
+            if (beat < 10) begin
+                assert (axis_out.tkeep == '1);
+            end else begin
+                assert (axis_out.tkeep == 64'h1fff_ffff_ffff_ffff);
+            end
+            if (beat == 0) begin
+                assert (axis_out.tdata[127:96] == 32'd653);
+                assert (axis_out.tdata[223:192] == 32'h0001_0002);
+                for (int lane = 0; lane < 16; lane++)
+                    assert (axis_out.tdata[(48 + lane)*8 +: 8] == lane[7:0]);
+            end else begin
+                for (int lane = 0; lane < 64; lane++) begin
+                    if (16 + (beat - 1) * 64 + lane < 653)
+                        assert (axis_out.tdata[lane*8 +: 8] ==
+                            ((16 + (beat - 1) * 64 + lane) & 8'hff));
+                end
+            end
+            @(negedge aclk);
+            axis_out.tready = 1'b1;
+            @(posedge aclk);
+            @(negedge aclk);
+            axis_out.tready = 1'b0;
+        end
+        assert (axis_in.tready);
+        assert (!dut.header_valid);
+        $display("circuit d13 maximum response passed");
+`endif
 
         $display("helios_qshell_wrapper_tb: PASS");
         $finish;
