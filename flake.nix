@@ -374,32 +374,41 @@
         # V80 retains the separately implemented application flow. U280 uses
         # the accepted aggregate imported-static flow below instead of nested
         # application reimplementation.
-        heliosQshellD3V80App = qshellLib.mkQshellAppPackage {
-          pname = "helios-d3-phenom-qshell-v80-app";
-          version = "0.1.0";
-          hwSource = mkHeliosQshellHwSource 3 "phenom";
-          board = "v80";
-          cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
-          provenance = {
-            application = "helios";
-            codeDistance = 3;
-            noiseModel = "phenom";
-            qshellRecordAbi = 2;
-          };
-        };
-
-        mkHeliosQshellU280IntegratedPackages =
-          d:
+        mkHeliosQshellV80App =
+          d: noiseModel:
           let
             dStr = toString d;
-            pname = "helios-d${dStr}-phenom-qshell-u280-integrated";
+          in
+          qshellLib.mkQshellAppPackage {
+            pname = "helios-d${dStr}-${noiseModel}-qshell-v80-app";
+            version = "0.1.0";
+            hwSource = mkHeliosQshellHwSource d noiseModel;
+            board = "v80";
+            cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
+            provenance = {
+              application = "helios";
+              codeDistance = d;
+              inherit noiseModel;
+              qshellRecordAbi = 2;
+            };
+          };
+
+        heliosQshellD3V80App = mkHeliosQshellV80App 3 "phenom";
+        heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
+        heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
+
+        mkHeliosQshellU280IntegratedPackages =
+          d: noiseModel:
+          let
+            dStr = toString d;
+            pname = "helios-d${dStr}-${noiseModel}-qshell-u280-integrated";
           in
           qshellCoyoteNix.lib.mkCoyoteBoardPackages {
             inherit pkgs xilinxShareRoot;
             tools = qshellTools;
             coyoteRoot = qshellCoyoteRoot;
             xilinxShell = doctor.xilinxShell;
-            hwSource = mkHeliosQshellIntegratedHwSource d "phenom";
+            hwSource = mkHeliosQshellIntegratedHwSource d noiseModel;
             pnamePrefix = pname;
             projectName = "qshell-fpga";
             boards.u280 = qshellLib.boards.u280 // {
@@ -420,23 +429,33 @@
             };
           };
 
-        heliosQshellD3U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3;
-        heliosQshellD9U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9;
-        heliosQshellD13U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 13;
+        heliosQshellD3U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3 "phenom";
+        heliosQshellD9U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9 "phenom";
+        heliosQshellD13U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 13 "phenom";
+        heliosQshellD9CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9 "circuit";
+        heliosQshellD13CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 13 "circuit";
         heliosQshellD3U280Integrated =
           heliosQshellD3U280IntegratedPackages.helios-d3-phenom-qshell-u280-integrated;
         heliosQshellD9U280Integrated =
           heliosQshellD9U280IntegratedPackages.helios-d9-phenom-qshell-u280-integrated;
         heliosQshellD13U280Integrated =
           heliosQshellD13U280IntegratedPackages.helios-d13-phenom-qshell-u280-integrated;
+        heliosQshellD9CircuitU280Integrated =
+          heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated;
+        heliosQshellD13CircuitU280Integrated =
+          heliosQshellD13CircuitU280IntegratedPackages.helios-d13-circuit-qshell-u280-integrated;
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
           helios-d3-phenom-qshell-u280-integrated = heliosQshellD3U280Integrated;
           helios-d9-phenom-qshell-u280-integrated = heliosQshellD9U280Integrated;
           helios-d13-phenom-qshell-u280-integrated = heliosQshellD13U280Integrated;
+          helios-d9-circuit-qshell-u280-integrated = heliosQshellD9CircuitU280Integrated;
+          helios-d13-circuit-qshell-u280-integrated = heliosQshellD13CircuitU280Integrated;
           helios-qshell-u280-integrated = heliosQshellD3U280Integrated;
 
           helios-d3-phenom-qshell-v80-app = heliosQshellD3V80App;
+          helios-d9-circuit-qshell-v80-app = heliosQshellD9CircuitV80App;
+          helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-v80-app = heliosQshellD3V80App;
