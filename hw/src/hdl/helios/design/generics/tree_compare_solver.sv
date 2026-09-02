@@ -213,40 +213,61 @@ module min_val_less_8x_with_index #(
     output wire [CHANNEL_COUNT-1:0] output_valids
 );
 
-parameter ALL_EXPAND_COUNT = 8;
+localparam ALL_EXPAND_COUNT = 8;
 
-wire [ALL_EXPAND_COUNT-1:0] expanded_valids;
-wire [(DATA_WIDTH * ALL_EXPAND_COUNT)-1:0] expanded_values;
-`define expanded_value(i) expanded_values[((i+1) * DATA_WIDTH) - 1 : (i * DATA_WIDTH)]
-`define original_value(i) values[((i+1) * DATA_WIDTH) - 1 : (i * DATA_WIDTH)]
-
-wire [ALL_EXPAND_COUNT-1:0] output_expanded_valids;
+wire [ALL_EXPAND_COUNT-1:0] level0_valid;
+wire [ALL_EXPAND_COUNT-1:0][DATA_WIDTH-1:0] level0_value;
+wire [ALL_EXPAND_COUNT-1:0][ALL_EXPAND_COUNT-1:0] level0_select;
+wire [3:0] level1_valid;
+wire [3:0][DATA_WIDTH-1:0] level1_value;
+wire [3:0][ALL_EXPAND_COUNT-1:0] level1_select;
+wire [1:0] level2_valid;
+wire [1:0][DATA_WIDTH-1:0] level2_value;
+wire [1:0][ALL_EXPAND_COUNT-1:0] level2_select;
+wire level3_valid;
+wire [DATA_WIDTH-1:0] level3_value;
+wire [ALL_EXPAND_COUNT-1:0] level3_select;
 
 generate
 genvar i;
-// connect input valid to expended valids
-for (i=0; i < ALL_EXPAND_COUNT; i=i+1) begin: initialization
+for (i = 0; i < ALL_EXPAND_COUNT; i = i + 1) begin: initialize_minimum
     if (i < CHANNEL_COUNT) begin
-        assign `expanded_value(i) = `original_value(i);
-        assign expanded_valids[i] = valids[i];
-        assign output_valids[i] = output_expanded_valids[i];
+        assign level0_valid[i] = valids[i];
+        assign level0_value[i] = values[i*DATA_WIDTH +: DATA_WIDTH];
+        assign level0_select[i] = ALL_EXPAND_COUNT'(1 << i);
     end else begin
-        assign expanded_valids[i] = 0;  // not valid
+        assign level0_valid[i] = 1'b0;
+        assign level0_value[i] = '0;
+        assign level0_select[i] = '0;
     end
 end
 
+for (i = 0; i < 4; i = i + 1) begin: minimum_level1
+    wire take_left = level0_valid[2*i] &&
+                     (!level0_valid[2*i+1] ||
+                      level0_value[2*i] < level0_value[2*i+1]);
+    assign level1_valid[i] = level0_valid[2*i] || level0_valid[2*i+1];
+    assign level1_value[i] = take_left ? level0_value[2*i] : level0_value[2*i+1];
+    assign level1_select[i] = take_left ? level0_select[2*i] : level0_select[2*i+1];
+end
+
+for (i = 0; i < 2; i = i + 1) begin: minimum_level2
+    wire take_left = level1_valid[2*i] &&
+                     (!level1_valid[2*i+1] ||
+                      level1_value[2*i] < level1_value[2*i+1]);
+    assign level2_valid[i] = level1_valid[2*i] || level1_valid[2*i+1];
+    assign level2_value[i] = take_left ? level1_value[2*i] : level1_value[2*i+1];
+    assign level2_select[i] = take_left ? level1_select[2*i] : level1_select[2*i+1];
+end
 endgenerate
 
-
-min_val_8x_with_index #(
-    .DATA_WIDTH(DATA_WIDTH),
-    .CHANNEL_COUNT(1)
-) min_val_8x_with_index_1 (
-    .val(expanded_values),
-    .valid(expanded_valids),
-    .min_val(result),
-    .min_valid(output_expanded_valids)
-);
+wire take_left = level2_valid[0] &&
+                 (!level2_valid[1] || level2_value[0] < level2_value[1]);
+assign level3_valid = level2_valid[0] || level2_valid[1];
+assign level3_value = take_left ? level2_value[0] : level2_value[1];
+assign level3_select = take_left ? level2_select[0] : level2_select[1];
+assign result = level3_valid ? level3_value : '0;
+assign output_valids = level3_valid ? level3_select[CHANNEL_COUNT-1:0] : '0;
 
 
 endmodule

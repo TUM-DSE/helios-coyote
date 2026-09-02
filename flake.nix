@@ -556,6 +556,31 @@
               touch "$out"
             '';
 
+        heliosMinimumRootComparatorTest =
+          pkgs.runCommand "helios-minimum-root-comparator-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              mkdir -p build
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module minimum_root_comparator_tb \
+                --Mdir build \
+                ${./.}/hw/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                ${./.}/hw/tests/minimum_root_comparator_tb.sv
+              timeout 30s ./build/Vminimum_root_comparator_tb
+              touch "$out"
+            '';
+
         coyoteDriverPackages = lib.optionalAttrs isX86_64 (
           deploymentCoyoteNix.lib.mkCoyoteDriverPackages {
             pkgs = driverPkgs;
@@ -708,6 +733,7 @@
           qshell-package-api = heliosQshellPackageApiCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
+          minimum-root-comparator-test = heliosMinimumRootComparatorTest;
         };
 
         formatter = pkgs.nixfmt-rfc-style;
