@@ -556,6 +556,46 @@
               touch "$out"
             '';
 
+        heliosRootPipelineTest =
+          pkgs.runCommand "helios-root-pipeline-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              mkdir -p build
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module processing_unit_root_pipeline_tb \
+                --Mdir build \
+                -I${./.}/hw/src/hdl/helios/design/pe \
+                ${./.}/hw/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                ${./.}/hw/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                ${./.}/hw/tests/processing_unit_root_pipeline_tb.sv
+              timeout 30s ./build/Vprocessing_unit_root_pipeline_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module processing_unit_root_chain_tb \
+                --Mdir build-chain \
+                -I${./.}/hw/src/hdl/helios/design/pe \
+                ${./.}/hw/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                ${./.}/hw/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                ${./.}/hw/tests/processing_unit_root_chain_tb.sv
+              timeout 30s ./build-chain/Vprocessing_unit_root_chain_tb
+              touch "$out"
+            '';
+
         coyoteDriverPackages = lib.optionalAttrs isX86_64 (
           deploymentCoyoteNix.lib.mkCoyoteDriverPackages {
             pkgs = driverPkgs;
@@ -708,6 +748,7 @@
           qshell-package-api = heliosQshellPackageApiCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
+          root-pipeline-test = heliosRootPipelineTest;
         };
 
         formatter = pkgs.nixfmt-rfc-style;
