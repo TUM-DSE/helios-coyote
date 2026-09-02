@@ -1,8 +1,9 @@
 `timescale 1ns / 1ps
 
-module processing_unit_root_pipeline_tb;
+module processing_unit_root_pipeline_tb #(
+    parameter int NEIGHBOR_COUNT = 6
+);
     localparam int ADDRESS_WIDTH = 6;
-    localparam int NEIGHBOR_COUNT = 6;
     localparam int EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 7;
     localparam logic [2:0] STAGE_IDLE = 3'd0;
     localparam logic [2:0] STAGE_MEASUREMENT_LOADING = 3'd1;
@@ -62,7 +63,8 @@ module processing_unit_root_pipeline_tb;
         set_neighbor_root(3, 6'd30);
         set_neighbor_root(4, 6'd7);
         set_neighbor_root(5, 6'd50);
-        neighbor_fully_grown = '1;
+        neighbor_fully_grown = '0;
+        neighbor_fully_grown[5:0] = '1;
 
         repeat (2) tick();
         reset = 0;

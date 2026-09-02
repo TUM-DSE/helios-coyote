@@ -579,6 +579,7 @@
         heliosRootPipelineTest =
           pkgs.runCommand "helios-root-pipeline-test"
             {
+              circuitSource = mkHeliosHwSource 9 "circuit";
               nativeBuildInputs = [
                 pkgs.gnumake
                 pkgs.python3
@@ -613,6 +614,34 @@
                 ${./.}/hw/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
                 ${./.}/hw/tests/processing_unit_root_chain_tb.sv
               timeout 30s ./build-chain/Vprocessing_unit_root_chain_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                -GNEIGHBOR_COUNT=12 \
+                --top-module processing_unit_root_pipeline_tb \
+                --Mdir build-circuit \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                ${./.}/hw/tests/processing_unit_root_pipeline_tb.sv
+              timeout 30s ./build-circuit/Vprocessing_unit_root_pipeline_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                -GNEIGHBOR_COUNT=12 \
+                --top-module processing_unit_root_chain_tb \
+                --Mdir build-circuit-chain \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                ${./.}/hw/tests/processing_unit_root_chain_tb.sv
+              timeout 30s ./build-circuit-chain/Vprocessing_unit_root_chain_tb
               touch "$out"
             '';
 
