@@ -46,6 +46,20 @@ int main() {
     return 1;
   }
 
+  helios::HeliosDecodeRequest large_req;
+  large_req.include_start_decoding = true;
+  large_req.measurement_bytes.resize(143);
+  for (std::size_t i = 0; i < large_req.measurement_bytes.size(); ++i) {
+    large_req.measurement_bytes[i] = static_cast<std::uint8_t>(i);
+  }
+  const auto large_qshell_tx = helios::qshell::encode_request(header, large_req);
+  if (large_qshell_tx.size() != 193 || large_qshell_tx.at(12) != 145 ||
+      large_qshell_tx.at(13) != 0 || large_qshell_tx.at(48) != 0x01 ||
+      large_qshell_tx.at(49) != 0x02 || large_qshell_tx.at(192) != 142) {
+    std::cerr << "QSH2 multi-beat encode_request selftest failed\n";
+    return 1;
+  }
+
   // The declared payload includes a valid zero-valued final correction byte.
   // Extra bytes model the zero-filled Coyote receive window and are ignored.
   const std::vector<uint8_t> qshell_rx = {

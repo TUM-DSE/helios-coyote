@@ -32,8 +32,10 @@ interface AXI4SR #(
     );
 endinterface
 
-// Deterministic native-Helios stub. It checks that QShell removed the header,
-// then returns the known eight-byte d3 response used by the integration smoke.
+// Deterministic native-Helios stub. A six-byte request receives the historical
+// eight-byte d3 fixture. A 145-byte request receives a 70-byte, two-beat sparse
+// response so the QSH2 adapter's multi-beat paths are exercised independently
+// of the decoder implementation.
 module helios_coyote_wrapper #(
     parameter int GRID_WIDTH_X = 4,
     parameter int GRID_WIDTH_Z = 1,
@@ -54,30 +56,72 @@ module helios_coyote_wrapper #(
     output logic [2:0] dbg_stage
 );
     logic response_valid;
+    logic response_large;
+    logic response_second;
+    integer input_bytes;
+
+    function automatic integer keep_bytes(input logic [63:0] keep);
+        integer count;
+        begin
+            count = 0;
+            for (int lane = 0; lane < 64; lane++) count += keep[lane];
+            keep_bytes = count;
+        end
+    endfunction
 
     assign axis_in.tready = !response_valid;
 
     always_ff @(posedge aclk) begin
         if (!aresetn) begin
             response_valid <= 1'b0;
+            response_large <= 1'b0;
+            response_second <= 1'b0;
+            input_bytes <= 0;
         end else begin
             if (axis_in.tvalid && axis_in.tready) begin
-                assert (axis_in.tkeep == 64'h0000_0000_0000_003f);
-                assert (axis_in.tdata[47:0] == 48'h0403_0201_0201);
-                response_valid <= 1'b1;
+                if (axis_in.tlast) begin
+                    assert (input_bytes + keep_bytes(axis_in.tkeep) == 6 ||
+                        input_bytes + keep_bytes(axis_in.tkeep) == 145);
+                    response_large <= input_bytes + keep_bytes(axis_in.tkeep) == 145;
+                    response_valid <= 1'b1;
+                    response_second <= 1'b0;
+                    input_bytes <= 0;
+                end else begin
+                    assert (axis_in.tkeep == '1);
+                    input_bytes <= input_bytes + 64;
+                end
             end else if (axis_out.tvalid && axis_out.tready) begin
-                response_valid <= 1'b0;
+                if (response_large && !response_second) begin
+                    response_second <= 1'b1;
+                end else begin
+                    response_valid <= 1'b0;
+                    response_second <= 1'b0;
+                end
             end
         end
     end
 
     always_comb begin
         axis_out.tdata = '0;
-        axis_out.tdata[63:0] = 64'h3000_1000_0023_0002;
-        axis_out.tkeep = 64'h0000_0000_0000_00ff;
+        axis_out.tkeep = '0;
         axis_out.tid = '0;
         axis_out.tlast = 1'b1;
         axis_out.tvalid = response_valid;
+        if (!response_large) begin
+            axis_out.tdata[63:0] = 64'h3000_1000_0023_0002;
+            axis_out.tkeep = 64'h0000_0000_0000_00ff;
+        end else if (!response_second) begin
+            for (int lane = 0; lane < 64; lane++) begin
+                axis_out.tdata[lane*8 +: 8] = 8'h80 + lane;
+            end
+            axis_out.tkeep = '1;
+            axis_out.tlast = 1'b0;
+        end else begin
+            for (int lane = 0; lane < 6; lane++) begin
+                axis_out.tdata[lane*8 +: 8] = 8'hc0 + lane;
+            end
+            axis_out.tkeep = 64'h0000_0000_0000_003f;
+        end
 
         dbg_rx_byte_valid = axis_in.tvalid;
         dbg_rx_byte_ready = axis_in.tready;
@@ -106,7 +150,11 @@ module tb;
     logic [7:0] dbg_tx_byte;
     logic [2:0] dbg_stage;
 
-    helios_qshell_wrapper dut (
+    helios_qshell_wrapper #(
+        .GRID_WIDTH_X(14),
+        .GRID_WIDTH_Z(6),
+        .GRID_WIDTH_U(13)
+    ) dut (
         .axis_in(axis_in),
         .axis_out(axis_out),
         .aclk(aclk),
@@ -126,7 +174,43 @@ module tb;
         axis_in.tdata[lane*8 +: 8] = value;
     endtask
 
+    task automatic send_input(
+        input logic [511:0] data,
+        input logic [63:0] keep,
+        input logic last,
+        input logic [5:0] tid
+    );
+        axis_in.tdata = data;
+        axis_in.tkeep = keep;
+        axis_in.tlast = last;
+        axis_in.tid = tid;
+        axis_in.tvalid = 1'b1;
+        do @(posedge aclk); while (!axis_in.tready);
+        @(negedge aclk);
+        axis_in.tvalid = 1'b0;
+    endtask
+
+    task automatic make_header(input int payload_bytes);
+        axis_in.tdata = '0;
+        axis_in.tdata[31:0] = 32'h3248_5351;
+        axis_in.tdata[39:32] = 8'd2;
+        axis_in.tdata[47:40] = 8'd1;
+        axis_in.tdata[63:48] = 16'h0001;
+        axis_in.tdata[79:64] = 16'd48;
+        axis_in.tdata[95:80] = 16'd0;
+        axis_in.tdata[127:96] = payload_bytes;
+        axis_in.tdata[159:128] = 32'h1234_5678;
+        axis_in.tdata[191:160] = 32'h89ab_cdef;
+        axis_in.tdata[223:192] = 32'h0001_0001;
+        axis_in.tdata[255:224] = 32'h1111_1111;
+        axis_in.tdata[287:256] = 32'h2222_2222;
+        axis_in.tdata[319:288] = 32'h7777_7777;
+        axis_in.tdata[351:320] = 32'h3333_3333;
+        axis_in.tdata[383:352] = 32'h4444_4444;
+    endtask
+
     logic [511:0] expected_data;
+    logic [511:0] held_data;
 
     initial begin
         axis_in.tdata = '0;
@@ -142,52 +226,29 @@ module tb;
         aresetn = 1'b1;
         @(posedge aclk);
 
-        // QSH2 header followed by one six-byte native Helios d3 request.
-        axis_in.tdata = '0;
-        axis_in.tdata[31:0] = 32'h3248_5351;
-        axis_in.tdata[39:32] = 8'd2;
-        axis_in.tdata[47:40] = 8'd1;
-        axis_in.tdata[63:48] = 16'h0001;
-        axis_in.tdata[79:64] = 16'd48;
-        axis_in.tdata[95:80] = 16'd0;
-        axis_in.tdata[127:96] = 32'd6;
-        axis_in.tdata[159:128] = 32'h1234_5678;
-        axis_in.tdata[191:160] = 32'h89ab_cdef;
-        axis_in.tdata[223:192] = 32'h0001_0001;
-        axis_in.tdata[255:224] = 32'h1111_1111;
-        axis_in.tdata[287:256] = 32'h2222_2222;
-        axis_in.tdata[319:288] = 32'h7777_7777;
-        axis_in.tdata[351:320] = 32'h3333_3333;
-        axis_in.tdata[383:352] = 32'h4444_4444;
+        // A wrong-schema record is consumed and dropped.
+        make_header(6);
+        axis_in.tdata[223:192] = 32'h0001_ffff;
+        for (int lane = 0; lane < 6; lane++) set_input_byte(48 + lane, lane + 1);
+        send_input(axis_in.tdata, 64'h003f_ffff_ffff_ffff, 1'b1, 6'h15);
+        assert (!dut.header_valid);
+        assert (!axis_out.tvalid);
+
+        $display("invalid framing passed");
+
+        // Historical one-beat d3 framing remains supported.
+        make_header(6);
         set_input_byte(48, 8'h01);
         set_input_byte(49, 8'h02);
         set_input_byte(50, 8'h01);
         set_input_byte(51, 8'h02);
         set_input_byte(52, 8'h03);
         set_input_byte(53, 8'h04);
-        axis_in.tkeep = 64'h003f_ffff_ffff_ffff;
-        axis_in.tid = 6'h15;
-
-        // A wrong schema is consumed and dropped without reaching Helios.
-        axis_in.tdata[223:192] = 32'h0001_ffff;
-        axis_in.tvalid = 1'b1;
-        wait (axis_in.tready);
-        @(posedge aclk);
-        @(negedge aclk);
-        axis_in.tvalid = 1'b0;
-        assert (!dut.header_valid);
-        assert (!axis_out.tvalid);
-
-        // Submit the valid syndrome record.
-        axis_in.tdata[223:192] = 32'h0001_0001;
-        axis_in.tvalid = 1'b1;
-        wait (axis_in.tready);
-        @(posedge aclk);
-        @(negedge aclk);
-        axis_in.tvalid = 1'b0;
-        assert (axis_out.tvalid);
-
         expected_data = axis_in.tdata;
+        send_input(axis_in.tdata, 64'h003f_ffff_ffff_ffff, 1'b1, 6'h15);
+        wait (axis_out.tvalid);
+        $display("d3 response available");
+
         expected_data[47:40] = 8'd2;
         expected_data[63:48] = 16'h0001;
         expected_data[127:96] = 32'd8;
@@ -200,28 +261,91 @@ module tb;
         assert (axis_out.tdata == expected_data);
         assert (axis_out.tkeep == 64'h00ff_ffff_ffff_ffff);
         assert (axis_out.tid == 6'h15);
-        assert (axis_out.tlast == 1'b1);
-
+        assert (axis_out.tlast);
+        @(negedge aclk);
         axis_out.tready = 1'b1;
         @(posedge aclk);
         @(negedge aclk);
         axis_out.tready = 1'b0;
-        assert (axis_in.tready == 1'b1);
+
+        $display("d3 framing passed");
+
+        // A 145-byte d13 native request occupies four QSH2 beats. The adapter
+        // must repack it into three native beats without exposing the header.
+        make_header(145);
+        set_input_byte(48, 8'h01);
+        set_input_byte(49, 8'h02);
+        for (int lane = 2; lane < 16; lane++) set_input_byte(48 + lane, lane);
+        send_input(axis_in.tdata, '1, 1'b0, 6'h2a);
+
+        axis_in.tdata = '0;
+        for (int lane = 0; lane < 64; lane++) set_input_byte(lane, 16 + lane);
+        send_input(axis_in.tdata, '1, 1'b0, 6'h2a);
+
+        axis_in.tdata = '0;
+        for (int lane = 0; lane < 64; lane++) set_input_byte(lane, 80 + lane);
+        send_input(axis_in.tdata, '1, 1'b0, 6'h2a);
+
+        axis_in.tdata = '0;
+        set_input_byte(0, 8'd144);
+        send_input(axis_in.tdata, 64'h1, 1'b1, 6'h2a);
+
+        $display("d13 request submitted");
+        wait (axis_out.tvalid);
+        $display("d13 first response available");
+        assert (!axis_out.tlast);
+        assert (axis_out.tkeep == '1);
+        assert (axis_out.tid == 6'h2a);
+        assert (axis_out.tdata[127:96] == 32'd70);
+        assert (axis_out.tdata[47:40] == 8'd2);
+        assert (axis_out.tdata[223:192] == 32'h0001_0002);
+        for (int lane = 0; lane < 16; lane++) begin
+            assert (axis_out.tdata[(48 + lane)*8 +: 8] == 8'h80 + lane);
+        end
+
+        // Backpressure must retain the complete first response beat.
+        held_data = axis_out.tdata;
+        repeat (3) begin
+            @(posedge aclk);
+            assert (axis_out.tvalid && axis_out.tdata == held_data && axis_out.tkeep == '1);
+        end
+        @(negedge aclk);
+        axis_out.tready = 1'b1;
+        @(posedge aclk);
+        @(negedge aclk);
+        axis_out.tready = 1'b0;
+
+        wait (axis_out.tvalid);
+        $display("d13 second response available");
+        assert (axis_out.tlast);
+        assert (axis_out.tkeep == 64'h003f_ffff_ffff_ffff);
+        for (int lane = 0; lane < 48; lane++) begin
+            assert (axis_out.tdata[lane*8 +: 8] == 8'h90 + lane);
+        end
+        for (int lane = 0; lane < 6; lane++) begin
+            assert (axis_out.tdata[(48 + lane)*8 +: 8] == 8'hc0 + lane);
+        end
+        @(negedge aclk);
+        axis_out.tready = 1'b1;
+        @(posedge aclk);
+        @(negedge aclk);
+        assert (axis_in.tready);
+        assert (!dut.header_valid);
 
         $display("helios_qshell_wrapper_tb: PASS");
         $finish;
     end
 
     initial begin
-        #1000;
+        #10000;
         $fatal(1,
-            "helios_qshell_wrapper_tb timed out: resetn=%0b in_valid=%0b in_ready=%0b header_valid=%0b native_in_ready=%0b native_response_valid=%0b out_valid=%0b out_ready=%0b",
-            aresetn,
+            "helios_qshell_wrapper_tb timed out: state=%0d in_valid=%0b in_ready=%0b native_in_valid=%0b native_in_ready=%0b native_out_valid=%0b out_valid=%0b out_ready=%0b",
+            dut.state,
             axis_in.tvalid,
             axis_in.tready,
-            dut.header_valid,
+            dut.helios_axis_in.tvalid,
             dut.helios_axis_in.tready,
-            dut.inst_helios_native.response_valid,
+            dut.helios_axis_out.tvalid,
             axis_out.tvalid,
             axis_out.tready);
     end

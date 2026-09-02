@@ -9,7 +9,9 @@
 namespace helios::qshell {
 
 constexpr std::size_t record_header_bytes = 48;
-constexpr std::size_t record_payload_capacity = 16;
+constexpr std::size_t maximum_record_beats = 16;
+constexpr std::size_t record_payload_capacity =
+    maximum_record_beats * 64 - record_header_bytes;
 constexpr std::uint8_t record_abi_version = 2;
 constexpr std::uint8_t record_class_syndrome = 1;
 constexpr std::uint8_t record_class_correction = 2;

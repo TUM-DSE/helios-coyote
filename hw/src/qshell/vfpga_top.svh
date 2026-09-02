@@ -1,4 +1,4 @@
-// QShell-connected Helios d3 vFPGA application.
+// QShell-connected Helios vFPGA application.
 // QShell remains resident in Coyote's dynamic layer; this application contains
 // only the Helios decoder wrapper and kernel.
 

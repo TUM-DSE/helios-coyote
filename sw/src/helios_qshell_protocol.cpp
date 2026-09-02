@@ -106,7 +106,7 @@ std::vector<std::uint8_t> encode_request(const RecordHeader &header,
   const auto native_request = helios::encode_request(request);
   if (native_request.size() > record_payload_capacity) {
     throw std::runtime_error(
-        "Helios d3 request exceeds the one-beat QSH2 payload capacity");
+        "Helios request exceeds the QSH2 record payload capacity");
   }
 
   std::vector<std::uint8_t> bytes;

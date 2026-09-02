@@ -388,35 +388,51 @@
           };
         };
 
-        heliosQshellD3U280IntegratedPackages = qshellCoyoteNix.lib.mkCoyoteBoardPackages {
-          inherit pkgs xilinxShareRoot;
-          tools = qshellTools;
-          coyoteRoot = qshellCoyoteRoot;
-          xilinxShell = doctor.xilinxShell;
-          hwSource = mkHeliosQshellIntegratedHwSource 3 "phenom";
-          pnamePrefix = "helios-d3-phenom-qshell-u280-integrated";
-          projectName = "qshell-fpga";
-          boards.u280 = qshellLib.boards.u280 // {
-            staticSynthPname = "helios-d3-phenom-qshell-u280-integrated-static-synth";
-            staticRoutedPname = "helios-d3-phenom-qshell-u280-integrated-static-routed";
-            staticPname = "helios-d3-phenom-qshell-u280-integrated-static";
-            synthPname = "helios-d3-phenom-qshell-u280-integrated-synth";
-            routedPname = "helios-d3-phenom-qshell-u280-integrated-routed";
-            finalPname = "helios-d3-phenom-qshell-u280-integrated";
-            staticCheckpointDirectory = "${qshellCoyoteRoot}/hw/checkpoints";
-            skipIntermediateRouteCheckpoints = true;
-            finalEnablePr = false;
-            appCmakeFlags = [
-              "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
-              "-DEN_TIMING_CHECK:BOOL=OFF"
-            ];
+        mkHeliosQshellU280IntegratedPackages =
+          d:
+          let
+            dStr = toString d;
+            pname = "helios-d${dStr}-phenom-qshell-u280-integrated";
+          in
+          qshellCoyoteNix.lib.mkCoyoteBoardPackages {
+            inherit pkgs xilinxShareRoot;
+            tools = qshellTools;
+            coyoteRoot = qshellCoyoteRoot;
+            xilinxShell = doctor.xilinxShell;
+            hwSource = mkHeliosQshellIntegratedHwSource d "phenom";
+            pnamePrefix = pname;
+            projectName = "qshell-fpga";
+            boards.u280 = qshellLib.boards.u280 // {
+              staticSynthPname = "${pname}-static-synth";
+              staticRoutedPname = "${pname}-static-routed";
+              staticPname = "${pname}-static";
+              synthPname = "${pname}-synth";
+              routedPname = "${pname}-routed";
+              finalPname = pname;
+              staticCheckpointDirectory = "${qshellCoyoteRoot}/hw/checkpoints";
+              skipIntermediateRouteCheckpoints = true;
+              finalEnablePr = false;
+              appCmakeFlags = [
+                "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
+                "-DEN_TIMING_CHECK:BOOL=OFF"
+              ];
+            };
           };
-        };
+
+        heliosQshellD3U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3;
+        heliosQshellD9U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9;
+        heliosQshellD13U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 13;
         heliosQshellD3U280Integrated =
           heliosQshellD3U280IntegratedPackages.helios-d3-phenom-qshell-u280-integrated;
+        heliosQshellD9U280Integrated =
+          heliosQshellD9U280IntegratedPackages.helios-d9-phenom-qshell-u280-integrated;
+        heliosQshellD13U280Integrated =
+          heliosQshellD13U280IntegratedPackages.helios-d13-phenom-qshell-u280-integrated;
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
           helios-d3-phenom-qshell-u280-integrated = heliosQshellD3U280Integrated;
+          helios-d9-phenom-qshell-u280-integrated = heliosQshellD9U280Integrated;
+          helios-d13-phenom-qshell-u280-integrated = heliosQshellD13U280Integrated;
           helios-qshell-u280-integrated = heliosQshellD3U280Integrated;
 
           helios-d3-phenom-qshell-v80-app = heliosQshellD3V80App;

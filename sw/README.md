@@ -45,8 +45,9 @@ Run with binary input file:
 ./.build/helios-host --input-file measurements.bin --output-file rx.bin
 ```
 
-For the QShell d3 phenomenological application, wrap the native Helios request
-in the current 48-byte QSH2 record header:
+For a QShell-integrated phenomenological application, wrap the native Helios
+request in the current 48-byte QSH2 record header and select the programmed
+code distance:
 
 ```bash
 nix run .#helios-host -- --qshell \
@@ -58,10 +59,10 @@ nix run .#helios-host -- --qshell \
 
 The response must preserve context, round, capability, and route generation;
 swap source and destination; select the sparse-correction schema; and report ABI
-2. The hardware adapter accepts one 64-byte request beat and emits one 64-byte
-response beat. Its declared payload length preserves valid zero-valued final
-correction bytes even though the DMA receive window is zero-filled. Larger
-distances are not yet exposed as QShell packages.
+2. The hardware adapter supports multi-beat requests and responses for the
+QShell-integrated d3, d9, and d13 packages. Its declared payload length preserves
+valid zero-valued final correction bytes even though the DMA receive window is
+zero-filled.
 
 ## Protocol notes
 
@@ -69,8 +70,8 @@ distances are not yet exposed as QShell packages.
   - `0x01` = START_DECODING_MSG
   - `0x02` = MEASUREMENT_DATA_HEADER
 - With `--qshell`, bytes 0--47 carry the QSH2 header and the native Helios
-  protocol starts at byte 48. The d3 payload is limited to the remaining 16
-  bytes.
+  protocol starts at byte 48. Payload bytes continue on later AXI-stream beats
+  when the native request exceeds the first beat's 16-byte payload area.
 - Native response decoding assumes:
   - byte 0: iteration count
   - byte 1: cycle count high

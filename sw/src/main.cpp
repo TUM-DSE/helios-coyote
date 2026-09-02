@@ -111,8 +111,8 @@ int main(int argc, char* argv[]) {
 
     include_start = !vm["no-start"].as<bool>();
 
-    if (qshell_record && (distance != 3 || noise_model != "phenom")) {
-        throw std::runtime_error("the initial QShell migration package supports only d3 phenom");
+    if (qshell_record && noise_model != "phenom") {
+        throw std::runtime_error("QShell-integrated Helios currently supports phenomenological noise only");
     }
     if (flags > 0xffffu) {
         throw std::runtime_error("QShell flags must fit in 16 bits");
@@ -157,10 +157,6 @@ int main(int argc, char* argv[]) {
         tx = helios::qshell::encode_request(qshell_header, req);
     } else {
         tx = helios::encode_request(req);
-    }
-
-    if (qshell_record && tx.size() > COYOTE_HOST_STREAM_BEAT_BYTES) {
-        throw std::runtime_error("the initial QShell/Helios adapter accepts one 64-byte request beat");
     }
 
     if (verbose) {
