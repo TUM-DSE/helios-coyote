@@ -24,7 +24,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-narrow-retry&rev=c4179da5303db1007a6c5ecdc69b8e51c70b1f14";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-expanded-app-region&rev=fdb099f2d698535f185e90bff98e7d7987f5d969";
       inputs.flake-utils.follows = "flake-utils";
       inputs.doctor-cluster-xilinx.follows = "doctor-cluster-xilinx";
     };
@@ -64,9 +64,9 @@
         qshellCoyoteRoot = inputs.qshell-coyote;
         qshellCoyoteNix = inputs.qshell-coyote-nix;
         qshellLib = qshell.lib.${system};
-        qshellRevision = "c4179da5303db1007a6c5ecdc69b8e51c70b1f14";
-        qshellCoyoteRevision = "6b9b0ae2b2928d9d0c9afce4313fcec3f128b705";
-        qshellCoyoteNixRevision = "e5903283e89e0bff63be0cbc42788e94c8a7b758";
+        qshellRevision = "fdb099f2d698535f185e90bff98e7d7987f5d969";
+        qshellCoyoteRevision = "d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
+        qshellCoyoteNixRevision = "9b6fec6d7c5223a821e209c2d3b4f3d75eb603b2";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         driverPkgs =
           doctorClusterXilinx.inputs.doctor-cluster-config.inputs.nixpkgs.legacyPackages.${system};
