@@ -35,6 +35,7 @@ localparam int AXIS_DATA_W = $bits(axis_in.tdata);
 localparam int AXIS_KEEP_W = $bits(axis_in.tkeep);
 localparam int HEADER_BITS = QSHELL_HEADER_BYTES * 8;
 localparam int FIRST_PAYLOAD_BYTES = AXIS_KEEP_W - QSHELL_HEADER_BYTES;
+localparam int FIRST_PAYLOAD_BITS = FIRST_PAYLOAD_BYTES * 8;
 localparam int MEASUREMENT_BYTES_PER_ROUND =
     (GRID_WIDTH_X * GRID_WIDTH_Z + 7) / 8;
 localparam int MAX_REQUEST_BYTES =
@@ -47,16 +48,22 @@ localparam int CORRECTION_BYTES_PER_ROUND =
     (CORRECTION_BITS_PER_ROUND + 7) / 8;
 localparam int MAX_RESPONSE_BYTES =
     3 + GRID_WIDTH_U * CORRECTION_BYTES_PER_ROUND;
-localparam int REQUEST_STORAGE_BYTES =
-    ((MAX_REQUEST_BYTES + AXIS_KEEP_W - 1) / AXIS_KEEP_W) * AXIS_KEEP_W;
-localparam int RESPONSE_STORAGE_BYTES =
-    ((MAX_RESPONSE_BYTES + AXIS_KEEP_W - 1) / AXIS_KEEP_W) * AXIS_KEEP_W;
-localparam int REQUEST_COUNT_W = $clog2(REQUEST_STORAGE_BYTES + 1);
-localparam int RESPONSE_COUNT_W = $clog2(RESPONSE_STORAGE_BYTES + 1);
-localparam int OUTPUT_BEAT_W = $clog2(
-    ((QSHELL_HEADER_BYTES + MAX_RESPONSE_BYTES + AXIS_KEEP_W - 1) /
-        AXIS_KEEP_W) + 1
-);
+localparam int REQUEST_BUFFER_BEATS =
+    (MAX_REQUEST_BYTES + AXIS_KEEP_W - 1) / AXIS_KEEP_W + 1;
+localparam int RESPONSE_BUFFER_BEATS =
+    (MAX_RESPONSE_BYTES + AXIS_KEEP_W - 1) / AXIS_KEEP_W + 1;
+localparam int MAX_OUTPUT_BEATS =
+    (QSHELL_HEADER_BYTES + MAX_RESPONSE_BYTES + AXIS_KEEP_W - 1) /
+        AXIS_KEEP_W;
+localparam int REQUEST_COUNT_W = $clog2(MAX_REQUEST_BYTES + 1);
+localparam int RESPONSE_COUNT_W = $clog2(MAX_RESPONSE_BYTES + 1);
+localparam int BEAT_BYTE_COUNT_W = $clog2(AXIS_KEEP_W + 1);
+localparam int REQUEST_BEAT_W = $clog2(REQUEST_BUFFER_BEATS);
+localparam int RESPONSE_BEAT_W = $clog2(RESPONSE_BUFFER_BEATS);
+localparam int OUTPUT_BEAT_W = MAX_OUTPUT_BEATS > 1 ?
+    $clog2(MAX_OUTPUT_BEATS) : 1;
+localparam int RESPONSE_ACCUM_W =
+    $clog2(MAX_RESPONSE_BYTES + AXIS_KEEP_W + 1);
 
 typedef enum logic [2:0] {
     ST_FIRST,
@@ -74,19 +81,20 @@ AXI4SR #(.AXI4S_DATA_BITS(AXIS_DATA_W)) helios_axis_out (.*);
 logic [HEADER_BITS-1:0] request_header;
 logic [$bits(axis_in.tid)-1:0] request_tid;
 logic header_valid;
-logic [REQUEST_STORAGE_BYTES*8-1:0] request_payload;
-logic [REQUEST_COUNT_W-1:0] request_bytes;
-logic [REQUEST_COUNT_W-1:0] request_capture_count;
-logic [REQUEST_COUNT_W-1:0] request_submit_count;
-logic [RESPONSE_STORAGE_BYTES*8-1:0] response_payload;
+logic [AXIS_DATA_W-1:0] request_beats [0:REQUEST_BUFFER_BEATS-1];
+logic [REQUEST_COUNT_W-1:0] request_capture_remaining;
+logic [REQUEST_COUNT_W-1:0] request_submit_remaining;
+logic [REQUEST_BEAT_W-1:0] request_capture_beat;
+logic [REQUEST_BEAT_W-1:0] request_submit_beat;
+logic [AXIS_DATA_W-1:0] response_beats [0:RESPONSE_BUFFER_BEATS-1];
 logic [RESPONSE_COUNT_W-1:0] response_count;
+logic [RESPONSE_COUNT_W-1:0] response_emit_remaining;
+logic [RESPONSE_BEAT_W-1:0] response_capture_beat;
 logic [OUTPUT_BEAT_W-1:0] output_beat;
+logic [HEADER_BITS-1:0] correction_header;
 logic [31:0] first_payload_bytes;
-logic [31:0] capture_remaining;
-logic [31:0] submit_remaining;
-logic [31:0] emit_payload_offset;
-logic [31:0] emit_remaining;
-logic [31:0] native_response_bytes;
+logic [BEAT_BYTE_COUNT_W-1:0] native_response_bytes;
+logic [RESPONSE_ACCUM_W-1:0] response_next_count;
 
 function automatic logic [AXIS_KEEP_W-1:0] keep_for_bytes(input logic [31:0] bytes);
     logic [AXIS_KEEP_W:0] shifted;
@@ -101,12 +109,14 @@ function automatic logic [AXIS_KEEP_W-1:0] keep_for_bytes(input logic [31:0] byt
     end
 endfunction
 
-function automatic logic [31:0] count_keep(input logic [AXIS_KEEP_W-1:0] keep);
-    logic [31:0] count;
+function automatic logic [BEAT_BYTE_COUNT_W-1:0] count_keep(
+    input logic [AXIS_KEEP_W-1:0] keep
+);
+    logic [BEAT_BYTE_COUNT_W-1:0] count;
     begin
         count = '0;
         for (int lane = 0; lane < AXIS_KEEP_W; lane++) begin
-            count = count + {{31{1'b0}}, keep[lane]};
+            count = count + BEAT_BYTE_COUNT_W'(keep[lane]);
         end
         count_keep = count;
     end
@@ -152,78 +162,78 @@ always_comb begin
     first_payload_bytes = axis_in.tdata[
         QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W
     ];
-    capture_remaining = request_bytes - request_capture_count;
-    submit_remaining = request_bytes - request_submit_count;
     native_response_bytes = count_keep(helios_axis_out.tkeep);
+    response_next_count = RESPONSE_ACCUM_W'(response_count) +
+        RESPONSE_ACCUM_W'(native_response_bytes);
+
+    correction_header = request_header;
+    correction_header[QSHELL_RECORD_CLASS_LSB +: QSHELL_RECORD_CLASS_W] =
+        QSHELL_CLASS_CORRECTION;
+    correction_header[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] =
+        request_header[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] &
+        QSHELL_FLAG_END_OF_ROUND;
+    correction_header[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] =
+        QSHELL_PAYLOAD_BYTES_W'(response_count);
+    correction_header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
+        QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION;
+    correction_header[
+        QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W
+    ] = request_header[
+        QSHELL_DESTINATION_ENDPOINT_ID_LSB +: QSHELL_DESTINATION_ENDPOINT_ID_W
+    ];
+    correction_header[
+        QSHELL_DESTINATION_ENDPOINT_ID_LSB +: QSHELL_DESTINATION_ENDPOINT_ID_W
+    ] = request_header[
+        QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W
+    ];
+    correction_header[QSHELL_RECORD_SEQUENCE_LSB +: QSHELL_RECORD_SEQUENCE_W] = '0;
 
     axis_in.tready = state == ST_FIRST || state == ST_CAPTURE || state == ST_DISCARD;
 
     helios_axis_in.tdata = '0;
-    helios_axis_in.tkeep = keep_for_bytes(submit_remaining);
-    helios_axis_in.tlast = submit_remaining <= AXIS_KEEP_W;
+    helios_axis_in.tkeep = keep_for_bytes(32'(request_submit_remaining));
+    helios_axis_in.tlast = 32'(request_submit_remaining) <= AXIS_KEEP_W;
     helios_axis_in.tid = request_tid;
     helios_axis_in.tvalid = state == ST_SUBMIT;
-    for (int lane = 0; lane < AXIS_KEEP_W; lane++) begin
-        if (request_submit_count + lane < request_bytes) begin
-            helios_axis_in.tdata[lane*8 +: 8] =
-                request_payload[(request_submit_count + lane)*8 +: 8];
-        end
+    // Payload byte 0 starts in lane 48 of the first QSH2 beat. Each native
+    // beat therefore joins 16 bytes from one record beat with 48 from the next.
+    if (state == ST_SUBMIT) begin
+        helios_axis_in.tdata = {
+            request_beats[request_submit_beat + 1'b1][HEADER_BITS-1:0],
+            request_beats[request_submit_beat][AXIS_DATA_W-1:HEADER_BITS]
+        };
     end
 
     helios_axis_out.tready = state == ST_WAIT_RESPONSE &&
-        response_count + native_response_bytes <= MAX_RESPONSE_BYTES;
+        response_next_count <= RESPONSE_ACCUM_W'(MAX_RESPONSE_BYTES);
 
     axis_out.tdata = '0;
     axis_out.tkeep = '0;
     axis_out.tid = request_tid;
     axis_out.tlast = 1'b0;
     axis_out.tvalid = state == ST_EMIT;
-
-    emit_payload_offset = '0;
-    emit_remaining = response_count;
     if (state == ST_EMIT) begin
-        if (output_beat == 0) begin
-            axis_out.tdata[HEADER_BITS-1:0] = request_header;
-            axis_out.tdata[QSHELL_RECORD_CLASS_LSB +: QSHELL_RECORD_CLASS_W] =
-                QSHELL_CLASS_CORRECTION;
-            axis_out.tdata[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] =
-                request_header[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] &
-                QSHELL_FLAG_END_OF_ROUND;
-            axis_out.tdata[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] =
-                response_count;
-            axis_out.tdata[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
-                QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION;
-            axis_out.tdata[
-                QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W
-            ] = request_header[
-                QSHELL_DESTINATION_ENDPOINT_ID_LSB +: QSHELL_DESTINATION_ENDPOINT_ID_W
-            ];
-            axis_out.tdata[
-                QSHELL_DESTINATION_ENDPOINT_ID_LSB +: QSHELL_DESTINATION_ENDPOINT_ID_W
-            ] = request_header[
-                QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W
-            ];
-            axis_out.tdata[QSHELL_RECORD_SEQUENCE_LSB +: QSHELL_RECORD_SEQUENCE_W] = 0;
-            for (int lane = 0; lane < FIRST_PAYLOAD_BYTES; lane++) begin
-                if (lane < response_count) begin
-                    axis_out.tdata[(QSHELL_HEADER_BYTES + lane)*8 +: 8] =
-                        response_payload[lane*8 +: 8];
-                end
-            end
-            axis_out.tkeep = keep_for_bytes(QSHELL_HEADER_BYTES + response_count);
-            axis_out.tlast = response_count <= FIRST_PAYLOAD_BYTES;
+        if (output_beat == '0) begin
+            axis_out.tdata = {
+                response_beats[0][FIRST_PAYLOAD_BITS-1:0],
+                correction_header
+            };
+            axis_out.tkeep = keep_for_bytes(
+                QSHELL_HEADER_BYTES + 32'(response_emit_remaining)
+            );
+            axis_out.tlast =
+                32'(response_emit_remaining) <= FIRST_PAYLOAD_BYTES;
         end else begin
-            emit_payload_offset = FIRST_PAYLOAD_BYTES +
-                (output_beat - 1) * AXIS_KEEP_W;
-            emit_remaining = response_count - emit_payload_offset;
-            for (int lane = 0; lane < AXIS_KEEP_W; lane++) begin
-                if (emit_payload_offset + lane < response_count) begin
-                    axis_out.tdata[lane*8 +: 8] =
-                        response_payload[(emit_payload_offset + lane)*8 +: 8];
-                end
-            end
-            axis_out.tkeep = keep_for_bytes(emit_remaining);
-            axis_out.tlast = emit_remaining <= AXIS_KEEP_W;
+            // Continuations reverse the request alignment: 48 bytes from the
+            // current native beat followed by 16 bytes from the next one.
+            axis_out.tdata = {
+                response_beats[output_beat][FIRST_PAYLOAD_BITS-1:0],
+                response_beats[output_beat - 1'b1][
+                    AXIS_DATA_W-1:FIRST_PAYLOAD_BITS
+                ]
+            };
+            axis_out.tkeep = keep_for_bytes(32'(response_emit_remaining));
+            axis_out.tlast = 32'(response_emit_remaining) <= AXIS_KEEP_W;
         end
     end
 end
@@ -234,12 +244,13 @@ always_ff @(posedge aclk) begin
         request_header <= '0;
         request_tid <= '0;
         header_valid <= 1'b0;
-        request_payload <= '0;
-        request_bytes <= '0;
-        request_capture_count <= '0;
-        request_submit_count <= '0;
-        response_payload <= '0;
+        request_capture_remaining <= '0;
+        request_submit_remaining <= '0;
+        request_capture_beat <= '0;
+        request_submit_beat <= '0;
         response_count <= '0;
+        response_emit_remaining <= '0;
+        response_capture_beat <= '0;
         output_beat <= '0;
     end else begin
         case (state)
@@ -249,22 +260,19 @@ always_ff @(posedge aclk) begin
                         request_header <= axis_in.tdata[HEADER_BITS-1:0];
                         request_tid <= axis_in.tid;
                         header_valid <= 1'b1;
-                        request_payload <= '0;
-                        request_bytes <= REQUEST_COUNT_W'(first_payload_bytes);
-                        request_capture_count <= REQUEST_COUNT_W'(
-                            first_payload_bytes < FIRST_PAYLOAD_BYTES ?
-                                first_payload_bytes : FIRST_PAYLOAD_BYTES
+                        request_beats[0] <= axis_in.tdata;
+                        request_capture_remaining <= REQUEST_COUNT_W'(
+                            first_payload_bytes > FIRST_PAYLOAD_BYTES ?
+                                first_payload_bytes - FIRST_PAYLOAD_BYTES : 0
                         );
-                        request_submit_count <= '0;
-                        response_payload <= '0;
+                        request_submit_remaining <=
+                            REQUEST_COUNT_W'(first_payload_bytes);
+                        request_capture_beat <= REQUEST_BEAT_W'(1);
+                        request_submit_beat <= '0;
                         response_count <= '0;
+                        response_emit_remaining <= '0;
+                        response_capture_beat <= '0;
                         output_beat <= '0;
-                        for (int lane = 0; lane < FIRST_PAYLOAD_BYTES; lane++) begin
-                            if (lane < first_payload_bytes) begin
-                                request_payload[lane*8 +: 8] <=
-                                    axis_in.tdata[(QSHELL_HEADER_BYTES + lane)*8 +: 8];
-                            end
-                        end
                         state <= axis_in.tlast ? ST_SUBMIT : ST_CAPTURE;
                     end else begin
                         header_valid <= 1'b0;
@@ -275,22 +283,19 @@ always_ff @(posedge aclk) begin
 
             ST_CAPTURE: begin
                 if (input_fire) begin
-                    if (axis_in.tkeep == keep_for_bytes(capture_remaining) &&
-                        axis_in.tlast == (capture_remaining <= AXIS_KEEP_W)) begin
-                        for (int lane = 0; lane < AXIS_KEEP_W; lane++) begin
-                            if (request_capture_count + lane < request_bytes) begin
-                                request_payload[(request_capture_count + lane)*8 +: 8] <=
-                                    axis_in.tdata[lane*8 +: 8];
-                            end
-                        end
-                        request_capture_count <= request_capture_count +
-                            REQUEST_COUNT_W'(
-                                capture_remaining < AXIS_KEEP_W ?
-                                    capture_remaining : AXIS_KEEP_W
-                            );
+                    if (axis_in.tkeep ==
+                            keep_for_bytes(32'(request_capture_remaining)) &&
+                        axis_in.tlast == (32'(request_capture_remaining) <=
+                            AXIS_KEEP_W)) begin
+                        request_beats[request_capture_beat] <= axis_in.tdata;
                         if (axis_in.tlast) begin
-                            request_submit_count <= '0;
+                            request_submit_beat <= '0;
                             state <= ST_SUBMIT;
+                        end else begin
+                            request_capture_beat <= request_capture_beat + 1'b1;
+                            request_capture_remaining <= REQUEST_COUNT_W'(
+                                32'(request_capture_remaining) - AXIS_KEEP_W
+                            );
                         end
                     end else begin
                         header_valid <= 1'b0;
@@ -302,28 +307,30 @@ always_ff @(posedge aclk) begin
             ST_SUBMIT: begin
                 if (native_request_fire) begin
                     if (helios_axis_in.tlast) begin
-                        response_payload <= '0;
                         response_count <= '0;
+                        response_emit_remaining <= '0;
+                        response_capture_beat <= '0;
                         state <= ST_WAIT_RESPONSE;
                     end else begin
-                        request_submit_count <= request_submit_count + AXIS_KEEP_W;
+                        request_submit_beat <= request_submit_beat + 1'b1;
+                        request_submit_remaining <= REQUEST_COUNT_W'(
+                            32'(request_submit_remaining) - AXIS_KEEP_W
+                        );
                     end
                 end
             end
 
             ST_WAIT_RESPONSE: begin
                 if (native_response_fire) begin
-                    for (int lane = 0; lane < AXIS_KEEP_W; lane++) begin
-                        if (helios_axis_out.tkeep[lane]) begin
-                            response_payload[(response_count + lane)*8 +: 8] <=
-                                helios_axis_out.tdata[lane*8 +: 8];
-                        end
-                    end
-                    response_count <= response_count +
-                        RESPONSE_COUNT_W'(native_response_bytes);
+                    response_beats[response_capture_beat] <= helios_axis_out.tdata;
+                    response_count <= RESPONSE_COUNT_W'(response_next_count);
                     if (helios_axis_out.tlast) begin
+                        response_emit_remaining <=
+                            RESPONSE_COUNT_W'(response_next_count);
                         output_beat <= '0;
                         state <= ST_EMIT;
+                    end else begin
+                        response_capture_beat <= response_capture_beat + 1'b1;
                     end
                 end
             end
@@ -335,6 +342,15 @@ always_ff @(posedge aclk) begin
                         state <= ST_FIRST;
                     end else begin
                         output_beat <= output_beat + 1'b1;
+                        if (output_beat == '0) begin
+                            response_emit_remaining <= RESPONSE_COUNT_W'(
+                                32'(response_emit_remaining) - FIRST_PAYLOAD_BYTES
+                            );
+                        end else begin
+                            response_emit_remaining <= RESPONSE_COUNT_W'(
+                                32'(response_emit_remaining) - AXIS_KEEP_W
+                            );
+                        end
                     end
                 end
             end
@@ -382,11 +398,13 @@ always_ff @(posedge aclk) begin
     if (aresetn && native_response_fire) begin
         assert (native_response_bytes != 0)
             else $error("Helios emitted an empty native response beat");
-        assert (helios_axis_out.tkeep == keep_for_bytes(native_response_bytes))
+        assert (helios_axis_out.tkeep ==
+            keep_for_bytes(32'(native_response_bytes)))
             else $error("Helios native response tkeep is not contiguous");
-        assert (helios_axis_out.tlast || native_response_bytes == AXIS_KEEP_W)
+        assert (helios_axis_out.tlast ||
+            native_response_bytes == BEAT_BYTE_COUNT_W'(AXIS_KEEP_W))
             else $error("Helios emitted a partial non-final native response beat");
-        assert (response_count + native_response_bytes <= MAX_RESPONSE_BYTES)
+        assert (response_next_count <= RESPONSE_ACCUM_W'(MAX_RESPONSE_BYTES))
             else $error("Helios native response exceeds configured distance bound");
     end
 end
