@@ -1,26 +1,24 @@
 #include <helios/helios_qshell_protocol.h>
 
-#include <algorithm>
 #include <cstddef>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 
 namespace helios::qshell {
 namespace {
 
-constexpr std::uint8_t magic[4] = {'Q', 'S', 'H', '2'};
-
-void append_u16_le(std::vector<std::uint8_t> &out, std::uint16_t value) {
-  out.push_back(static_cast<std::uint8_t>(value & 0xffu));
-  out.push_back(static_cast<std::uint8_t>((value >> 8u) & 0xffu));
+void write_u16_le(std::vector<std::uint8_t> &out, std::size_t offset,
+                  std::uint16_t value) {
+  out.at(offset) = static_cast<std::uint8_t>(value & 0xffu);
+  out.at(offset + 1) = static_cast<std::uint8_t>((value >> 8u) & 0xffu);
 }
 
-void append_u32_le(std::vector<std::uint8_t> &out, std::uint32_t value) {
-  out.push_back(static_cast<std::uint8_t>(value & 0xffu));
-  out.push_back(static_cast<std::uint8_t>((value >> 8u) & 0xffu));
-  out.push_back(static_cast<std::uint8_t>((value >> 16u) & 0xffu));
-  out.push_back(static_cast<std::uint8_t>((value >> 24u) & 0xffu));
+void write_u32_le(std::vector<std::uint8_t> &out, std::size_t offset,
+                  std::uint32_t value) {
+  out.at(offset) = static_cast<std::uint8_t>(value & 0xffu);
+  out.at(offset + 1) = static_cast<std::uint8_t>((value >> 8u) & 0xffu);
+  out.at(offset + 2) = static_cast<std::uint8_t>((value >> 16u) & 0xffu);
+  out.at(offset + 3) = static_cast<std::uint8_t>((value >> 24u) & 0xffu);
 }
 
 std::uint16_t read_u16_le(const std::vector<std::uint8_t> &bytes,
@@ -43,32 +41,40 @@ RecordHeader decode_header(const std::vector<std::uint8_t> &bytes) {
     throw std::runtime_error(
         "QSH2 Helios response is shorter than its record header");
   }
-  if (!std::equal(std::begin(magic), std::end(magic), bytes.begin())) {
+  if (read_u32_le(bytes, ::qshell::abi::offset::magic) !=
+      ::qshell::abi::magic) {
     throw std::runtime_error("QSH2 Helios response has invalid magic");
   }
-  if (bytes.at(4) != record_abi_version) {
+  if (bytes.at(::qshell::abi::offset::abi_version) != record_abi_version) {
     throw std::runtime_error(
         "Unsupported QShell record ABI in Helios response");
   }
-  if (read_u16_le(bytes, 8) != record_header_bytes ||
-      read_u16_le(bytes, 10) != 0) {
+  if (read_u16_le(bytes, ::qshell::abi::offset::header_bytes) !=
+          record_header_bytes ||
+      read_u16_le(bytes, ::qshell::abi::offset::reserved) != 0) {
     throw std::runtime_error(
         "QSH2 Helios response has an invalid header layout");
   }
 
   RecordHeader header;
-  header.abi_version = bytes.at(4);
-  header.record_class = bytes.at(5);
-  header.flags = read_u16_le(bytes, 6);
-  header.payload_bytes = read_u32_le(bytes, 12);
-  header.context_id = read_u32_le(bytes, 16);
-  header.round_id = read_u32_le(bytes, 20);
-  header.schema_id = read_u32_le(bytes, 24);
-  header.source_endpoint_id = read_u32_le(bytes, 28);
-  header.destination_endpoint_id = read_u32_le(bytes, 32);
-  header.route_capability_id = read_u32_le(bytes, 36);
-  header.route_version = read_u32_le(bytes, 40);
-  header.record_sequence = read_u32_le(bytes, 44);
+  header.abi_version = bytes.at(::qshell::abi::offset::abi_version);
+  header.record_class = bytes.at(::qshell::abi::offset::record_class);
+  header.flags = read_u16_le(bytes, ::qshell::abi::offset::flags);
+  header.payload_bytes =
+      read_u32_le(bytes, ::qshell::abi::offset::payload_bytes);
+  header.context_id = read_u32_le(bytes, ::qshell::abi::offset::context_id);
+  header.round_id = read_u32_le(bytes, ::qshell::abi::offset::round_id);
+  header.schema_id = read_u32_le(bytes, ::qshell::abi::offset::schema_id);
+  header.source_endpoint_id =
+      read_u32_le(bytes, ::qshell::abi::offset::source_endpoint_id);
+  header.destination_endpoint_id =
+      read_u32_le(bytes, ::qshell::abi::offset::destination_endpoint_id);
+  header.route_capability_id =
+      read_u32_le(bytes, ::qshell::abi::offset::route_capability_id);
+  header.route_version =
+      read_u32_le(bytes, ::qshell::abi::offset::route_version);
+  header.record_sequence =
+      read_u32_le(bytes, ::qshell::abi::offset::record_sequence);
   return header;
 }
 
@@ -109,23 +115,30 @@ std::vector<std::uint8_t> encode_request(const RecordHeader &header,
         "Helios request exceeds the QSH2 record payload capacity");
   }
 
-  std::vector<std::uint8_t> bytes;
+  std::vector<std::uint8_t> bytes(record_header_bytes, 0);
   bytes.reserve(record_header_bytes + native_request.size());
-  bytes.insert(bytes.end(), std::begin(magic), std::end(magic));
-  bytes.push_back(record_abi_version);
-  bytes.push_back(record_class_syndrome);
-  append_u16_le(bytes, header.flags);
-  append_u16_le(bytes, static_cast<std::uint16_t>(record_header_bytes));
-  append_u16_le(bytes, 0);
-  append_u32_le(bytes, static_cast<std::uint32_t>(native_request.size()));
-  append_u32_le(bytes, header.context_id);
-  append_u32_le(bytes, header.round_id);
-  append_u32_le(bytes, header.schema_id);
-  append_u32_le(bytes, header.source_endpoint_id);
-  append_u32_le(bytes, header.destination_endpoint_id);
-  append_u32_le(bytes, header.route_capability_id);
-  append_u32_le(bytes, header.route_version);
-  append_u32_le(bytes, header.record_sequence);
+  write_u32_le(bytes, ::qshell::abi::offset::magic, ::qshell::abi::magic);
+  bytes.at(::qshell::abi::offset::abi_version) = record_abi_version;
+  bytes.at(::qshell::abi::offset::record_class) = record_class_syndrome;
+  write_u16_le(bytes, ::qshell::abi::offset::flags, header.flags);
+  write_u16_le(bytes, ::qshell::abi::offset::header_bytes,
+               static_cast<std::uint16_t>(record_header_bytes));
+  write_u16_le(bytes, ::qshell::abi::offset::reserved, 0);
+  write_u32_le(bytes, ::qshell::abi::offset::payload_bytes,
+               static_cast<std::uint32_t>(native_request.size()));
+  write_u32_le(bytes, ::qshell::abi::offset::context_id, header.context_id);
+  write_u32_le(bytes, ::qshell::abi::offset::round_id, header.round_id);
+  write_u32_le(bytes, ::qshell::abi::offset::schema_id, header.schema_id);
+  write_u32_le(bytes, ::qshell::abi::offset::source_endpoint_id,
+               header.source_endpoint_id);
+  write_u32_le(bytes, ::qshell::abi::offset::destination_endpoint_id,
+               header.destination_endpoint_id);
+  write_u32_le(bytes, ::qshell::abi::offset::route_capability_id,
+               header.route_capability_id);
+  write_u32_le(bytes, ::qshell::abi::offset::route_version,
+               header.route_version);
+  write_u32_le(bytes, ::qshell::abi::offset::record_sequence,
+               header.record_sequence);
   bytes.insert(bytes.end(), native_request.begin(), native_request.end());
   return bytes;
 }

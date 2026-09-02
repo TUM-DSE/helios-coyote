@@ -235,6 +235,7 @@
           buildInputs = with pkgs; [ boost ];
 
           COYOTE_ROOT = coyoteRoot;
+          QSHELL_ROOT = qshell;
           cmakeFlags = [
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
             "-DCMAKE_POLICY_DEFAULT_CMP0167=OLD"
@@ -460,8 +461,7 @@
           helios-qshell-v80-app = heliosQshellD3V80App;
         };
 
-        heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext
-          heliosQshellD3U280Integrated.buildPhase;
+        heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
 
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
@@ -534,6 +534,15 @@
             verible-verilog-syntax \
               ${qshellSource}/src/hdl/helios/helios_coyote_wrapper.sv \
               ${qshellSource}/src/qshell/hdl/helios_qshell_wrapper.sv
+
+            grep -F '#include <qshell/qshell_abi_generated.hpp>' \
+              ${./sw/include/helios/helios_qshell_protocol.h} >/dev/null
+            if grep -R -n -E \
+                'record_(header_bytes|abi_version) = [0-9]|0x0001000[12]|constexpr.*magic\[' \
+                ${./sw/include} ${./sw/src}; then
+              echo "Helios contains a hand-written QSH2 ABI definition" >&2
+              exit 1
+            fi
 
             touch "$out"
           '';

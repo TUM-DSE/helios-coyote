@@ -23,6 +23,17 @@ else()
     add_subdirectory(${CYT_DIR}/sw ${CMAKE_BINARY_DIR}/coyote)
 endif()
 
+if(NOT DEFINED QSHELL_ROOT)
+    if(DEFINED ENV{QSHELL_ROOT})
+        set(QSHELL_ROOT "$ENV{QSHELL_ROOT}")
+    else()
+        message(FATAL_ERROR "QSHELL_ROOT is required for the generated QSH2 ABI")
+    endif()
+endif()
+if(NOT EXISTS "${QSHELL_ROOT}/include/qshell/qshell_abi_generated.hpp")
+    message(FATAL_ERROR "QSHELL_ROOT does not provide the generated QSH2 ABI")
+endif()
+
 set(TARGET_DIR "${CMAKE_SOURCE_DIR}/src")
 set(INCLUDE_DIR "${CMAKE_SOURCE_DIR}/include")
 
@@ -32,7 +43,10 @@ add_library(helios_protocol STATIC
     ${TARGET_DIR}/helios_protocol.cpp
     ${TARGET_DIR}/helios_qshell_protocol.cpp
 )
-target_include_directories(helios_protocol PUBLIC ${INCLUDE_DIR})
+target_include_directories(helios_protocol PUBLIC
+    ${INCLUDE_DIR}
+    ${QSHELL_ROOT}/include
+)
 
 add_library(helios_transport_coyote STATIC
     ${TARGET_DIR}/helios_transport_coyote.cpp

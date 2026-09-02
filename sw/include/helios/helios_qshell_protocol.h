@@ -5,19 +5,24 @@
 #include <vector>
 
 #include <helios/helios_protocol.h>
+#include <qshell/qshell_abi_generated.hpp>
 
 namespace helios::qshell {
 
-constexpr std::size_t record_header_bytes = 48;
+constexpr std::size_t record_header_bytes = ::qshell::abi::header_bytes;
 constexpr std::size_t maximum_record_beats = 16;
 constexpr std::size_t record_payload_capacity =
-    maximum_record_beats * 64 - record_header_bytes;
-constexpr std::uint8_t record_abi_version = 2;
-constexpr std::uint8_t record_class_syndrome = 1;
-constexpr std::uint8_t record_class_correction = 2;
-constexpr std::uint16_t flag_end_of_round = 0x0001;
-constexpr std::uint32_t schema_helios_phenom_syndrome = 0x00010001;
-constexpr std::uint32_t schema_helios_sparse_correction = 0x00010002;
+    maximum_record_beats * ::qshell::abi::beat_bytes - record_header_bytes;
+constexpr std::uint8_t record_abi_version = ::qshell::abi::version;
+constexpr std::uint8_t record_class_syndrome =
+    static_cast<std::uint8_t>(::qshell::abi::record_class::syndrome);
+constexpr std::uint8_t record_class_correction =
+    static_cast<std::uint8_t>(::qshell::abi::record_class::correction);
+constexpr std::uint16_t flag_end_of_round = ::qshell::abi::flag_end_of_round;
+constexpr std::uint32_t schema_helios_phenom_syndrome =
+    ::qshell::abi::schema_helios_phenom_syndrome;
+constexpr std::uint32_t schema_helios_sparse_correction =
+    ::qshell::abi::schema_helios_sparse_correction;
 
 struct RecordHeader {
   std::uint32_t context_id = 0;
