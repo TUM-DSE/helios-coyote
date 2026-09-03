@@ -128,6 +128,8 @@ wire [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator;
 reg [NEIGHBOR_COUNT-1 : 0] valid_from_root_comparator_q;
 reg [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator_q;
 reg root_update_hold;
+wire root_update_capture_pending = (|valid_from_root_comparator) &&
+                                   result_from_root_comparator < root;
 wire root_update_pending = (|valid_from_root_comparator_q) &&
                            result_from_root_comparator_q < root;
 
@@ -360,7 +362,7 @@ always@(posedge clk) begin
         busy <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( root_update_pending || root_update_hold ||
+            if( root_update_capture_pending || root_update_pending || root_update_hold ||
                  next_cluster_parity != cluster_parity ||
                  next_cluster_touching_boundary != cluster_touching_boundary ||
                  (|(parent_vector) & (|(parent_vector & parent_odd) != odd)) ||

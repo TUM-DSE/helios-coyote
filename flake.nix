@@ -394,8 +394,10 @@
           };
 
         heliosQshellD3V80App = mkHeliosQshellV80App 3 "phenom";
+        heliosQshellD3CircuitV80App = mkHeliosQshellV80App 3 "circuit";
         heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
+        heliosQshellD15CircuitV80App = mkHeliosQshellV80App 15 "circuit";
 
         mkHeliosQshellU280IntegratedPackages =
           d: noiseModel:
@@ -435,30 +437,71 @@
         heliosQshellD3U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3 "phenom";
         heliosQshellD9U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9 "phenom";
         heliosQshellD13U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 13 "phenom";
+        heliosQshellD3CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3 "circuit";
         heliosQshellD9CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9 "circuit";
         heliosQshellD13CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 13 "circuit";
+        heliosQshellD15CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 15 "circuit";
         heliosQshellD3U280Integrated =
           heliosQshellD3U280IntegratedPackages.helios-d3-phenom-qshell-u280-integrated;
         heliosQshellD9U280Integrated =
           heliosQshellD9U280IntegratedPackages.helios-d9-phenom-qshell-u280-integrated;
         heliosQshellD13U280Integrated =
           heliosQshellD13U280IntegratedPackages.helios-d13-phenom-qshell-u280-integrated;
+        heliosQshellD3CircuitU280Integrated =
+          heliosQshellD3CircuitU280IntegratedPackages.helios-d3-circuit-qshell-u280-integrated;
         heliosQshellD9CircuitU280Integrated =
           heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated;
         heliosQshellD13CircuitU280Integrated =
           heliosQshellD13CircuitU280IntegratedPackages.helios-d13-circuit-qshell-u280-integrated;
+        heliosQshellD15CircuitU280Integrated =
+          heliosQshellD15CircuitU280IntegratedPackages.helios-d15-circuit-qshell-u280-integrated;
+
+        heliosCircuitPackageMatrix = [
+          {
+            distance = 3;
+            standaloneU280 = heliosVariantHwPackages.helios-d3-circuit-u280;
+            standaloneV80 = heliosVariantHwPackages.helios-d3-circuit-v80;
+            qshellU280 = heliosQshellD3CircuitU280Integrated;
+            qshellV80 = heliosQshellD3CircuitV80App;
+          }
+          {
+            distance = 9;
+            standaloneU280 = heliosVariantHwPackages.helios-d9-circuit-u280;
+            standaloneV80 = heliosVariantHwPackages.helios-d9-circuit-v80;
+            qshellU280 = heliosQshellD9CircuitU280Integrated;
+            qshellV80 = heliosQshellD9CircuitV80App;
+          }
+          {
+            distance = 13;
+            standaloneU280 = heliosVariantHwPackages.helios-d13-circuit-u280;
+            standaloneV80 = heliosVariantHwPackages.helios-d13-circuit-v80;
+            qshellU280 = heliosQshellD13CircuitU280Integrated;
+            qshellV80 = heliosQshellD13CircuitV80App;
+          }
+          {
+            distance = 15;
+            standaloneU280 = heliosVariantHwPackages.helios-d15-circuit-u280;
+            standaloneV80 = heliosVariantHwPackages.helios-d15-circuit-v80;
+            qshellU280 = heliosQshellD15CircuitU280Integrated;
+            qshellV80 = heliosQshellD15CircuitV80App;
+          }
+        ];
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
           helios-d3-phenom-qshell-u280-integrated = heliosQshellD3U280Integrated;
           helios-d9-phenom-qshell-u280-integrated = heliosQshellD9U280Integrated;
           helios-d13-phenom-qshell-u280-integrated = heliosQshellD13U280Integrated;
+          helios-d3-circuit-qshell-u280-integrated = heliosQshellD3CircuitU280Integrated;
           helios-d9-circuit-qshell-u280-integrated = heliosQshellD9CircuitU280Integrated;
           helios-d13-circuit-qshell-u280-integrated = heliosQshellD13CircuitU280Integrated;
+          helios-d15-circuit-qshell-u280-integrated = heliosQshellD15CircuitU280Integrated;
           helios-qshell-u280-integrated = heliosQshellD3U280Integrated;
 
           helios-d3-phenom-qshell-v80-app = heliosQshellD3V80App;
+          helios-d3-circuit-qshell-v80-app = heliosQshellD3CircuitV80App;
           helios-d9-circuit-qshell-v80-app = heliosQshellD9CircuitV80App;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
+          helios-d15-circuit-qshell-v80-app = heliosQshellD15CircuitV80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-v80-app = heliosQshellD3V80App;
@@ -471,6 +514,20 @@
           assert qshellCoyoteRoot.rev == qshellCoyoteRevision;
           assert qshellCoyoteNix.rev == qshellCoyoteNixRevision;
           assert heliosQshellD3U280Integrated.pname == "helios-d3-phenom-qshell-u280-integrated";
+          assert builtins.length heliosCircuitPackageMatrix == 4;
+          assert lib.all (
+            entry:
+            let
+              dStr = toString entry.distance;
+            in
+            entry.standaloneU280.pname == "helios-d${dStr}-circuit-u280"
+            && entry.standaloneV80.pname == "helios-d${dStr}-circuit-v80"
+            && entry.qshellU280.pname == "helios-d${dStr}-circuit-qshell-u280-integrated"
+            && entry.qshellV80.pname == "helios-d${dStr}-circuit-qshell-v80-app"
+            && entry.qshellV80.coyoteTwoStage.kind == "app"
+            && entry.qshellV80.coyoteTwoStage.board == "v80"
+            && entry.qshellV80.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80
+          ) heliosCircuitPackageMatrix;
           assert lib.hasInfix ''"-DBUILD_APP:STRING=0"'' heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix ''"-DBUILD_STATIC:STRING=0"'' heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix ''"-DBUILD_SHELL:STRING=1"'' heliosQshellIntegratedBuildPhase;
@@ -494,6 +551,7 @@
             cat > "$out/contract" <<'EOF'
             QShell QSH2 U280 imported static + resident service + Helios aggregate route -> full image
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
+            QShell QSH2 circuit d3/d9/d13/d15 -> U280 aggregate and V80 BUILD_APP packages
             EOF
           '';
 
@@ -684,6 +742,23 @@
                 $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
                 ${./.}/hw/tests/processing_unit_root_chain_tb.sv
               timeout 30s ./build-circuit-chain/Vprocessing_unit_root_chain_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module controller_root_convergence_tb \
+                --Mdir build-controller-convergence \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                -I$circuitSource/src/hdl/helios/design/stage_controller \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/generics/fifo_fwft.v \
+                $circuitSource/src/hdl/helios/design/channels/serdes.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                $circuitSource/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v \
+                ${./.}/hw/tests/controller_root_convergence_tb.sv
+              timeout 30s ./build-controller-convergence/Vcontroller_root_convergence_tb
               touch "$out"
             '';
 
