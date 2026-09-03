@@ -226,6 +226,23 @@ module tb;
 
     logic [511:0] expected_data;
     logic [511:0] held_data;
+    integer input_cycle = 0;
+    integer last_input_fire_cycle = -2;
+    integer consecutive_input_fires = 0;
+    integer max_consecutive_input_fires = 0;
+
+    always @(posedge aclk) begin
+        input_cycle = input_cycle + 1;
+        if (axis_in.tvalid && axis_in.tready) begin
+            if (last_input_fire_cycle == input_cycle - 1)
+                consecutive_input_fires = consecutive_input_fires + 1;
+            else
+                consecutive_input_fires = 1;
+            if (consecutive_input_fires > max_consecutive_input_fires)
+                max_consecutive_input_fires = consecutive_input_fires;
+            last_input_fire_cycle = input_cycle;
+        end
+    end
 
     initial begin
         axis_in.tdata = '0;
@@ -403,6 +420,11 @@ module tb;
         assert (!dut.header_valid);
         $display("circuit d13 maximum response passed");
 `endif
+
+        // The four-beat request above must be accepted on consecutive clocks;
+        // buffering may add latency but must not reduce the input beat II.
+        assert (max_consecutive_input_fires >= 4)
+            else $fatal(1, "QShell input beat initiation interval exceeded one");
 
         $display("helios_qshell_wrapper_tb: PASS");
         $finish;

@@ -20,8 +20,7 @@ module unified_controller #(
     odd_clusters_PE,
     measurements,
     correction,
-    global_stage,
-    previous_global_stage
+    global_stage
 );
 
 `include "../../parameters/parameters.sv"
@@ -52,6 +51,8 @@ localparam CORRECTION_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND + EW_ERROR_COUN
 input clk;
 input reset;
 output reg [STAGE_WIDTH-1:0] global_stage;
+// This history is controller recurrence state, not an interface signal. Keeping
+// it internal avoids creating a dead output sink for cross-hierarchy retiming.
 reg [STAGE_WIDTH-1:0] global_stage_previous;
 
 input [PU_COUNT - 1 : 0]  odd_clusters_PE;
@@ -67,8 +68,6 @@ output reg [7 : 0] output_data;
 output reg output_valid;
 input output_ready;
 
-output wire [STAGE_WIDTH-1:0] previous_global_stage;
-assign previous_global_stage = global_stage_previous;
 reg result_valid;
 reg [ITERATION_COUNTER_WIDTH-1:0] iteration_counter;
 reg [31:0] cycle_counter;

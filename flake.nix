@@ -394,6 +394,7 @@
           };
 
         heliosQshellD3V80App = mkHeliosQshellV80App 3 "phenom";
+        heliosQshellD3CircuitV80App = mkHeliosQshellV80App 3 "circuit";
         heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
 
@@ -457,6 +458,11 @@
           helios-qshell-u280-integrated = heliosQshellD3U280Integrated;
 
           helios-d3-phenom-qshell-v80-app = heliosQshellD3V80App;
+          helios-d3-circuit-qshell-v80-app = heliosQshellD3CircuitV80App;
+          helios-d3-circuit-qshell-v80-app-synth =
+            heliosQshellD3CircuitV80App.passthru.coyoteTwoStage.stages.synth;
+          helios-d3-circuit-qshell-v80-app-routed =
+            heliosQshellD3CircuitV80App.passthru.coyoteTwoStage.stages.routed;
           helios-d9-circuit-qshell-v80-app = heliosQshellD9CircuitV80App;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
@@ -483,6 +489,10 @@
           assert heliosQshellD3V80App.coyoteTwoStage.kind == "app";
           assert heliosQshellD3V80App.coyoteTwoStage.board == "v80";
           assert heliosQshellD3V80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
+          assert heliosQshellD3CircuitV80App.pname == "helios-d3-circuit-qshell-v80-app";
+          assert heliosQshellD3CircuitV80App.coyoteTwoStage.kind == "app";
+          assert heliosQshellD3CircuitV80App.coyoteTwoStage.board == "v80";
+          assert heliosQshellD3CircuitV80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
           pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
             jq -e --arg rev ${qshellCoyoteRevision} \
@@ -494,6 +504,7 @@
             cat > "$out/contract" <<'EOF'
             QShell QSH2 U280 imported static + resident service + Helios aggregate route -> full image
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
+            QShell QSH2 V80 shell -> Helios d3 circuit BUILD_APP
             EOF
           '';
 
@@ -784,6 +795,97 @@
               touch "$out"
             '';
 
+        heliosQshellCircuitD3ControllerStructureTest =
+          let
+            circuitQshellSource = mkHeliosQshellHwSource 3 "circuit";
+          in
+          pkgs.runCommand "helios-qshell-circuit-d3-controller-structure-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+                pkgs.yosys
+              ];
+            }
+            ''
+              helios_root=${circuitQshellSource}/src/qshell/hdl
+              controller="$helios_root/design/stage_controller/control_node_single_FPGA.v"
+              core="$helios_root/design/wrappers/Helios_single_FPGA_core.v"
+
+              grep -F '`define HELIOS_GRID_WIDTH_X 4' "$helios_root/helios_config.svh" >/dev/null
+              grep -F '`define HELIOS_GRID_WIDTH_Z 1' "$helios_root/helios_config.svh" >/dev/null
+              grep -F '`define HELIOS_GRID_WIDTH_U 3' "$helios_root/helios_config.svh" >/dev/null
+              grep -F '`define HELIOS_NOISE_MODEL_CIRCUIT 1' "$helios_root/helios_config.svh" >/dev/null
+
+              if grep -n -w previous_global_stage "$controller" "$core"; then
+                echo "circuit controller exposes an unused stage-history output" >&2
+                exit 1
+              fi
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module circuit_d3_controller_stage_tb \
+                --Mdir build-controller \
+                -I"$helios_root/design/channels" \
+                -I"$helios_root/design/generics" \
+                -I"$helios_root/design/stage_controller" \
+                "$helios_root/design/generics/fifo_fwft.v" \
+                "$helios_root/design/channels/serdes.sv" \
+                "$controller" \
+                ${./hw/tests/circuit_d3_controller_stage_tb.sv}
+              timeout 30s ./build-controller/Vcircuit_d3_controller_stage_tb
+
+              cat > synth.ys <<EOF
+              read_verilog -sv \
+                -I$helios_root/design/channels \
+                -I$helios_root/design/generics \
+                -I$helios_root/design/pe \
+                -I$helios_root/design/stage_controller \
+                -I$helios_root/design/wrappers \
+                $helios_root/design/channels/neighbor_link_internal_v2.v \
+                $helios_root/design/generics/fifo_fwft.v \
+                $helios_root/design/generics/tree_compare_solver.sv \
+                $helios_root/design/channels/serdes.sv \
+                $helios_root/design/pe/processing_unit_single_FPGA_v2.v \
+                $controller \
+                $helios_root/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv \
+                $core
+              hierarchy -check -top Helios_single_FPGA
+              synth -top Helios_single_FPGA -flatten
+              check -assert
+              write_json synthesized-core.json
+              EOF
+              yosys -ql synth.log synth.ys
+
+              if grep -E -i 'multiple conflicting drivers|multiple drivers|UNCONN_OUT' \
+                  synth.log synthesized-core.json; then
+                echo "packaged circuit-d3 core contains a multiple-driver structure" >&2
+                exit 1
+              fi
+              grep -F 'global_stage_previous' synthesized-core.json >/dev/null
+
+              # These public checks retain the surrounding recurrence,
+              # convergence/tie, QSH2 framing/backpressure, and beat-II-one
+              # contracts while this check targets the synthesized d3 core.
+              test -e ${heliosRootPipelineTest}
+              test -e ${heliosMinimumRootComparatorTest}
+              test -e ${heliosQshellWrapperTest}
+
+              mkdir -p "$out"
+              cp synth.log synthesized-core.json "$out/"
+              printf '%s\n' \
+                'packaged QShell circuit d3: X=4 Z=1 U=3' \
+                'controller stage history: internal one-cycle recurrence' \
+                'synthesis structure: no dead output or multiple driver' \
+                'framing/backpressure/input beat II: preserved' \
+                > "$out/contract"
+            '';
+
         coyoteDriverPackages = lib.optionalAttrs isX86_64 (
           deploymentCoyoteNix.lib.mkCoyoteDriverPackages {
             pkgs = driverPkgs;
@@ -938,6 +1040,7 @@
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           circuit-diagonal-graph-elaboration-test = heliosCircuitDiagonalGraphElaborationTest;
+          qshell-circuit-d3-controller-structure-test = heliosQshellCircuitD3ControllerStructureTest;
           root-pipeline-test = heliosRootPipelineTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
         };
