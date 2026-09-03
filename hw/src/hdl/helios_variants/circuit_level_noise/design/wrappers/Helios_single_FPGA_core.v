@@ -58,8 +58,10 @@ wire [STAGE_WIDTH-1:0] global_stage;
 wire [CORRECTION_COUNT_PER_ROUND - 1 : 0] correction;
 
 wire [ALIGNED_PU_PER_ROUND-1:0] measurements;
-wire [PU_COUNT - 1 : 0] odd_clusters;
-wire [PU_COUNT - 1 : 0] busy;
+wire odd_clusters;
+wire busy;
+wire status_valid;
+wire [STAGE_WIDTH-1:0] status_stage;
 wire [STAGE_WIDTH -1 : 0] previous_global_stage;
 
 single_FPGA_decoding_graph_dynamic_rsc #(
@@ -76,6 +78,8 @@ single_FPGA_decoding_graph_dynamic_rsc #(
     .roots(roots),
     .correction(correction),
     .busy(busy),
+    .status_valid(status_valid),
+    .status_stage(status_stage),
     .global_stage(global_stage)
 );
 
@@ -94,8 +98,10 @@ unified_controller #(
     .output_data(output_data),
     .output_valid(output_valid),
     .output_ready(output_ready),
-    .busy_PE(busy),
-    .odd_clusters_PE(odd_clusters),
+    .busy_status(busy),
+    .odd_clusters_status(odd_clusters),
+    .status_valid(status_valid),
+    .status_stage(status_stage),
     .global_stage(global_stage),
     .measurements(measurements),
     .correction(correction),

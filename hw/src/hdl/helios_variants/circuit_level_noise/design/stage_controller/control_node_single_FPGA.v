@@ -16,8 +16,10 @@ module unified_controller #(
     output_valid,
     output_ready,
 
-    busy_PE, 
-    odd_clusters_PE,
+    busy_status,
+    odd_clusters_status,
+    status_valid,
+    status_stage,
     measurements,
     correction,
     global_stage,
@@ -54,8 +56,10 @@ input reset;
 output reg [STAGE_WIDTH-1:0] global_stage;
 reg [STAGE_WIDTH-1:0] global_stage_previous;
 
-input [PU_COUNT - 1 : 0]  odd_clusters_PE;
-input [PU_COUNT - 1 : 0]  busy_PE;
+input odd_clusters_status;
+input busy_status;
+input status_valid;
+input [STAGE_WIDTH-1:0] status_stage;
 output reg [ALIGNED_PU_PER_ROUND-1:0] measurements;
 input [CORRECTION_COUNT_PER_ROUND-1:0] correction;
 
@@ -73,13 +77,11 @@ reg result_valid;
 reg [ITERATION_COUNTER_WIDTH-1:0] iteration_counter;
 reg [31:0] cycle_counter;
 
-reg busy;
-reg odd_clusters;
-
-always@(posedge clk) begin
-    busy <= |busy_PE;
-    odd_clusters <= |odd_clusters_PE;
-end
+// A status value may only release the controller when it belongs to the
+// current stage. Treat pipeline fill and stage-transition drain cycles as busy.
+wire status_drain_pending = !status_valid || status_stage != global_stage;
+wire busy = status_drain_pending || busy_status;
+wire odd_clusters = odd_clusters_status;
 
 always @(posedge clk) begin
     if (reset) begin

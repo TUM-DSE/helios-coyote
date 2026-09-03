@@ -13,6 +13,8 @@ module single_FPGA_decoding_graph_dynamic_rsc #(
     odd_clusters,
     roots,
     busy,
+    status_valid,
+    status_stage,
     global_stage,
     correction
 );
@@ -46,10 +48,15 @@ input reset;
 input [PU_COUNT_PER_ROUND-1:0] measurements;
 input [STAGE_WIDTH-1:0] global_stage;
 
-output [PU_COUNT - 1 : 0] odd_clusters;
+output odd_clusters;
 output [(ADDRESS_WIDTH * PU_COUNT)-1:0] roots;
-output [PU_COUNT - 1 : 0] busy;
+output busy;
+output status_valid;
+output [STAGE_WIDTH-1:0] status_stage;
 output [CORRECTION_COUNT_PER_ROUND - 1 : 0] correction;
+
+wire [PU_COUNT - 1 : 0] odd_cluster_sources;
+wire [PU_COUNT - 1 : 0] busy_sources;
 
 genvar i;
 genvar j;
@@ -59,8 +66,8 @@ genvar k;
 `define INDEX_PLANAR(i, j) (i * GRID_WIDTH_Z + j)
 `define ADDRESS(i,j,k) ( (k<< (X_BIT_WIDTH + Z_BIT_WIDTH)) + (i<< Z_BIT_WIDTH) + j)
 `define roots(i, j, k) roots[ADDRESS_WIDTH*(`INDEX(i, j, k)+1)-1:ADDRESS_WIDTH*`INDEX(i, j, k)]
-`define odd_clusters(i, j, k) odd_clusters[`INDEX(i, j, k)]
-`define busy(i, j, k) busy[`INDEX(i, j, k)]
+`define odd_clusters(i, j, k) odd_cluster_sources[`INDEX(i, j, k)]
+`define busy(i, j, k) busy_sources[`INDEX(i, j, k)]
 `define PU(i, j, k) pu_k[k].pu_i[i].pu_j[j]
 
 generate
@@ -111,7 +118,22 @@ generate
         end
     end
 endgenerate
-    
+
+helios_plane_status_reducer #(
+    .PLANE_COUNT(GRID_WIDTH_U),
+    .SOURCES_PER_PLANE(PU_COUNT_PER_ROUND),
+    .STAGE_WIDTH(STAGE_WIDTH)
+) status_reducer (
+    .clk(clk),
+    .reset(reset),
+    .global_stage(global_stage),
+    .busy_in(busy_sources),
+    .odd_in(odd_cluster_sources),
+    .status_busy(busy),
+    .status_odd(odd_clusters),
+    .status_valid(status_valid),
+    .status_stage(status_stage)
+);
 
 generate
     for (k=GRID_WIDTH_U-1; k >= 0; k=k-1) begin: pu_k_extra
