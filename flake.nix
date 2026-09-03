@@ -684,6 +684,44 @@
               touch "$out"
             '';
 
+        heliosMinimumRootComparatorTest =
+          pkgs.runCommand "helios-minimum-root-comparator-test"
+            {
+              circuitSource = mkHeliosHwSource 9 "circuit";
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                -GCHANNEL_COUNT=6 \
+                --top-module minimum_root_comparator_tb \
+                --Mdir build-native \
+                ${./.}/hw/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                ${./.}/hw/tests/minimum_root_comparator_tb.sv
+              timeout 30s ./build-native/Vminimum_root_comparator_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                -GCHANNEL_COUNT=12 \
+                --top-module minimum_root_comparator_tb \
+                --Mdir build-circuit \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                ${./.}/hw/tests/minimum_root_comparator_tb.sv
+              timeout 30s ./build-circuit/Vminimum_root_comparator_tb
+              touch "$out"
+            '';
+
         coyoteDriverPackages = lib.optionalAttrs isX86_64 (
           deploymentCoyoteNix.lib.mkCoyoteDriverPackages {
             pkgs = driverPkgs;
@@ -838,6 +876,7 @@
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           root-pipeline-test = heliosRootPipelineTest;
+          minimum-root-comparator-test = heliosMinimumRootComparatorTest;
         };
 
         formatter = pkgs.nixfmt-rfc-style;

@@ -260,40 +260,52 @@ module min_val_less_8x_with_index #(
     output wire [CHANNEL_COUNT-1:0] output_valids
 );
 
-parameter ALL_EXPAND_COUNT = 16;
+localparam integer TREE_DEPTH = $clog2(CHANNEL_COUNT);
+localparam integer TREE_LEAVES = 1 << TREE_DEPTH;
+localparam integer INDEX_WIDTH = TREE_DEPTH > 0 ? TREE_DEPTH : 1;
 
-wire [ALL_EXPAND_COUNT-1:0] expanded_valids;
-wire [(DATA_WIDTH * ALL_EXPAND_COUNT)-1:0] expanded_values;
-`define expanded_value(i) expanded_values[((i+1) * DATA_WIDTH) - 1 : (i * DATA_WIDTH)]
-`define original_value(i) values[((i+1) * DATA_WIDTH) - 1 : (i * DATA_WIDTH)]
-
-wire [ALL_EXPAND_COUNT-1:0] output_expanded_valids;
+// Carry only value, validity, and the selected input index through the tree.
+// The former hierarchy propagated an expanding one-hot vector through every
+// comparison level, producing the demonstrated 15--16-level root path. Decode
+// the one-hot parent selection only after the balanced reduction. Equal minima
+// deliberately select the right operand, preserving the original tie rule.
+wire [TREE_DEPTH:0][TREE_LEAVES-1:0] tree_valid;
+wire [TREE_DEPTH:0][TREE_LEAVES-1:0][DATA_WIDTH-1:0] tree_value;
+wire [TREE_DEPTH:0][TREE_LEAVES-1:0][INDEX_WIDTH-1:0] tree_index;
 
 generate
-genvar i;
-// connect input valid to expended valids
-for (i=0; i < ALL_EXPAND_COUNT; i=i+1) begin: initialization
-    if (i < CHANNEL_COUNT) begin
-        assign `expanded_value(i) = `original_value(i);
-        assign expanded_valids[i] = valids[i];
-        assign output_valids[i] = output_expanded_valids[i];
-    end else begin
-        assign expanded_valids[i] = 0;  // not valid
+    for (genvar leaf = 0; leaf < TREE_LEAVES; leaf = leaf + 1) begin: initialize_minimum
+        if (leaf < CHANNEL_COUNT) begin
+            assign tree_valid[0][leaf] = valids[leaf];
+            assign tree_value[0][leaf] = values[leaf*DATA_WIDTH +: DATA_WIDTH];
+            assign tree_index[0][leaf] = leaf;
+        end else begin
+            assign tree_valid[0][leaf] = 1'b0;
+            assign tree_value[0][leaf] = '0;
+            assign tree_index[0][leaf] = '0;
+        end
     end
-end
 
+    for (genvar level = 0; level < TREE_DEPTH; level = level + 1) begin: minimum_level
+        localparam integer LEVEL_NODES = TREE_LEAVES >> (level + 1);
+        for (genvar node = 0; node < LEVEL_NODES; node = node + 1) begin: minimum_node
+            wire take_left;
+            assign take_left = tree_valid[level][2*node] &&
+                (!tree_valid[level][2*node+1] ||
+                 tree_value[level][2*node] < tree_value[level][2*node+1]);
+            assign tree_valid[level+1][node] =
+                tree_valid[level][2*node] || tree_valid[level][2*node+1];
+            assign tree_value[level+1][node] = take_left ?
+                tree_value[level][2*node] : tree_value[level][2*node+1];
+            assign tree_index[level+1][node] = take_left ?
+                tree_index[level][2*node] : tree_index[level][2*node+1];
+        end
+    end
 endgenerate
 
-
-min_val_8x_twice #(
-    .DATA_WIDTH(DATA_WIDTH),
-    .CHANNEL_COUNT(1)
-) min_val_8x_twice_1 (
-    .val(expanded_values),
-    .valid(expanded_valids),
-    .min_val(result),
-    .min_valid(output_expanded_valids)
-);
+assign result = tree_valid[TREE_DEPTH][0] ? tree_value[TREE_DEPTH][0] : '0;
+assign output_valids = tree_valid[TREE_DEPTH][0] ?
+    ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << tree_index[TREE_DEPTH][0]) : '0;
 
 endmodule
 
