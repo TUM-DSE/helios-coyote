@@ -1093,6 +1093,19 @@
                 --timing \
                 --assert \
                 -Wno-fatal \
+                --top-module processing_unit_root_boundary_tb \
+                --Mdir build-boundary \
+                -I${./.}/hw/src/hdl/helios/design/pe \
+                ${./.}/hw/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                ${./.}/hw/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                ${./.}/hw/tests/processing_unit_root_boundary_tb.sv
+              timeout 30s ./build-boundary/Vprocessing_unit_root_boundary_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
                 -GNEIGHBOR_COUNT=12 \
                 -GADDRESS_WIDTH=10 \
                 --top-module processing_unit_root_pipeline_tb \
@@ -1117,6 +1130,22 @@
                 $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
                 ${./.}/hw/tests/processing_unit_root_chain_tb.sv
               timeout 30s ./build-circuit-chain/Vprocessing_unit_root_chain_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                -GNEIGHBOR_COUNT=12 \
+                -GADDRESS_WIDTH=10 \
+                --top-module processing_unit_root_boundary_tb \
+                --Mdir build-circuit-boundary \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                ${./.}/hw/tests/processing_unit_root_boundary_tb.sv
+              timeout 30s \
+                ./build-circuit-boundary/Vprocessing_unit_root_boundary_tb
 
               verilator \
                 --binary \
@@ -1248,6 +1277,54 @@
                 ${./.}/hw/tests/minimum_root_comparator_tb.sv
               timeout 30s ./build-circuit/Vminimum_root_comparator_tb
               touch "$out"
+            '';
+
+        heliosRootComparatorRegisterStructureTest =
+          pkgs.runCommand "helios-root-comparator-register-structure-test"
+            {
+              circuitSource = mkHeliosHwSource 9 "circuit";
+              nativeBuildInputs = [
+                pkgs.python3
+                pkgs.yosys
+              ];
+            }
+            ''
+              generate_netlist() {
+                local label="$1"
+                local source_file="$2"
+                local data_width="$3"
+                local channel_count="$4"
+                local index_width="$5"
+
+                cat > "$label.ys" <<EOF
+              read_verilog -sv $source_file
+              chparam -set DATA_WIDTH $data_width -set CHANNEL_COUNT $channel_count -set INDEX_WIDTH $index_width min_val_less_8x_with_index
+              hierarchy -top min_val_less_8x_with_index
+              proc
+              write_json $label.json
+              EOF
+                yosys -ql "$label.log" "$label.ys"
+              }
+
+              generate_netlist \
+                normal \
+                ${./.}/hw/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                6 6 3
+              generate_netlist \
+                circuit \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                10 12 4
+
+              python3 ${./.}/hw/tests/check_root_comparator_registers.py \
+                --netlist "normal:$PWD/normal.json:6:6" \
+                --netlist "circuit:$PWD/circuit.json:10:12" \
+                --processing-unit \
+                  ${./.}/hw/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                --processing-unit \
+                  $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v
+
+              mkdir -p "$out"
+              cp normal.json normal.log circuit.json circuit.log "$out/"
             '';
 
         heliosQshellCircuitD3ControllerStructureTest =
@@ -1501,6 +1578,7 @@
           root-pipeline-test = heliosRootPipelineTest;
           controller-status-reduction-test = heliosControllerStatusReductionTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
+          root-comparator-register-structure-test = heliosRootComparatorRegisterStructureTest;
         };
 
         formatter = pkgs.nixfmt-rfc-style;

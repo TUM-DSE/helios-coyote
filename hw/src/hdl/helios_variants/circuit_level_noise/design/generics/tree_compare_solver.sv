@@ -252,60 +252,112 @@ endmodule
 
 module min_val_less_8x_with_index #(
     parameter DATA_WIDTH = 8,  // width of data to be compared
-    parameter CHANNEL_COUNT = 6  // number of channels to be compared
+    parameter CHANNEL_COUNT = 6,  // number of channels to be compared
+    parameter INDEX_WIDTH = CHANNEL_COUNT > 1 ? $clog2(CHANNEL_COUNT) : 1
 ) (
+    input wire clk,
+    input wire clear,
     input wire [(DATA_WIDTH * CHANNEL_COUNT)-1:0] values,
     input wire [CHANNEL_COUNT-1:0] valids,
     output wire [DATA_WIDTH-1:0] result,
+    output wire selected_valid,
+    output wire [INDEX_WIDTH-1:0] selected_index,
     output wire [CHANNEL_COUNT-1:0] output_valids
 );
 
 localparam integer TREE_DEPTH = $clog2(CHANNEL_COUNT);
 localparam integer TREE_LEAVES = 1 << TREE_DEPTH;
-localparam integer INDEX_WIDTH = TREE_DEPTH > 0 ? TREE_DEPTH : 1;
+localparam integer REGISTER_LEVEL = (TREE_DEPTH + 1) / 2;
+localparam integer GROUP_COUNT = TREE_LEAVES >> REGISTER_LEVEL;
+localparam integer OUTPUT_DEPTH = TREE_DEPTH - REGISTER_LEVEL;
 
-// Carry only value, validity, and the selected input index through the tree.
-// The former hierarchy propagated an expanding one-hot vector through every
-// comparison level, producing the demonstrated 15--16-level root path. Decode
-// the one-hot parent selection only after the balanced reduction. Equal minima
-// deliberately select the right operand, preserving the original tie rule.
-wire [TREE_DEPTH:0][TREE_LEAVES-1:0] tree_valid;
-wire [TREE_DEPTH:0][TREE_LEAVES-1:0][DATA_WIDTH-1:0] tree_value;
-wire [TREE_DEPTH:0][TREE_LEAVES-1:0][INDEX_WIDTH-1:0] tree_index;
+// Select one ordered winner from each contiguous input group before crossing
+// the only pipeline boundary. Every comparison takes the right operand on an
+// equal value, so reducing the registered group winners in the same order
+// preserves the rightmost-equal channel across and within groups.
+wire [REGISTER_LEVEL:0][TREE_LEAVES-1:0] input_tree_valid;
+wire [REGISTER_LEVEL:0][TREE_LEAVES-1:0][DATA_WIDTH-1:0] input_tree_value;
+wire [REGISTER_LEVEL:0][TREE_LEAVES-1:0][INDEX_WIDTH-1:0] input_tree_index;
+
+reg [GROUP_COUNT-1:0] group_winner_valid_q;
+reg [GROUP_COUNT-1:0][DATA_WIDTH-1:0] group_winner_value_q;
+reg [GROUP_COUNT-1:0][INDEX_WIDTH-1:0] group_winner_index_q;
+
+wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0] output_tree_valid;
+wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][DATA_WIDTH-1:0] output_tree_value;
+wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][INDEX_WIDTH-1:0] output_tree_index;
 
 generate
     for (genvar leaf = 0; leaf < TREE_LEAVES; leaf = leaf + 1) begin: initialize_minimum
         if (leaf < CHANNEL_COUNT) begin
-            assign tree_valid[0][leaf] = valids[leaf];
-            assign tree_value[0][leaf] = values[leaf*DATA_WIDTH +: DATA_WIDTH];
-            assign tree_index[0][leaf] = leaf;
+            assign input_tree_valid[0][leaf] = valids[leaf];
+            assign input_tree_value[0][leaf] = values[leaf*DATA_WIDTH +: DATA_WIDTH];
+            assign input_tree_index[0][leaf] = INDEX_WIDTH'(leaf);
         end else begin
-            assign tree_valid[0][leaf] = 1'b0;
-            assign tree_value[0][leaf] = '0;
-            assign tree_index[0][leaf] = '0;
+            assign input_tree_valid[0][leaf] = 1'b0;
+            assign input_tree_value[0][leaf] = '0;
+            assign input_tree_index[0][leaf] = '0;
         end
     end
 
-    for (genvar level = 0; level < TREE_DEPTH; level = level + 1) begin: minimum_level
+    for (genvar level = 0; level < REGISTER_LEVEL; level = level + 1) begin: input_minimum_level
         localparam integer LEVEL_NODES = TREE_LEAVES >> (level + 1);
         for (genvar node = 0; node < LEVEL_NODES; node = node + 1) begin: minimum_node
             wire take_left;
-            assign take_left = tree_valid[level][2*node] &&
-                (!tree_valid[level][2*node+1] ||
-                 tree_value[level][2*node] < tree_value[level][2*node+1]);
-            assign tree_valid[level+1][node] =
-                tree_valid[level][2*node] || tree_valid[level][2*node+1];
-            assign tree_value[level+1][node] = take_left ?
-                tree_value[level][2*node] : tree_value[level][2*node+1];
-            assign tree_index[level+1][node] = take_left ?
-                tree_index[level][2*node] : tree_index[level][2*node+1];
+            assign take_left = input_tree_valid[level][2*node] &&
+                (!input_tree_valid[level][2*node+1] ||
+                 input_tree_value[level][2*node] < input_tree_value[level][2*node+1]);
+            assign input_tree_valid[level+1][node] =
+                input_tree_valid[level][2*node] || input_tree_valid[level][2*node+1];
+            assign input_tree_value[level+1][node] = take_left ?
+                input_tree_value[level][2*node] : input_tree_value[level][2*node+1];
+            assign input_tree_index[level+1][node] = take_left ?
+                input_tree_index[level][2*node] : input_tree_index[level][2*node+1];
+        end
+    end
+
+    for (genvar node = 0; node < GROUP_COUNT; node = node + 1) begin: register_group_winner
+        always@(posedge clk) begin
+            if(clear) begin
+                group_winner_valid_q[node] <= 1'b0;
+                group_winner_value_q[node] <= '0;
+                group_winner_index_q[node] <= '0;
+            end else begin
+                group_winner_valid_q[node] <= input_tree_valid[REGISTER_LEVEL][node];
+                group_winner_value_q[node] <= input_tree_value[REGISTER_LEVEL][node];
+                group_winner_index_q[node] <= input_tree_index[REGISTER_LEVEL][node];
+            end
+        end
+    end
+
+    for (genvar node = 0; node < GROUP_COUNT; node = node + 1) begin: connect_group_winner
+        assign output_tree_valid[0][node] = group_winner_valid_q[node];
+        assign output_tree_value[0][node] = group_winner_value_q[node];
+        assign output_tree_index[0][node] = group_winner_index_q[node];
+    end
+
+    for (genvar level = 0; level < OUTPUT_DEPTH; level = level + 1) begin: output_minimum_level
+        localparam integer LEVEL_NODES = GROUP_COUNT >> (level + 1);
+        for (genvar node = 0; node < LEVEL_NODES; node = node + 1) begin: minimum_node
+            wire take_left;
+            assign take_left = output_tree_valid[level][2*node] &&
+                (!output_tree_valid[level][2*node+1] ||
+                 output_tree_value[level][2*node] < output_tree_value[level][2*node+1]);
+            assign output_tree_valid[level+1][node] =
+                output_tree_valid[level][2*node] || output_tree_valid[level][2*node+1];
+            assign output_tree_value[level+1][node] = take_left ?
+                output_tree_value[level][2*node] : output_tree_value[level][2*node+1];
+            assign output_tree_index[level+1][node] = take_left ?
+                output_tree_index[level][2*node] : output_tree_index[level][2*node+1];
         end
     end
 endgenerate
 
-assign result = tree_valid[TREE_DEPTH][0] ? tree_value[TREE_DEPTH][0] : '0;
-assign output_valids = tree_valid[TREE_DEPTH][0] ?
-    ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << tree_index[TREE_DEPTH][0]) : '0;
+assign selected_valid = output_tree_valid[OUTPUT_DEPTH][0];
+assign result = selected_valid ? output_tree_value[OUTPUT_DEPTH][0] : '0;
+assign selected_index = selected_valid ? output_tree_index[OUTPUT_DEPTH][0] : '0;
+assign output_valids = selected_valid ?
+    ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << selected_index) : '0;
 
 endmodule
 

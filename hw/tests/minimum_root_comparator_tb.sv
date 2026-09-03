@@ -4,72 +4,174 @@ module minimum_root_comparator_tb #(
     parameter int DATA_WIDTH = 9,
     parameter int CHANNEL_COUNT = 12
 );
-    logic [CHANNEL_COUNT*DATA_WIDTH-1:0] values;
-    logic [CHANNEL_COUNT-1:0] valids;
+    localparam int INDEX_WIDTH = CHANNEL_COUNT > 1 ? $clog2(CHANNEL_COUNT) : 1;
+
+    logic clk = 1'b0;
+    logic clear = 1'b1;
+    logic [CHANNEL_COUNT*DATA_WIDTH-1:0] values = '0;
+    logic [CHANNEL_COUNT-1:0] valids = '0;
     logic [DATA_WIDTH-1:0] result;
+    logic selected_valid;
+    logic [INDEX_WIDTH-1:0] selected_index;
     logic [CHANNEL_COUNT-1:0] output_valids;
+
+    always #2 clk = ~clk;
 
     min_val_less_8x_with_index #(
         .DATA_WIDTH(DATA_WIDTH),
-        .CHANNEL_COUNT(CHANNEL_COUNT)
+        .CHANNEL_COUNT(CHANNEL_COUNT),
+        .INDEX_WIDTH(INDEX_WIDTH)
     ) dut (
+        .clk(clk),
+        .clear(clear),
         .values(values),
         .valids(valids),
         .result(result),
+        .selected_valid(selected_valid),
+        .selected_index(selected_index),
         .output_valids(output_valids)
     );
 
-    task automatic check_result;
-        logic found;
-        logic [DATA_WIDTH-1:0] expected;
-        logic [CHANNEL_COUNT-1:0] expected_valids;
-        found = 1'b0;
-        expected = '0;
+    task automatic tick;
+        @(posedge clk);
+        #1;
+    endtask
+
+    task automatic reference_minimum(
+        output logic expected_valid,
+        output logic [DATA_WIDTH-1:0] expected_result,
+        output logic [INDEX_WIDTH-1:0] expected_index,
+        output logic [CHANNEL_COUNT-1:0] expected_valids
+    );
+        expected_valid = 1'b0;
+        expected_result = '0;
+        expected_index = '0;
         expected_valids = '0;
-        // The original comparator selects the right operand on equality, so
-        // scanning low to high with <= gives the exact surviving channel.
+        // Each tree node selects its right operand on equality. Scanning in
+        // channel order with <= yields the same ordered winner.
         for (int channel = 0; channel < CHANNEL_COUNT; channel++) begin
             if (valids[channel] &&
-                (!found || values[channel*DATA_WIDTH +: DATA_WIDTH] <= expected)) begin
-                found = 1'b1;
-                expected = values[channel*DATA_WIDTH +: DATA_WIDTH];
+                (!expected_valid ||
+                 values[channel*DATA_WIDTH +: DATA_WIDTH] <= expected_result)) begin
+                expected_valid = 1'b1;
+                expected_result = values[channel*DATA_WIDTH +: DATA_WIDTH];
+                expected_index = INDEX_WIDTH'(channel);
                 expected_valids = '0;
                 expected_valids[channel] = 1'b1;
             end
         end
-        #1;
-        if (result !== expected || output_valids !== expected_valids)
+    endtask
+
+    task automatic check_outputs(
+        input string label_text,
+        input logic expected_valid,
+        input logic [DATA_WIDTH-1:0] expected_result,
+        input logic [INDEX_WIDTH-1:0] expected_index,
+        input logic [CHANNEL_COUNT-1:0] expected_valids
+    );
+        if (selected_valid !== expected_valid || result !== expected_result ||
+            selected_index !== expected_index || output_valids !== expected_valids)
             $fatal(1,
-                   "minimum mismatch channels=%0d valids=%b result=%0d/%0d selected=%b/%b",
-                   CHANNEL_COUNT, valids, result, expected,
-                   output_valids, expected_valids);
+                   "%s mismatch valid=%b/%b result=%0d/%0d index=%0d/%0d onehot=%b/%b",
+                   label_text, selected_valid, expected_valid, result, expected_result,
+                   selected_index, expected_index, output_valids, expected_valids);
+    endtask
+
+    task automatic capture_and_check(input string label_text);
+        logic expected_valid;
+        logic [DATA_WIDTH-1:0] expected_result;
+        logic [INDEX_WIDTH-1:0] expected_index;
+        logic [CHANNEL_COUNT-1:0] expected_valids;
+
+        reference_minimum(expected_valid, expected_result, expected_index,
+                          expected_valids);
+        tick();
+        check_outputs(label_text, expected_valid, expected_result, expected_index,
+                      expected_valids);
     endtask
 
     initial begin
-        values = '0;
-        valids = '0;
-        check_result();
+        logic held_valid;
+        logic [DATA_WIDTH-1:0] held_result;
+        logic [INDEX_WIDTH-1:0] held_index;
+        logic [CHANNEL_COUNT-1:0] held_valids;
+        int unsigned random_state = 32'h6d696474;
 
-        // Highest legal channel and non-power-of-two padding boundary.
-        values[(CHANNEL_COUNT-1)*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(3);
-        valids[CHANNEL_COUNT-1] = 1'b1;
-        check_result();
+        if (CHANNEL_COUNT < 4)
+            $fatal(1, "mid-tree comparator test requires at least four channels");
 
-        // Duplicate minima must retain the historical rightmost-on-tie rule.
+        repeat (2) tick();
+        check_outputs("initial clear", 1'b0, '0, '0, '0);
+        clear = 1'b0;
+
+        // Every legal index, including a non-power-of-two final group, must
+        // cross the boundary with value and validity intact.
+        for (int winner = 0; winner < CHANNEL_COUNT; winner++) begin
+            values = '1;
+            valids = '0;
+            values[winner*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(winner + 3);
+            valids[winner] = 1'b1;
+            capture_and_check("single group winner");
+        end
+
+        // Equal minima within and across contiguous groups retain the
+        // rightmost physical channel.
         values = '1;
         valids = '1;
-        values[0*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(7);
+        values[1*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(7);
         values[(CHANNEL_COUNT/2)*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(7);
         values[(CHANNEL_COUNT-1)*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(7);
-        check_result();
-        if (!output_valids[CHANNEL_COUNT-1])
-            $fatal(1, "rightmost duplicate minimum was not selected");
+        capture_and_check("cross-group rightmost tie");
+        if (selected_index !== INDEX_WIDTH'(CHANNEL_COUNT-1))
+            $fatal(1, "rightmost tie selected channel %0d", selected_index);
+
+        // Changes after an edge cannot leak through the post-register half.
+        held_valid = selected_valid;
+        held_result = result;
+        held_index = selected_index;
+        held_valids = output_valids;
+        values = '0;
+        valids = '0;
+        #1;
+        check_outputs("mid-cycle hold", held_valid, held_result, held_index,
+                      held_valids);
+        capture_and_check("all invalid");
+
+        // A candidate sampled while clear is asserted must never become a
+        // stale winner after clear is released.
+        values = '1;
+        valids = '0;
+        values[(CHANNEL_COUNT-1)*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(1);
+        valids[CHANNEL_COUNT-1] = 1'b1;
+        clear = 1'b1;
+        tick();
+        check_outputs("clear rejects stale winner", 1'b0, '0, '0, '0);
+        values = '0;
+        valids = '0;
+        clear = 1'b0;
+        capture_and_check("post-clear empty capture");
 
         for (int iteration = 0; iteration < 10000; iteration++) begin
-            valids = CHANNEL_COUNT'($urandom);
+            valids = CHANNEL_COUNT'($urandom(random_state));
             for (int channel = 0; channel < CHANNEL_COUNT; channel++)
-                values[channel*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'($urandom);
-            check_result();
+                values[channel*DATA_WIDTH +: DATA_WIDTH] =
+                    DATA_WIDTH'($urandom(random_state));
+
+            if ((iteration % 31) == 0) begin
+                valids = '1;
+                values[1*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(5);
+                values[(CHANNEL_COUNT/2)*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(5);
+                values[(CHANNEL_COUNT-1)*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(5);
+            end
+
+            capture_and_check("random ordered winner");
+
+            if ((iteration % 257) == 0) begin
+                clear = 1'b1;
+                tick();
+                check_outputs("random clear", 1'b0, '0, '0, '0);
+                clear = 1'b0;
+            end
         end
 
         $display("MINIMUM_ROOT_COMPARATOR_PASS channels=%0d", CHANNEL_COUNT);
