@@ -4,15 +4,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     flake-utils.url = "github:numtide/flake-utils";
-    coyote = {
-      url = "github:taugoust/Coyote";
-      flake = false;
-    };
+    coyote.follows = "qshell/coyote";
     coyote-nix = {
-      type = "github";
-      owner = "TUM-DSE";
-      repo = "coyote-nix";
-      ref = "master";
+      url = "github:TUM-DSE/coyote-nix/223b72997585e66e6a3bcc208236cb02f653338e";
+      inputs.coyote.follows = "coyote";
+      inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     deployment-coyote = {
@@ -63,9 +59,18 @@
         qshellCoyoteRoot = inputs.qshell-coyote;
         qshellCoyoteNix = inputs.qshell-coyote-nix;
         qshellLib = qshell.lib.${system};
+        qshellU280Shell = qshellLib.shellPackages.u280;
+        qshellU280StaticCheckpoint = {
+          stage = qshellU280Shell.coyoteTwoStage.physical.units.shell.validate;
+          manifestId = "10966f56fb54acc5f337df96a8ebb93567322bb3da57f77d4f94b337487eb99a";
+          checkpointSha256 = "3250e9153b2d52886d1def70101b286eea95e73bea33d1b3fecb139dd5549ffb";
+          coyoteSourceId = "06d94332001897aa79cf950e18f6fa98315c38d3c10fe41678f1f5e68fc902b0";
+          fixedRouteNets = 151901;
+        };
         qshellRevision = "fdb099f2d698535f185e90bff98e7d7987f5d969";
         qshellCoyoteRevision = "d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
         qshellCoyoteNixRevision = "9b6fec6d7c5223a821e209c2d3b4f3d75eb603b2";
+        coyoteNixRevision = "223b72997585e66e6a3bcc208236cb02f653338e";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         driverPkgs =
           doctorClusterXilinx.inputs.doctor-cluster-config.inputs.nixpkgs.legacyPackages.${system};
@@ -79,11 +84,6 @@
         deploymentTools = deploymentCoyoteNix.lib.mkTools {
           inherit pkgs xilinxShareRoot;
           coyoteRoot = deploymentCoyoteRoot;
-          platforms = linuxSystems;
-        };
-        qshellTools = qshellCoyoteNix.lib.mkTools {
-          inherit pkgs xilinxShareRoot;
-          coyoteRoot = qshellCoyoteRoot;
           platforms = linuxSystems;
         };
         mkApp = coyoteNix.lib.mkApp;
@@ -405,10 +405,13 @@
             dStr = toString d;
             pname = "helios-d${dStr}-${noiseModel}-qshell-u280-integrated";
           in
-          qshellCoyoteNix.lib.mkCoyoteBoardPackages {
-            inherit pkgs xilinxShareRoot;
-            tools = qshellTools;
-            coyoteRoot = qshellCoyoteRoot;
+          coyoteNix.lib.mkCoyoteBoardPackages {
+            inherit
+              pkgs
+              tools
+              coyoteRoot
+              xilinxShareRoot
+              ;
             xilinxShell = doctor.xilinxShell;
             hwSource = mkHeliosQshellIntegratedHwSource d noiseModel;
             pnamePrefix = pname;
@@ -420,7 +423,7 @@
               synthPname = "${pname}-synth";
               routedPname = "${pname}-routed";
               finalPname = pname;
-              staticCheckpointDirectory = "${qshellCoyoteRoot}/hw/checkpoints";
+              staticCheckpoint = qshellU280StaticCheckpoint;
               skipIntermediateRouteCheckpoints = true;
               finalEnablePr = false;
               staticCmakeFlags = [
@@ -449,6 +452,8 @@
           heliosQshellD13U280IntegratedPackages.helios-d13-phenom-qshell-u280-integrated;
         heliosQshellD3CircuitU280Integrated =
           heliosQshellD3CircuitU280IntegratedPackages.helios-d3-circuit-qshell-u280-integrated;
+        heliosQshellD3CircuitU280Static =
+          heliosQshellD3CircuitU280IntegratedPackages.helios-d3-circuit-qshell-u280-integrated-static;
         heliosQshellD9CircuitU280Integrated =
           heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated;
         heliosQshellD13CircuitU280Integrated =
@@ -508,12 +513,55 @@
         };
 
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
+        heliosQshellD3CircuitU280FinalContext = builtins.getContext (
+          heliosQshellD3CircuitU280Integrated.buildPhase
+        );
+        heliosQshellD3CircuitU280StaticContext = builtins.getContext (
+          heliosQshellD3CircuitU280Static.buildCommand
+        );
+        contextReferences =
+          context: package: builtins.hasAttr (builtins.unsafeDiscardStringContext package.drvPath) context;
 
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
+          assert coyoteRoot.rev == qshellCoyoteRevision;
           assert qshellCoyoteRoot.rev == qshellCoyoteRevision;
+          assert toString coyoteRoot == toString qshellCoyoteRoot;
+          assert coyoteNix.rev == coyoteNixRevision;
           assert qshellCoyoteNix.rev == qshellCoyoteNixRevision;
+          assert toString coyoteNix.lib.defaultCoyote == toString coyoteRoot;
           assert heliosQshellD3U280Integrated.pname == "helios-d3-phenom-qshell-u280-integrated";
+          assert
+            heliosQshellD3CircuitU280Static.coyoteStaticCheckpoint == {
+              api = "coyote-nix.u280-static-checkpoint/v1";
+              failClosed = true;
+              board = "u280";
+              architecture = "ultrascale_plus";
+              part = "xcu280-fsvh2892-2L-e";
+              toolVersion = "2023.2";
+              sourceStage = toString qshellU280StaticCheckpoint.stage;
+              inherit (qshellU280StaticCheckpoint)
+                checkpointSha256
+                coyoteSourceId
+                fixedRouteNets
+                manifestId
+                ;
+              reportHashesFromManifest = true;
+              staticLock = {
+                level = "routing";
+                protectedScope = "outside:inst_shell";
+              };
+              applicationLink = {
+                reconfigurableCell = "inst_shell";
+                preservePartitionPins = true;
+                rejectProtectedStaticDrift = true;
+              };
+            };
+          assert contextReferences heliosQshellD3CircuitU280FinalContext heliosQshellD3CircuitU280Static;
+          assert contextReferences heliosQshellD3CircuitU280StaticContext qshellU280StaticCheckpoint.stage;
+          assert lib.all (
+            path: !lib.hasInfix "-helios-d3-circuit-qshell-u280-integrated-static-routed-" path
+          ) (builtins.attrNames heliosQshellD3CircuitU280StaticContext);
           assert builtins.length heliosCircuitPackageMatrix == 4;
           assert lib.all (
             entry:
@@ -542,6 +590,8 @@
           assert heliosQshellD3V80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
           pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
+            test "$(jq -er '.nodes["coyote-nix"].locked.rev' ${./flake.lock})" = ${coyoteNixRevision}
+            jq -e '.nodes.root.inputs.coyote == ["qshell", "coyote"]' ${./flake.lock} >/dev/null
             jq -e --arg rev ${qshellCoyoteRevision} \
               'any(.nodes[]; .locked.rev? == $rev)' ${./flake.lock} >/dev/null
             jq -e --arg rev ${qshellCoyoteNixRevision} \
