@@ -463,6 +463,9 @@
           mkHeliosQshellU280IntegratedPackages 3 "circuit"
             { strict = true; };
         heliosQshellD9CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9 "circuit" { };
+        heliosQshellD9CircuitU280IntegratedStrictPackages =
+          mkHeliosQshellU280IntegratedPackages 9 "circuit"
+            { strict = true; };
         heliosQshellD13CircuitU280IntegratedPackages =
           mkHeliosQshellU280IntegratedPackages 13 "circuit"
             { };
@@ -485,6 +488,10 @@
           heliosQshellD3CircuitU280IntegratedStrictPackages.helios-d3-circuit-qshell-u280-integrated-strict-static;
         heliosQshellD9CircuitU280Integrated =
           heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated;
+        heliosQshellD9CircuitU280IntegratedStrict =
+          heliosQshellD9CircuitU280IntegratedStrictPackages.helios-d9-circuit-qshell-u280-integrated-strict;
+        heliosQshellD9CircuitU280StrictStatic =
+          heliosQshellD9CircuitU280IntegratedStrictPackages.helios-d9-circuit-qshell-u280-integrated-strict-static;
         heliosQshellD13CircuitU280Integrated =
           heliosQshellD13CircuitU280IntegratedPackages.helios-d13-circuit-qshell-u280-integrated;
         heliosQshellD15CircuitU280Integrated =
@@ -528,6 +535,7 @@
           helios-d3-circuit-qshell-u280-integrated = heliosQshellD3CircuitU280Integrated;
           helios-d3-circuit-qshell-u280-integrated-strict = heliosQshellD3CircuitU280IntegratedStrict;
           helios-d9-circuit-qshell-u280-integrated = heliosQshellD9CircuitU280Integrated;
+          helios-d9-circuit-qshell-u280-integrated-strict = heliosQshellD9CircuitU280IntegratedStrict;
           helios-d13-circuit-qshell-u280-integrated = heliosQshellD13CircuitU280Integrated;
           helios-d15-circuit-qshell-u280-integrated = heliosQshellD15CircuitU280Integrated;
           helios-qshell-u280-integrated = heliosQshellD3U280Integrated;
@@ -560,6 +568,34 @@
         );
         heliosQshellD3CircuitU280StrictStaticContext = builtins.getContext (
           heliosQshellD3CircuitU280StrictStatic.buildCommand
+        );
+        heliosQshellD9CircuitU280IntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD9CircuitU280Integrated.buildPhase;
+        heliosQshellD9CircuitU280IntegratedStrictBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD9CircuitU280IntegratedStrict.buildPhase;
+        heliosQshellD9CircuitU280StrictFinalContext = builtins.getContext (
+          heliosQshellD9CircuitU280IntegratedStrict.buildPhase
+        );
+        heliosQshellD9CircuitU280StrictStaticContext = builtins.getContext (
+          heliosQshellD9CircuitU280StrictStatic.buildCommand
+        );
+        heliosQshellD9CircuitV80Stages =
+          let
+            stages = heliosQshellD9CircuitV80App.passthru.coyoteTwoStage.stages;
+          in
+          [
+            stages.synth
+            stages.link
+            stages.opt
+            stages.place
+            stages.route
+            stages.validate
+            stages.validationGate
+            heliosQshellD9CircuitV80App
+          ];
+        heliosQshellD9CircuitV80StagePnames = map (
+          stage: stage.pname or stage.name
+        ) heliosQshellD9CircuitV80Stages;
+        heliosQshellD9CircuitV80ValidationGateCommand = builtins.unsafeDiscardStringContext (
+          heliosQshellD9CircuitV80App.passthru.coyoteTwoStage.stages.validationGate.buildCommand
         );
         contextReferences =
           context: package: builtins.hasAttr (builtins.unsafeDiscardStringContext package.drvPath) context;
@@ -652,6 +688,46 @@
               builtins.attrNames heliosQshellD3CircuitU280StrictFinalContext
               ++ builtins.attrNames heliosQshellD3CircuitU280StrictStaticContext
             );
+          assert heliosQshellD9CircuitU280Integrated.pname == "helios-d9-circuit-qshell-u280-integrated";
+          assert lib.hasInfix "-DEN_TIMING_CHECK:BOOL=OFF" heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0"
+            heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert !lib.hasInfix "-DEN_TIMING_CHECK:BOOL=ON" heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert
+            !lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=1" heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert
+            heliosQshellD9CircuitU280IntegratedStrict.pname
+            == "helios-d9-circuit-qshell-u280-integrated-strict";
+          assert lib.hasInfix "-DEN_TIMING_CHECK:BOOL=ON" heliosQshellD9CircuitU280IntegratedStrictBuildPhase;
+          assert lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=1"
+            heliosQshellD9CircuitU280IntegratedStrictBuildPhase;
+          assert
+            !lib.hasInfix "-DEN_TIMING_CHECK:BOOL=OFF" heliosQshellD9CircuitU280IntegratedStrictBuildPhase;
+          assert
+            !lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0" heliosQshellD9CircuitU280IntegratedStrictBuildPhase;
+          assert
+            heliosQshellD9CircuitU280Integrated.drvPath != heliosQshellD9CircuitU280IntegratedStrict.drvPath;
+          assert builtins.hasAttr "helios-d9-circuit-qshell-u280-integrated-strict" heliosQshellHwPackages;
+          assert
+            heliosQshellHwPackages.helios-d9-circuit-qshell-u280-integrated-strict.drvPath
+            == heliosQshellD9CircuitU280IntegratedStrict.drvPath;
+          assert
+            heliosQshellD9CircuitU280StrictStatic.coyoteStaticCheckpoint
+            == heliosQshellD3CircuitU280StrictStatic.coyoteStaticCheckpoint;
+          assert contextReferences heliosQshellD9CircuitU280StrictFinalContext
+            heliosQshellD9CircuitU280StrictStatic;
+          assert contextReferences heliosQshellD9CircuitU280StrictStaticContext
+            qshellU280StaticCheckpoint.stage;
+          assert lib.all
+            (
+              path:
+              !lib.hasInfix "-helios-d9-circuit-qshell-u280-integrated-strict-static-synth-" path
+              && !lib.hasInfix "-helios-d9-circuit-qshell-u280-integrated-strict-static-routed-" path
+            )
+            (
+              builtins.attrNames heliosQshellD9CircuitU280StrictFinalContext
+              ++ builtins.attrNames heliosQshellD9CircuitU280StrictStaticContext
+            );
           assert builtins.length heliosCircuitPackageMatrix == 4;
           assert lib.all (
             entry:
@@ -682,6 +758,14 @@
           assert heliosQshellD3CircuitV80App.coyoteTwoStage.kind == "app";
           assert heliosQshellD3CircuitV80App.coyoteTwoStage.board == "v80";
           assert heliosQshellD3CircuitV80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
+          assert heliosQshellD9CircuitV80App.pname == "helios-d9-circuit-qshell-v80-app";
+          assert heliosQshellD9CircuitV80App.coyoteTwoStage.kind == "app";
+          assert heliosQshellD9CircuitV80App.coyoteTwoStage.board == "v80";
+          assert heliosQshellD9CircuitV80App.coyoteTwoStage.shellPackage == qshellLib.shellPackages.v80;
+          assert
+            builtins.length heliosQshellD9CircuitV80StagePnames
+            == builtins.length (lib.unique heliosQshellD9CircuitV80StagePnames);
+          assert lib.hasInfix ''if [ "$outcome" != accepted ]'' heliosQshellD9CircuitV80ValidationGateCommand;
           pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
             test "$(jq -er '.nodes["coyote-nix"].locked.rev' ${./flake.lock})" = ${coyoteNixRevision}
@@ -938,6 +1022,7 @@
                   "-I$helios_root/design/pe" \
                   "-I$helios_root/design/wrappers" \
                   "$helios_root/design/channels/neighbor_link_internal_v2.v" \
+                  "$helios_root/design/generics/plane_status_reducer.sv" \
                   "$helios_root/design/generics/tree_compare_solver.sv" \
                   "$helios_root/design/pe/processing_unit_single_FPGA_v2.v" \
                   "$helios_root/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv" \

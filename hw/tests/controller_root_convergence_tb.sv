@@ -40,25 +40,22 @@ module controller_root_convergence_tb;
     logic [7:0] controller_output_data;
     logic controller_output_valid;
     logic controller_output_ready = 1'b1;
-    logic [PU_COUNT-1:0] busy_pe;
-    logic [PU_COUNT-1:0] odd_clusters_pe = '0;
     logic [ALIGNED_PU_PER_ROUND-1:0] measurements;
     logic [CORRECTION_COUNT_PER_ROUND-1:0] correction = '0;
     logic [2:0] global_stage;
-    logic [2:0] previous_global_stage;
 
     logic [UNIT_COUNT-1:0][NEIGHBOR_COUNT-1:0] neighbor_fully_grown;
     logic [UNIT_COUNT-1:0][NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] input_data;
     logic [UNIT_COUNT-1:0][NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] output_data;
     logic [UNIT_COUNT-1:0][ADDRESS_WIDTH-1:0] root;
     logic [UNIT_COUNT-1:0] busy;
+    wire busy_status = |busy;
+    wire odd_clusters_status = 1'b0;
+    wire status_valid = 1'b1;
 
     always #2 clk = ~clk;
 
     always_comb begin
-        busy_pe = '0;
-        busy_pe[UNIT_COUNT-1:0] = busy;
-
         neighbor_fully_grown = '0;
         input_data = '0;
         for (int unit_index = 1; unit_index < UNIT_COUNT; unit_index++) begin
@@ -112,12 +109,13 @@ module controller_root_convergence_tb;
         .output_data(controller_output_data),
         .output_valid(controller_output_valid),
         .output_ready(controller_output_ready),
-        .busy_PE(busy_pe),
-        .odd_clusters_PE(odd_clusters_pe),
+        .busy_status(busy_status),
+        .odd_clusters_status(odd_clusters_status),
+        .status_valid(status_valid),
+        .status_stage(global_stage),
         .measurements(measurements),
         .correction(correction),
-        .global_stage(global_stage),
-        .previous_global_stage(previous_global_stage)
+        .global_stage(global_stage)
     );
 
     task automatic tick;

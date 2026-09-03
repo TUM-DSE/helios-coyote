@@ -135,7 +135,6 @@ module controller_status_reduction_tb #(
   logic output_ready = 1'b1;
   wire [ALIGNED_PU_PER_ROUND-1:0] measurements;
   logic [CORRECTION_COUNT_PER_ROUND-1:0] correction = '0;
-  wire [STAGE_WIDTH-1:0] previous_global_stage;
 
   unified_controller #(
       .GRID_WIDTH_X(GRID_WIDTH_X),
@@ -158,8 +157,7 @@ module controller_status_reduction_tb #(
       .status_stage(controller_status_stage),
       .measurements(measurements),
       .correction(correction),
-      .global_stage(controller_stage),
-      .previous_global_stage(previous_global_stage)
+      .global_stage(controller_stage)
   );
 
   task automatic tick;
