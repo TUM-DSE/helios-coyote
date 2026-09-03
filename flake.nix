@@ -1061,6 +1061,10 @@
               ];
             }
             ''
+              python3 ${./.}/hw/tests/check_root_capture_structure.py \
+                ${./.}/hw/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v
+
               mkdir -p build
               verilator \
                 --binary \

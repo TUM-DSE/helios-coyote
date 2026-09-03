@@ -29,6 +29,7 @@ module processing_unit #(
 `include "../../parameters/parameters.sv"
 
 localparam EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 1 + 1 + 1 + 1 + 3;
+localparam ROOT_INDEX_WIDTH = NEIGHBOR_COUNT > 1 ? $clog2(NEIGHBOR_COUNT) : 1;
 
 input clk;
 input reset;
@@ -91,7 +92,7 @@ for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: output_2d
         if(stage == STAGE_MEASUREMENT_LOADING) begin
             root_to_neighbor_q <= ADDRESS;
         end else if(stage == STAGE_MERGE && root_update_pending) begin
-            root_to_neighbor_q <= result_from_root_comparator_q;
+            root_to_neighbor_q <= root_selection_result_q;
         end else begin
             root_to_neighbor_q <= root;
         end
@@ -142,13 +143,15 @@ assign neighbor_increase = odd && (stage == STAGE_GROW) && (last_stage != STAGE_
 
 // root is the minimum of valid roots
 // when root changes : change parent vector
-wire [NEIGHBOR_COUNT-1 : 0] valid_from_root_comparator;
-wire [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator;
-reg [NEIGHBOR_COUNT-1 : 0] valid_from_root_comparator_q;
-reg [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator_q;
+wire root_selection_valid;
+wire [ROOT_INDEX_WIDTH-1:0] root_selection_index;
+wire [ADDRESS_WIDTH-1:0] root_selection_result;
+reg root_selection_valid_q;
+reg [ROOT_INDEX_WIDTH-1:0] root_selection_index_q;
+reg [ADDRESS_WIDTH-1:0] root_selection_result_q;
 reg root_update_hold;
-wire root_update_pending = (|valid_from_root_comparator_q) &&
-                           result_from_root_comparator_q < root;
+wire root_update_pending = root_selection_valid_q &&
+                           root_selection_result_q < root;
 wire root_update_capture_pending = |root_update_capture_candidates;
 
 min_val_less_8x_with_index #(
@@ -157,23 +160,26 @@ min_val_less_8x_with_index #(
 ) u_tree_compare_solver (
     .values(neighbor_root),
     .valids(neighbor_fully_grown & ~neighbor_is_boundary),
-    .result(result_from_root_comparator),
-    .output_valids(valid_from_root_comparator)
+    .result(root_selection_result),
+    .selected_valid(root_selection_valid),
+    .selected_index(root_selection_index),
+    .output_valids()
 );
 
-// Root propagation is iterative during STAGE_MERGE. Register the local
-// reduction before updating root so the neighbor network and the minimum tree
-// do not form one long root-to-clock-enable path. The controller remains in
-// the merge stage while any processing unit reports a pending update, so this
-// additional local iteration preserves convergence semantics.
+// Root propagation is iterative during STAGE_MERGE. Register only the compact
+// balanced-tree selection before updating root. Decode its index at the
+// parent-vector commit, keeping the public comparator one-hot off this capture
+// boundary without changing the recurrence cycle.
 always@(posedge clk) begin
     if(reset || stage != STAGE_MERGE) begin
-        valid_from_root_comparator_q <= 0;
-        result_from_root_comparator_q <= 0;
+        root_selection_valid_q <= 0;
+        root_selection_index_q <= 0;
+        root_selection_result_q <= 0;
         root_update_hold <= 0;
     end else begin
-        valid_from_root_comparator_q <= valid_from_root_comparator;
-        result_from_root_comparator_q <= result_from_root_comparator;
+        root_selection_valid_q <= root_selection_valid;
+        root_selection_index_q <= root_selection_index;
+        root_selection_result_q <= root_selection_result;
         // Keep global convergence busy across the cycle in which a neighbor
         // captures this unit's newly propagated root.
         root_update_hold <= root_update_pending;
@@ -187,8 +193,9 @@ always@(posedge clk) begin
     end else begin
         if (stage == STAGE_MERGE) begin
             if(root_update_pending) begin
-                root <= result_from_root_comparator_q;
-                parent_vector <= valid_from_root_comparator_q;
+                root <= root_selection_result_q;
+                parent_vector <= {{(NEIGHBOR_COUNT-1){1'b0}}, 1'b1} <<
+                                 root_selection_index_q;
             end
         end
     end

@@ -67,6 +67,14 @@ module processing_unit_root_pipeline_tb #(
         end
     endtask
 
+    function automatic logic [NEIGHBOR_COUNT-1:0] read_parent_vector;
+        logic [NEIGHBOR_COUNT-1:0] value;
+        value = '0;
+        for (int channel = 0; channel < NEIGHBOR_COUNT; channel++)
+            value[channel] = output_data[channel*EXPOSED_DATA_SIZE + ADDRESS_WIDTH];
+        return value;
+    endfunction
+
     function automatic logic [31:0] next_random(input logic [31:0] value);
         logic [31:0] mixed;
         mixed = value;
@@ -99,12 +107,16 @@ module processing_unit_root_pipeline_tb #(
         repeat (2) tick();
         if (root !== LOCAL_ADDRESS)
             $fatal(1, "measurement loading did not initialize root: %0d", root);
+        if (read_parent_vector() !== '0)
+            $fatal(1, "measurement loading did not clear parent vector");
         check_root_outputs(-1, 0);
 
         global_stage = STAGE_MERGE;
         repeat (2) begin
             tick();
             check_root_outputs(-1, 1);
+            if (read_parent_vector() !== '0)
+                $fatal(1, "parent changed before the registered commit boundary");
         end
         if (root !== LOCAL_ADDRESS)
             $fatal(1, "root changed before registered minimum was available: %0d", root);
@@ -112,8 +124,8 @@ module processing_unit_root_pipeline_tb #(
         check_root_outputs(-1, 2);
         if (root !== ADDRESS_WIDTH'(7))
             $fatal(1, "registered minimum did not propagate: %0d", root);
-        if (output_data[4*EXPOSED_DATA_SIZE + ADDRESS_WIDTH] !== 1'b1)
-            $fatal(1, "tie-breaking parent selection was not retained");
+        if (read_parent_vector() !== (NEIGHBOR_COUNT'(1) << 4))
+            $fatal(1, "root and decoded rightmost parent did not commit atomically");
 
         set_neighbor_root(1, ADDRESS_WIDTH'(3));
         repeat (2) begin
@@ -122,6 +134,8 @@ module processing_unit_root_pipeline_tb #(
         end
         if (root !== ADDRESS_WIDTH'(3))
             $fatal(1, "subsequent iterative minimum did not propagate: %0d", root);
+        if (read_parent_vector() !== (NEIGHBOR_COUNT'(1) << 1))
+            $fatal(1, "subsequent decoded parent did not commit with root");
 
         repeat (2) tick();
         if (busy !== 1'b0)
@@ -180,10 +194,7 @@ module processing_unit_root_pipeline_tb #(
                     $fatal(1,
                            "random recurrence mismatch iteration=%0d root=%0d expected=%0d",
                            iteration, root, expected_root);
-                observed_parent = '0;
-                for (int channel = 0; channel < NEIGHBOR_COUNT; channel++)
-                    observed_parent[channel] =
-                        output_data[channel*EXPOSED_DATA_SIZE + ADDRESS_WIDTH];
+                observed_parent = read_parent_vector();
                 if (observed_parent !== expected_parent)
                     $fatal(1,
                            "random parent mismatch iteration=%0d parent=%b expected=%b",

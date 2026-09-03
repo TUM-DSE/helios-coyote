@@ -210,7 +210,9 @@ module min_val_less_8x_with_index #(
     input wire [(DATA_WIDTH * CHANNEL_COUNT)-1:0] values,
     input wire [CHANNEL_COUNT-1:0] valids,
     output wire [DATA_WIDTH-1:0] result,
-    output wire [CHANNEL_COUNT-1:0] output_valids
+    output wire [CHANNEL_COUNT-1:0] output_valids,
+    output wire selected_valid,
+    output wire [(CHANNEL_COUNT > 1 ? $clog2(CHANNEL_COUNT) : 1)-1:0] selected_index
 );
 
 localparam integer TREE_DEPTH = $clog2(CHANNEL_COUNT);
@@ -219,9 +221,10 @@ localparam integer INDEX_WIDTH = TREE_DEPTH > 0 ? TREE_DEPTH : 1;
 
 // Carry only value, validity, and the selected input index through the tree.
 // The former hierarchy propagated an expanding one-hot vector through every
-// comparison level, producing the demonstrated 15--16-level root path. Decode
-// the one-hot parent selection only after the balanced reduction. Equal minima
-// deliberately select the right operand, preserving the original tie rule.
+// comparison level, producing the demonstrated 15--16-level root path. Expose
+// the compact root selection directly and decode the public compatibility
+// one-hot only after the balanced reduction. Equal minima deliberately select
+// the right operand, preserving the original tie rule.
 wire [TREE_DEPTH:0][TREE_LEAVES-1:0] tree_valid;
 wire [TREE_DEPTH:0][TREE_LEAVES-1:0][DATA_WIDTH-1:0] tree_value;
 wire [TREE_DEPTH:0][TREE_LEAVES-1:0][INDEX_WIDTH-1:0] tree_index;
@@ -256,9 +259,11 @@ generate
     end
 endgenerate
 
-assign result = tree_valid[TREE_DEPTH][0] ? tree_value[TREE_DEPTH][0] : '0;
-assign output_valids = tree_valid[TREE_DEPTH][0] ?
-    ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << tree_index[TREE_DEPTH][0]) : '0;
+assign selected_valid = tree_valid[TREE_DEPTH][0];
+assign selected_index = selected_valid ? tree_index[TREE_DEPTH][0] : '0;
+assign result = selected_valid ? tree_value[TREE_DEPTH][0] : '0;
+assign output_valids = selected_valid ?
+    ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << selected_index) : '0;
 
 endmodule
 
