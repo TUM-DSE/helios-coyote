@@ -421,6 +421,9 @@
               staticCheckpointDirectory = "${qshellCoyoteRoot}/hw/checkpoints";
               skipIntermediateRouteCheckpoints = true;
               finalEnablePr = false;
+              staticCmakeFlags = [
+                "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
+              ];
               appCmakeFlags = [
                 "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
                 "-DEN_TIMING_CHECK:BOOL=OFF"
