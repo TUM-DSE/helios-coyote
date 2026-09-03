@@ -347,11 +347,18 @@ generate
                     wire is_error_systolic_in;
                     wire is_error_out;
                     wire [LINK_BIT_WIDTH-1:0] weight_in;
-                    if(k == GRID_WIDTH_U && j < GRID_WIDTH_Z && i < GRID_WIDTH_X) begin
+                    if(k == GRID_WIDTH_U && j < GRID_WIDTH_Z && i < GRID_WIDTH_X &&
+                       !(i == 0 || (i % 2 == 1 && j == GRID_WIDTH_Z-1))) begin
+                        // The synthetic k==GRID_WIDTH_U layer wraps DIAG_EAST links back to k==0.
+                        // Spatial-boundary links at k==0 already own the first row and the east
+                        // edge of odd rows, so exclude those directions from the wrap layer.
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, 0, `NEIGHBOR_IDX_DIAG_EAST, 2)
                     end else if(i==0 && j < GRID_WIDTH_Z && k < GRID_WIDTH_U) begin // First row
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, k, `NEIGHBOR_IDX_DIAG_EAST, 2)
-                    end else if (k == GRID_WIDTH_U+1 && i < GRID_WIDTH_X && j < GRID_WIDTH_Z) begin
+                    end else if (k == GRID_WIDTH_U+1 && i < GRID_WIDTH_X && j < GRID_WIDTH_Z &&
+                                 !(i % 2 == 0 && j == 0)) begin
+                         // The synthetic closure owns DIAG_WEST links at k==GRID_WIDTH_U-1 except
+                         // for the west edge of even rows, which the ordinary boundary case owns.
                          `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, GRID_WIDTH_U-1, `NEIGHBOR_IDX_DIAG_WEST, 2)
                     end else if(i==GRID_WIDTH_X && j < GRID_WIDTH_Z && k < GRID_WIDTH_U-1) begin // Last row
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i-1, j, k, `NEIGHBOR_IDX_DIAG_WEST, 2)
