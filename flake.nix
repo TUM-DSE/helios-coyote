@@ -618,7 +618,6 @@
         heliosRootPipelineTest =
           pkgs.runCommand "helios-root-pipeline-test"
             {
-              circuitSource = mkHeliosHwSource 9 "circuit";
               nativeBuildInputs = [
                 pkgs.gnumake
                 pkgs.python3
@@ -653,26 +652,42 @@
                 ${./.}/hw/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
                 ${./.}/hw/tests/processing_unit_root_chain_tb.sv
               timeout 30s ./build-chain/Vprocessing_unit_root_chain_tb
+              touch "$out"
+            '';
 
+        heliosCircuitRootRecurrenceTest =
+          pkgs.runCommand "helios-circuit-root-recurrence-test"
+            {
+              circuitSource = mkHeliosHwSource 9 "circuit";
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
               verilator \
                 --binary \
                 --timing \
                 --assert \
                 -Wno-fatal \
+                -GADDRESS_WIDTH=10 \
                 -GNEIGHBOR_COUNT=12 \
-                --top-module processing_unit_root_pipeline_tb \
+                --top-module processing_unit_root_recurrence_tb \
                 --Mdir build-circuit \
                 -I$circuitSource/src/hdl/helios/design/pe \
                 $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
                 $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
-                ${./.}/hw/tests/processing_unit_root_pipeline_tb.sv
-              timeout 30s ./build-circuit/Vprocessing_unit_root_pipeline_tb
+                ${./.}/hw/tests/processing_unit_root_recurrence_tb.sv
+              timeout 30s ./build-circuit/Vprocessing_unit_root_recurrence_tb
 
               verilator \
                 --binary \
                 --timing \
                 --assert \
                 -Wno-fatal \
+                -GADDRESS_WIDTH=10 \
                 -GNEIGHBOR_COUNT=12 \
                 --top-module processing_unit_root_chain_tb \
                 --Mdir build-circuit-chain \
@@ -701,6 +716,7 @@
                 --timing \
                 --assert \
                 -Wno-fatal \
+                -GDATA_WIDTH=10 \
                 -GCHANNEL_COUNT=6 \
                 --top-module minimum_root_comparator_tb \
                 --Mdir build-native \
@@ -713,6 +729,7 @@
                 --timing \
                 --assert \
                 -Wno-fatal \
+                -GDATA_WIDTH=10 \
                 -GCHANNEL_COUNT=12 \
                 --top-module minimum_root_comparator_tb \
                 --Mdir build-circuit \
@@ -876,6 +893,7 @@
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           root-pipeline-test = heliosRootPipelineTest;
+          circuit-root-recurrence-test = heliosCircuitRootRecurrenceTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
         };
 

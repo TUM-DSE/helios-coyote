@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 
 module processing_unit_root_chain_tb #(
+    parameter int ADDRESS_WIDTH = 6,
     parameter int NEIGHBOR_COUNT = 6
 );
-    localparam int ADDRESS_WIDTH = 6;
     localparam int EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 7;
     localparam logic [2:0] STAGE_IDLE = 3'd0;
     localparam logic [2:0] STAGE_MEASUREMENT_LOADING = 3'd1;
@@ -77,9 +77,9 @@ module processing_unit_root_chain_tb #(
         for (int cycle = 0; cycle < 20; cycle++) begin
             tick();
             if (|busy) saw_busy = 1;
-            if (saw_busy && root[2] != 6'd1 && !(|busy))
-                $fatal(1, "global busy dropped during pipelined root propagation");
-            if (root[2] == 6'd1) begin
+            if (saw_busy && root[2] != ADDRESS_WIDTH'(1) && !(|busy))
+                $fatal(1, "global busy dropped during root propagation");
+            if (root[2] == ADDRESS_WIDTH'(1)) begin
                 converged = 1;
                 break;
             end

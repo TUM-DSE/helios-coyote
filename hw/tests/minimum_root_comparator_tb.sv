@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 
 module minimum_root_comparator_tb #(
-    parameter int DATA_WIDTH = 9,
+    parameter int DATA_WIDTH = 10,
     parameter int CHANNEL_COUNT = 12
 );
     logic [CHANNEL_COUNT*DATA_WIDTH-1:0] values;
