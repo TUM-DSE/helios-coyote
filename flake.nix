@@ -772,7 +772,8 @@
         heliosQshellWrapperTest =
           let
             qshellSource = mkHeliosQshellHwSource 3 "phenom";
-            circuitQshellSource = mkHeliosQshellHwSource 13 "circuit";
+            circuitD9QshellSource = mkHeliosQshellHwSource 9 "circuit";
+            circuitD13QshellSource = mkHeliosQshellHwSource 13 "circuit";
           in
           pkgs.runCommand "helios-qshell-wrapper-test"
             {
@@ -805,10 +806,40 @@
                 -Wno-fatal \
                 --top-module tb \
                 --Mdir build-circuit \
-                -I${circuitQshellSource}/src/abi/hdl \
-                -I${circuitQshellSource}/src/qshell/hdl \
+                -I${circuitD13QshellSource}/src/abi/hdl \
+                -I${circuitD13QshellSource}/src/qshell/hdl \
                 ${./hw/tests/helios_qshell_wrapper_tb.sv}
               timeout 30s ./build-circuit/Vtb
+
+              mkdir -p build-registered-d9
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                -GCODE_DISTANCE=9 \
+                --top-module helios_qshell_registered_boundaries_tb \
+                --Mdir build-registered-d9 \
+                -I${circuitD9QshellSource}/src/abi/hdl \
+                -I${circuitD9QshellSource}/src/qshell/hdl \
+                ${./hw/tests/helios_qshell_registered_boundaries_tb.sv}
+              timeout 30s \
+                ./build-registered-d9/Vhelios_qshell_registered_boundaries_tb
+
+              mkdir -p build-registered-d13
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                -GCODE_DISTANCE=13 \
+                --top-module helios_qshell_registered_boundaries_tb \
+                --Mdir build-registered-d13 \
+                -I${circuitD13QshellSource}/src/abi/hdl \
+                -I${circuitD13QshellSource}/src/qshell/hdl \
+                ${./hw/tests/helios_qshell_registered_boundaries_tb.sv}
+              timeout 30s \
+                ./build-registered-d13/Vhelios_qshell_registered_boundaries_tb
               touch "$out"
             '';
 
