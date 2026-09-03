@@ -78,10 +78,29 @@ reg cluster_touching_boundary;
 reg peeling_complete;
 reg peeling_m;
 reg peeling_parity_completed;
+wire [NEIGHBOR_COUNT-1:0] root_update_capture_candidates;
 
 generate
 for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: output_2d
-    assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH-1 : i*EXPOSED_DATA_SIZE] = root ;
+    // Keep one physical root copy at each directional output. Every copy and
+    // the local root commit from the same registered comparator result on the
+    // same edge, so this bounds distribution fanout without adding a cycle.
+    (* KEEP = "TRUE", DONT_TOUCH = "TRUE", EXTRACT_ENABLE = "NO" *)
+    reg [ADDRESS_WIDTH-1:0] root_to_neighbor_q;
+    always@(posedge clk) begin
+        if(stage == STAGE_MEASUREMENT_LOADING) begin
+            root_to_neighbor_q <= ADDRESS;
+        end else if(stage == STAGE_MERGE && root_update_pending) begin
+            root_to_neighbor_q <= result_from_root_comparator_q;
+        end else begin
+            root_to_neighbor_q <= root;
+        end
+    end
+
+    assign root_update_capture_candidates[i] = neighbor_fully_grown[i] &&
+        !neighbor_is_boundary[i] &&
+        neighbor_root[i*ADDRESS_WIDTH +: ADDRESS_WIDTH] < root_to_neighbor_q;
+    assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH-1 : i*EXPOSED_DATA_SIZE] = root_to_neighbor_q;
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 1 -1]  = parent_vector[i];
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 2 -1]  = odd_to_children[i];
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 3 -1]  = cluster_parity;
@@ -130,6 +149,7 @@ reg [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator_q;
 reg root_update_hold;
 wire root_update_pending = (|valid_from_root_comparator_q) &&
                            result_from_root_comparator_q < root;
+wire root_update_capture_pending = |root_update_capture_candidates;
 
 min_val_less_8x_with_index #(
     .DATA_WIDTH(ADDRESS_WIDTH),
@@ -360,7 +380,7 @@ always@(posedge clk) begin
         busy <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( root_update_pending || root_update_hold ||
+            if( root_update_capture_pending || root_update_pending || root_update_hold ||
                  next_cluster_parity != cluster_parity ||
                  next_cluster_touching_boundary != cluster_touching_boundary ||
                  (|(parent_vector) & (|(parent_vector & parent_odd) != odd)) ||
