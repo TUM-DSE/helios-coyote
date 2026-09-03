@@ -80,11 +80,13 @@ localparam int OUTPUT_BEAT_W = MAX_OUTPUT_BEATS > 1 ?
 localparam int RESPONSE_ACCUM_W =
     $clog2(MAX_RESPONSE_BYTES + AXIS_KEEP_W + 1);
 
-typedef enum logic [2:0] {
+typedef enum logic [3:0] {
     ST_FIRST,
     ST_CAPTURE,
+    ST_PREP_SUBMIT,
     ST_SUBMIT,
     ST_WAIT_RESPONSE,
+    ST_PREP_EMIT,
     ST_EMIT,
     ST_DISCARD,
     ST_DISCARD_RESPONSE
@@ -112,6 +114,16 @@ logic [31:0] first_payload_bytes;
 logic [BEAT_BYTE_COUNT_W-1:0] native_response_bytes;
 logic [RESPONSE_ACCUM_W-1:0] response_next_count;
 logic native_response_shape_valid;
+logic [AXIS_DATA_W-1:0] native_request_data_reg;
+logic [AXIS_KEEP_W-1:0] native_request_keep_reg;
+logic [$bits(axis_in.tid)-1:0] native_request_tid_reg;
+logic native_request_last_reg;
+logic native_request_valid_reg;
+logic [AXIS_DATA_W-1:0] correction_data_reg;
+logic [AXIS_KEEP_W-1:0] correction_keep_reg;
+logic [$bits(axis_out.tid)-1:0] correction_tid_reg;
+logic correction_last_reg;
+logic correction_valid_reg;
 
 function automatic logic [AXIS_KEEP_W-1:0] keep_for_bytes(input logic [31:0] bytes);
     logic [AXIS_KEEP_W:0] shifted;
@@ -212,19 +224,14 @@ always_comb begin
 
     axis_in.tready = state == ST_FIRST || state == ST_CAPTURE || state == ST_DISCARD;
 
-    helios_axis_in.tdata = '0;
-    helios_axis_in.tkeep = keep_for_bytes(32'(request_submit_remaining));
-    helios_axis_in.tlast = 32'(request_submit_remaining) <= AXIS_KEEP_W;
-    helios_axis_in.tid = request_tid;
-    helios_axis_in.tvalid = state == ST_SUBMIT;
-    // Payload byte 0 starts in lane 48 of the first QSH2 beat. Each native
-    // beat therefore joins 16 bytes from one record beat with 48 from the next.
-    if (state == ST_SUBMIT) begin
-        helios_axis_in.tdata = {
-            request_beats[request_submit_beat + 1'b1][HEADER_BITS-1:0],
-            request_beats[request_submit_beat][AXIS_DATA_W-1:HEADER_BITS]
-        };
-    end
+    // Native beats are presented only from this held register. The register
+    // is filled before valid rises and is replaced on a handshake, so stalls
+    // cannot expose the request arrays or the live submit counters.
+    helios_axis_in.tdata = native_request_data_reg;
+    helios_axis_in.tkeep = native_request_keep_reg;
+    helios_axis_in.tlast = native_request_last_reg;
+    helios_axis_in.tid = native_request_tid_reg;
+    helios_axis_in.tvalid = native_request_valid_reg;
 
     // Always retire malformed or over-bound native responses. The valid
     // prefix is discarded rather than allowing a bad producer to overrun the
@@ -232,35 +239,14 @@ always_comb begin
     helios_axis_out.tready =
         state == ST_WAIT_RESPONSE || state == ST_DISCARD_RESPONSE;
 
-    axis_out.tdata = '0;
-    axis_out.tkeep = '0;
-    axis_out.tid = request_tid;
-    axis_out.tlast = 1'b0;
-    axis_out.tvalid = state == ST_EMIT;
-    if (state == ST_EMIT) begin
-        if (output_beat == '0) begin
-            axis_out.tdata = {
-                response_beats[0][FIRST_PAYLOAD_BITS-1:0],
-                correction_header
-            };
-            axis_out.tkeep = keep_for_bytes(
-                QSHELL_HEADER_BYTES + 32'(response_emit_remaining)
-            );
-            axis_out.tlast =
-                32'(response_emit_remaining) <= FIRST_PAYLOAD_BYTES;
-        end else begin
-            // Continuations reverse the request alignment: 48 bytes from the
-            // current native beat followed by 16 bytes from the next one.
-            axis_out.tdata = {
-                response_beats[output_beat][FIRST_PAYLOAD_BITS-1:0],
-                response_beats[output_beat - 1'b1][
-                    AXIS_DATA_W-1:FIRST_PAYLOAD_BITS
-                ]
-            };
-            axis_out.tkeep = keep_for_bytes(32'(response_emit_remaining));
-            axis_out.tlast = 32'(response_emit_remaining) <= AXIS_KEEP_W;
-        end
-    end
+    // Correction beats are likewise prebuilt in a held register. Only this
+    // register drives the QSH2 output, and a consumed continuation replaces it
+    // in the same cycle to retain one beat per cycle after the initial fill.
+    axis_out.tdata = correction_data_reg;
+    axis_out.tkeep = correction_keep_reg;
+    axis_out.tid = correction_tid_reg;
+    axis_out.tlast = correction_last_reg;
+    axis_out.tvalid = correction_valid_reg;
 end
 
 always_ff @(posedge aclk) begin
@@ -277,6 +263,8 @@ always_ff @(posedge aclk) begin
         response_emit_remaining <= '0;
         response_capture_beat <= '0;
         output_beat <= '0;
+        native_request_valid_reg <= 1'b0;
+        correction_valid_reg <= 1'b0;
     end else begin
         case (state)
             ST_FIRST: begin
@@ -298,7 +286,8 @@ always_ff @(posedge aclk) begin
                         response_emit_remaining <= '0;
                         response_capture_beat <= '0;
                         output_beat <= '0;
-                        state <= axis_in.tlast ? ST_SUBMIT : ST_CAPTURE;
+                        state <= axis_in.tlast ?
+                            ST_PREP_SUBMIT : ST_CAPTURE;
                     end else begin
                         header_valid <= 1'b0;
                         state <= axis_in.tlast ? ST_FIRST : ST_DISCARD;
@@ -315,7 +304,7 @@ always_ff @(posedge aclk) begin
                         request_beats[request_capture_beat] <= axis_in.tdata;
                         if (axis_in.tlast) begin
                             request_submit_beat <= '0;
-                            state <= ST_SUBMIT;
+                            state <= ST_PREP_SUBMIT;
                         end else begin
                             request_capture_beat <= request_capture_beat + 1'b1;
                             request_capture_remaining <= REQUEST_COUNT_W'(
@@ -329,14 +318,49 @@ always_ff @(posedge aclk) begin
                 end
             end
 
+            ST_PREP_SUBMIT: begin
+                // Payload byte 0 starts in lane 48 of the first QSH2 beat.
+                // Register the 16/48-byte join before exposing native valid.
+                native_request_data_reg <= {
+                    request_beats[1][HEADER_BITS-1:0],
+                    request_beats[0][AXIS_DATA_W-1:HEADER_BITS]
+                };
+                native_request_keep_reg <=
+                    keep_for_bytes(32'(request_submit_remaining));
+                native_request_last_reg <=
+                    32'(request_submit_remaining) <= AXIS_KEEP_W;
+                native_request_tid_reg <= request_tid;
+                native_request_valid_reg <= 1'b1;
+                state <= ST_SUBMIT;
+            end
+
             ST_SUBMIT: begin
                 if (native_request_fire) begin
-                    if (helios_axis_in.tlast) begin
+                    if (native_request_last_reg) begin
+                        native_request_valid_reg <= 1'b0;
                         response_count <= '0;
                         response_emit_remaining <= '0;
                         response_capture_beat <= '0;
                         state <= ST_WAIT_RESPONSE;
                     end else begin
+                        // Replace a consumed beat directly from the next pair
+                        // of stored QSH2 beats; valid stays high with no bubble.
+                        native_request_data_reg <= {
+                            request_beats[
+                                request_submit_beat + REQUEST_BEAT_W'(2)
+                            ][
+                                HEADER_BITS-1:0
+                            ],
+                            request_beats[request_submit_beat + 1'b1][
+                                AXIS_DATA_W-1:HEADER_BITS
+                            ]
+                        };
+                        native_request_keep_reg <= keep_for_bytes(
+                            32'(request_submit_remaining) - AXIS_KEEP_W
+                        );
+                        native_request_last_reg <=
+                            32'(request_submit_remaining) - AXIS_KEEP_W <=
+                                AXIS_KEEP_W;
                         request_submit_beat <= request_submit_beat + 1'b1;
                         request_submit_remaining <= REQUEST_COUNT_W'(
                             32'(request_submit_remaining) - AXIS_KEEP_W
@@ -364,10 +388,71 @@ always_ff @(posedge aclk) begin
                             response_emit_remaining <=
                                 RESPONSE_COUNT_W'(response_next_count);
                             output_beat <= '0;
-                            state <= ST_EMIT;
+                            state <= ST_PREP_EMIT;
                         end else begin
                             response_capture_beat <=
                                 response_capture_beat + 1'b1;
+                        end
+                    end
+                end
+            end
+
+            ST_PREP_EMIT: begin
+                correction_data_reg <= {
+                    response_beats[0][FIRST_PAYLOAD_BITS-1:0],
+                    correction_header
+                };
+                correction_keep_reg <= keep_for_bytes(
+                    QSHELL_HEADER_BYTES + 32'(response_emit_remaining)
+                );
+                correction_last_reg <=
+                    32'(response_emit_remaining) <= FIRST_PAYLOAD_BYTES;
+                correction_tid_reg <= request_tid;
+                correction_valid_reg <= 1'b1;
+                state <= ST_EMIT;
+            end
+
+            ST_EMIT: begin
+                if (output_fire) begin
+                    if (correction_last_reg) begin
+                        correction_valid_reg <= 1'b0;
+                        header_valid <= 1'b0;
+                        state <= ST_FIRST;
+                    end else begin
+                        // A continuation carries 48 bytes from the previous
+                        // native beat and 16 bytes from the next one. Build it
+                        // into the output register as the current beat retires.
+                        correction_data_reg <= {
+                            response_beats[output_beat + 1'b1][
+                                FIRST_PAYLOAD_BITS-1:0
+                            ],
+                            response_beats[output_beat][
+                                AXIS_DATA_W-1:FIRST_PAYLOAD_BITS
+                            ]
+                        };
+                        output_beat <= output_beat + 1'b1;
+                        if (output_beat == '0) begin
+                            correction_keep_reg <= keep_for_bytes(
+                                32'(response_emit_remaining) -
+                                    FIRST_PAYLOAD_BYTES
+                            );
+                            correction_last_reg <=
+                                32'(response_emit_remaining) -
+                                    FIRST_PAYLOAD_BYTES <= AXIS_KEEP_W;
+                            response_emit_remaining <= RESPONSE_COUNT_W'(
+                                32'(response_emit_remaining) -
+                                    FIRST_PAYLOAD_BYTES
+                            );
+                        end else begin
+                            correction_keep_reg <= keep_for_bytes(
+                                32'(response_emit_remaining) - AXIS_KEEP_W
+                            );
+                            correction_last_reg <=
+                                32'(response_emit_remaining) - AXIS_KEEP_W <=
+                                    AXIS_KEEP_W;
+                            response_emit_remaining <= RESPONSE_COUNT_W'(
+                                32'(response_emit_remaining) - AXIS_KEEP_W
+                            );
                         end
                     end
                 end
@@ -378,33 +463,18 @@ always_ff @(posedge aclk) begin
                     state <= ST_FIRST;
             end
 
-            ST_EMIT: begin
-                if (output_fire) begin
-                    if (axis_out.tlast) begin
-                        header_valid <= 1'b0;
-                        state <= ST_FIRST;
-                    end else begin
-                        output_beat <= output_beat + 1'b1;
-                        if (output_beat == '0) begin
-                            response_emit_remaining <= RESPONSE_COUNT_W'(
-                                32'(response_emit_remaining) - FIRST_PAYLOAD_BYTES
-                            );
-                        end else begin
-                            response_emit_remaining <= RESPONSE_COUNT_W'(
-                                32'(response_emit_remaining) - AXIS_KEEP_W
-                            );
-                        end
-                    end
-                end
-            end
-
             ST_DISCARD: begin
                 if (input_fire && axis_in.tlast) begin
                     state <= ST_FIRST;
                 end
             end
 
-            default: state <= ST_FIRST;
+            default: begin
+                native_request_valid_reg <= 1'b0;
+                correction_valid_reg <= 1'b0;
+                header_valid <= 1'b0;
+                state <= ST_FIRST;
+            end
         endcase
     end
 end
