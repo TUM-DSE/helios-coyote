@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 
 module processing_unit_root_pipeline_tb #(
+    parameter int ADDRESS_WIDTH = 6,
     parameter int NEIGHBOR_COUNT = 6
 );
-    localparam int ADDRESS_WIDTH = 6;
     localparam int EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 7;
     localparam logic [2:0] STAGE_IDLE = 3'd0;
     localparam logic [2:0] STAGE_MEASUREMENT_LOADING = 3'd1;
@@ -29,7 +29,7 @@ module processing_unit_root_pipeline_tb #(
     processing_unit #(
         .ADDRESS_WIDTH(ADDRESS_WIDTH),
         .NEIGHBOR_COUNT(NEIGHBOR_COUNT),
-        .ADDRESS(6'd45)
+        .ADDRESS(ADDRESS_WIDTH'(45))
     ) dut (
         .clk(clk),
         .reset(reset),
@@ -57,12 +57,12 @@ module processing_unit_root_pipeline_tb #(
     endtask
 
     initial begin
-        set_neighbor_root(0, 6'd40);
-        set_neighbor_root(1, 6'd12);
-        set_neighbor_root(2, 6'd7);
-        set_neighbor_root(3, 6'd30);
-        set_neighbor_root(4, 6'd7);
-        set_neighbor_root(5, 6'd50);
+        set_neighbor_root(0, ADDRESS_WIDTH'(40));
+        set_neighbor_root(1, ADDRESS_WIDTH'(12));
+        set_neighbor_root(2, ADDRESS_WIDTH'(7));
+        set_neighbor_root(3, ADDRESS_WIDTH'(30));
+        set_neighbor_root(4, ADDRESS_WIDTH'(7));
+        set_neighbor_root(5, ADDRESS_WIDTH'(50));
         neighbor_fully_grown = '0;
         neighbor_fully_grown[5:0] = '1;
 
@@ -70,22 +70,22 @@ module processing_unit_root_pipeline_tb #(
         reset = 0;
         global_stage = STAGE_MEASUREMENT_LOADING;
         repeat (2) tick();
-        if (root !== 6'd45)
+        if (root !== ADDRESS_WIDTH'(45))
             $fatal(1, "measurement loading did not initialize root: %0d", root);
 
         global_stage = STAGE_MERGE;
         repeat (2) tick();
-        if (root !== 6'd45)
+        if (root !== ADDRESS_WIDTH'(45))
             $fatal(1, "root changed before registered minimum was available: %0d", root);
         tick();
-        if (root !== 6'd7)
+        if (root !== ADDRESS_WIDTH'(7))
             $fatal(1, "registered minimum did not propagate: %0d", root);
         if (output_data[4*EXPOSED_DATA_SIZE + ADDRESS_WIDTH] !== 1'b1)
             $fatal(1, "tie-breaking parent selection was not retained");
 
-        set_neighbor_root(1, 6'd3);
+        set_neighbor_root(1, ADDRESS_WIDTH'(3));
         repeat (2) tick();
-        if (root !== 6'd3)
+        if (root !== ADDRESS_WIDTH'(3))
             $fatal(1, "subsequent iterative minimum did not propagate: %0d", root);
 
         repeat (2) tick();

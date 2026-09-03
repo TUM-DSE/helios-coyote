@@ -29,6 +29,7 @@ module processing_unit #(
 `include "../../parameters/parameters.sv"
 
 localparam EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 1 + 1 + 1 + 1 + 3;
+localparam ROOT_INDEX_WIDTH = NEIGHBOR_COUNT > 1 ? $clog2(NEIGHBOR_COUNT) : 1;
 
 input clk;
 input reset;
@@ -121,41 +122,50 @@ assign measurement_out = m;
 // Increase growth during the growth stage
 assign neighbor_increase = odd && (stage == STAGE_GROW) && (last_stage != STAGE_GROW);
 
-// root is the minimum of valid roots
-// when root changes : change parent vector
-wire [NEIGHBOR_COUNT-1 : 0] valid_from_root_comparator;
-wire [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator;
-reg [NEIGHBOR_COUNT-1 : 0] valid_from_root_comparator_q;
-reg [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator_q;
+// Root is the minimum of valid neighboring roots. The comparator registers
+// value, validity, and index after its first two levels, then completes the
+// remaining two d9 levels before this processing unit commits the result.
+wire root_candidate_valid;
+wire [ADDRESS_WIDTH - 1 : 0] root_candidate_value;
+wire [ROOT_INDEX_WIDTH - 1 : 0] root_candidate_index;
 reg root_update_hold;
-wire root_update_pending = (|valid_from_root_comparator_q) &&
-                           result_from_root_comparator_q < root;
+wire root_update_pending = root_candidate_valid &&
+                           root_candidate_value < root;
+
+// A lower input entering the comparator must make the processing unit busy on
+// the capture edge. This closes the controller-observation gap before the
+// registered candidate becomes visible without rebuilding the post-register
+// reduction on the busy path.
+wire [NEIGHBOR_COUNT-1 : 0] root_update_capture_candidates;
+generate
+for (genvar root_input = 0; root_input < NEIGHBOR_COUNT; root_input=root_input+1) begin: root_capture
+    assign root_update_capture_candidates[root_input] =
+        neighbor_fully_grown[root_input] && !neighbor_is_boundary[root_input] &&
+        neighbor_root[root_input*ADDRESS_WIDTH +: ADDRESS_WIDTH] < root;
+end
+endgenerate
+wire root_update_capture_pending = |root_update_capture_candidates;
 
 min_val_less_8x_with_index #(
     .DATA_WIDTH(ADDRESS_WIDTH),
-    .CHANNEL_COUNT(NEIGHBOR_COUNT)
+    .CHANNEL_COUNT(NEIGHBOR_COUNT),
+    .INDEX_WIDTH(ROOT_INDEX_WIDTH)
 ) u_tree_compare_solver (
+    .clk(clk),
+    .clear(reset || stage != STAGE_MERGE),
     .values(neighbor_root),
     .valids(neighbor_fully_grown & ~neighbor_is_boundary),
-    .result(result_from_root_comparator),
-    .output_valids(valid_from_root_comparator)
+    .result(root_candidate_value),
+    .result_valid(root_candidate_valid),
+    .result_index(root_candidate_index)
 );
 
-// Root propagation is iterative during STAGE_MERGE. Register the local
-// reduction before updating root so the neighbor network and the minimum tree
-// do not form one long root-to-clock-enable path. The controller remains in
-// the merge stage while any processing unit reports a pending update, so this
-// additional local iteration preserves convergence semantics.
+// Retain busy for the cycle after a committed update so neighboring units and
+// the registered controller reduction observe an unbroken convergence drain.
 always@(posedge clk) begin
     if(reset || stage != STAGE_MERGE) begin
-        valid_from_root_comparator_q <= 0;
-        result_from_root_comparator_q <= 0;
         root_update_hold <= 0;
     end else begin
-        valid_from_root_comparator_q <= valid_from_root_comparator;
-        result_from_root_comparator_q <= result_from_root_comparator;
-        // Keep global convergence busy across the cycle in which a neighbor
-        // captures this unit's newly propagated root.
         root_update_hold <= root_update_pending;
     end
 end
@@ -167,8 +177,9 @@ always@(posedge clk) begin
     end else begin
         if (stage == STAGE_MERGE) begin
             if(root_update_pending) begin
-                root <= result_from_root_comparator_q;
-                parent_vector <= valid_from_root_comparator_q;
+                root <= root_candidate_value;
+                parent_vector <= {{(NEIGHBOR_COUNT-1){1'b0}}, 1'b1}
+                                 << root_candidate_index;
             end
         end
     end
@@ -360,7 +371,7 @@ always@(posedge clk) begin
         busy <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( root_update_pending || root_update_hold ||
+            if( root_update_capture_pending || root_update_pending || root_update_hold ||
                  next_cluster_parity != cluster_parity ||
                  next_cluster_touching_boundary != cluster_touching_boundary ||
                  (|(parent_vector) & (|(parent_vector & parent_odd) != odd)) ||

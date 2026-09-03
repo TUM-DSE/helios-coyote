@@ -1,9 +1,9 @@
 `timescale 1ns / 1ps
 
 module processing_unit_root_chain_tb #(
+    parameter int ADDRESS_WIDTH = 6,
     parameter int NEIGHBOR_COUNT = 6
 );
-    localparam int ADDRESS_WIDTH = 6;
     localparam int EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 7;
     localparam logic [2:0] STAGE_IDLE = 3'd0;
     localparam logic [2:0] STAGE_MEASUREMENT_LOADING = 3'd1;
@@ -31,7 +31,7 @@ module processing_unit_root_chain_tb #(
         localparam int UNIT_ADDRESS = unit_index == 0 ? 1 :
                                       unit_index == 1 ? 20 : 45;
         localparam logic [NEIGHBOR_COUNT-1:0] FULLY_GROWN =
-            unit_index == 1 ? 6'b000011 : 6'b000001;
+            unit_index == 1 ? NEIGHBOR_COUNT'(3) : NEIGHBOR_COUNT'(1);
         processing_unit #(
             .ADDRESS_WIDTH(ADDRESS_WIDTH),
             .NEIGHBOR_COUNT(NEIGHBOR_COUNT),
@@ -69,7 +69,9 @@ module processing_unit_root_chain_tb #(
         reset = 0;
         global_stage = STAGE_MEASUREMENT_LOADING;
         repeat (2) tick();
-        if (root[0] !== 6'd1 || root[1] !== 6'd20 || root[2] !== 6'd45)
+        if (root[0] !== ADDRESS_WIDTH'(1) ||
+            root[1] !== ADDRESS_WIDTH'(20) ||
+            root[2] !== ADDRESS_WIDTH'(45))
             $fatal(1, "measurement loading initialized wrong roots: %0d %0d %0d",
                    root[0], root[1], root[2]);
 
@@ -77,9 +79,9 @@ module processing_unit_root_chain_tb #(
         for (int cycle = 0; cycle < 20; cycle++) begin
             tick();
             if (|busy) saw_busy = 1;
-            if (saw_busy && root[2] != 6'd1 && !(|busy))
+            if (saw_busy && root[2] != ADDRESS_WIDTH'(1) && !(|busy))
                 $fatal(1, "global busy dropped during pipelined root propagation");
-            if (root[2] == 6'd1) begin
+            if (root[2] == ADDRESS_WIDTH'(1)) begin
                 converged = 1;
                 break;
             end

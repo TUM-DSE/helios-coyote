@@ -662,6 +662,7 @@
                 --timing \
                 --assert \
                 -Wno-fatal \
+                -GADDRESS_WIDTH=10 \
                 -GNEIGHBOR_COUNT=12 \
                 --top-module processing_unit_root_pipeline_tb \
                 --Mdir build-circuit \
@@ -676,6 +677,7 @@
                 --timing \
                 --assert \
                 -Wno-fatal \
+                -GADDRESS_WIDTH=10 \
                 -GNEIGHBOR_COUNT=12 \
                 --top-module processing_unit_root_chain_tb \
                 --Mdir build-circuit-chain \
@@ -684,6 +686,50 @@
                 $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
                 ${./.}/hw/tests/processing_unit_root_chain_tb.sv
               timeout 30s ./build-circuit-chain/Vprocessing_unit_root_chain_tb
+              touch "$out"
+            '';
+
+        heliosCircuitRootBehaviorTest =
+          pkgs.runCommand "helios-circuit-root-behavior-test"
+            {
+              circuitSource = mkHeliosHwSource 9 "circuit";
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module processing_unit_root_recurrence_tb \
+                --Mdir build-recurrence \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                ${./.}/hw/tests/processing_unit_root_recurrence_tb.sv
+              timeout 60s ./build-recurrence/Vprocessing_unit_root_recurrence_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module controller_root_convergence_tb \
+                --Mdir build-controller \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                -I$circuitSource/src/hdl/helios/design/stage_controller \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/generics/fifo_fwft.v \
+                $circuitSource/src/hdl/helios/design/channels/serdes.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                $circuitSource/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v \
+                ${./.}/hw/tests/controller_root_convergence_tb.sv
+              timeout 60s ./build-controller/Vcontroller_root_convergence_tb
               touch "$out"
             '';
 
@@ -716,12 +762,13 @@
                 --timing \
                 --assert \
                 -Wno-fatal \
+                -GDATA_WIDTH=10 \
                 -GCHANNEL_COUNT=12 \
-                --top-module minimum_root_comparator_tb \
+                --top-module registered_minimum_root_comparator_tb \
                 --Mdir build-circuit \
                 $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
-                ${./.}/hw/tests/minimum_root_comparator_tb.sv
-              timeout 30s ./build-circuit/Vminimum_root_comparator_tb
+                ${./.}/hw/tests/registered_minimum_root_comparator_tb.sv
+              timeout 30s ./build-circuit/Vregistered_minimum_root_comparator_tb
               touch "$out"
             '';
 
@@ -879,6 +926,7 @@
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           root-pipeline-test = heliosRootPipelineTest;
+          circuit-root-behavior-test = heliosCircuitRootBehaviorTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
         };
 
