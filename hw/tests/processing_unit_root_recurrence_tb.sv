@@ -28,6 +28,7 @@ module processing_unit_root_recurrence_tb #(
 
     logic [ADDRESS_WIDTH-1:0] expected_root;
     logic [NEIGHBOR_COUNT-1:0] expected_parent;
+    logic last_update_expected;
 
     always #2 clk = ~clk;
 
@@ -120,6 +121,7 @@ module processing_unit_root_recurrence_tb #(
 
         reference_minimum(found, minimum, selected_parent);
         update_expected = found && minimum < expected_root;
+        last_update_expected = update_expected;
         if (update_expected) begin
             expected_root = minimum;
             expected_parent = selected_parent;
@@ -138,7 +140,11 @@ module processing_unit_root_recurrence_tb #(
 
     initial begin
         logic [NEIGHBOR_COUNT-1:0] selected_lanes;
+        int randomized_holds;
+        int randomized_updates;
         selected_lanes = '0;
+        randomized_holds = 0;
+        randomized_updates = 0;
 
         repeat (2) tick();
         reset = 0;
@@ -177,8 +183,9 @@ module processing_unit_root_recurrence_tb #(
             $fatal(1, "rightmost tie selected wrong parent: %b", observed_parent);
 
         // Equality with the current root is not an update. Even if the current
-        // reduction would select another rightmost lane, the canonical strict
-        // recurrence retains the established parent and does not hold busy.
+        // reduction would select another rightmost lane, the always-valid self
+        // candidate is farther right and must retain the established parent
+        // without asserting busy.
         for (int channel = 0; channel < NEIGHBOR_COUNT; channel++)
             set_neighbor_root(channel, ADDRESS_WIDTH'(500 + channel));
         set_neighbor_root(2, ADDRESS_WIDTH'(77));
@@ -186,6 +193,12 @@ module processing_unit_root_recurrence_tb #(
         check_merge_step("strict equal root", 1'b1);
         if (observed_parent !== (NEIGHBOR_COUNT'(1) << 10))
             $fatal(1, "equal root changed the established parent: %b", observed_parent);
+
+        for (int channel = 0; channel < NEIGHBOR_COUNT; channel++)
+            set_neighbor_root(channel, ADDRESS_WIDTH'(77));
+        check_merge_step("all neighbors equal self", 1'b1);
+        if (observed_parent !== (NEIGHBOR_COUNT'(1) << 10))
+            $fatal(1, "all-equal self tie changed the parent: %b", observed_parent);
 
         // A later strictly lower tied root updates both fields together.
         set_neighbor_root(3, ADDRESS_WIDTH'(33));
@@ -200,20 +213,53 @@ module processing_unit_root_recurrence_tb #(
         neighbor_fully_grown = '0;
         check_merge_step("all invalid", 1'b1);
 
-        // Differentially compare the complete d9-width recurrence against a
-        // direct canonical model, including disabled and boundary lanes.
-        for (int iteration = 0; iteration < 10000; iteration++) begin
+        // Differentially compare complete d9-width cycles with the canonical
+        // strict-lower recurrence, including disabled and boundary lanes.
+        for (int iteration = 0; iteration < 5000; iteration++) begin
             reload_root();
             input_data = '0;
             neighbor_fully_grown = NEIGHBOR_COUNT'($urandom);
             neighbor_is_boundary = NEIGHBOR_COUNT'($urandom);
             for (int channel = 0; channel < NEIGHBOR_COUNT; channel++)
                 set_neighbor_root(channel, ADDRESS_WIDTH'($urandom));
-            check_merge_step("random differential", 1'b0);
+            check_merge_step("random boundary differential", 1'b0);
+            if (last_update_expected)
+                randomized_updates++;
+            else
+                randomized_holds++;
         end
 
-        $display("PROCESSING_UNIT_ROOT_RECURRENCE_PASS width=%0d lanes=%0d",
-                 ADDRESS_WIDTH, NEIGHBOR_COUNT);
+        // Exercise consecutive randomized recurrence cycles with every other
+        // merge input held quiescent, making busy exactly equivalent to a
+        // strict neighbor win. Periodic all-equal vectors force the folded
+        // self candidate and established-parent hold path.
+        for (int iteration = 0; iteration < 5000; iteration++) begin
+            if ((iteration % 32) == 0)
+                reload_root();
+            input_data = '0;
+            neighbor_fully_grown = NEIGHBOR_COUNT'($urandom);
+            neighbor_is_boundary = '0;
+            for (int channel = 0; channel < NEIGHBOR_COUNT; channel++)
+                set_neighbor_root(channel, ADDRESS_WIDTH'($urandom));
+            if ((iteration % 32) == 0) begin
+                neighbor_fully_grown = '1;
+                for (int channel = 0; channel < NEIGHBOR_COUNT; channel++)
+                    set_neighbor_root(channel, expected_root);
+            end
+            check_merge_step("random cycle equivalence", 1'b1);
+            if (last_update_expected)
+                randomized_updates++;
+            else
+                randomized_holds++;
+        end
+
+        if (randomized_updates == 0 || randomized_holds == 0)
+            $fatal(1, "random equivalence was vacuous updates=%0d holds=%0d",
+                   randomized_updates, randomized_holds);
+
+        $display("PROCESSING_UNIT_ROOT_RECURRENCE_PASS width=%0d lanes=%0d updates=%0d holds=%0d",
+                 ADDRESS_WIDTH, NEIGHBOR_COUNT,
+                 randomized_updates, randomized_holds);
         $finish;
     end
 endmodule

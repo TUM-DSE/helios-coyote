@@ -121,19 +121,29 @@ assign measurement_out = m;
 // Increase growth during the growth stage
 assign neighbor_increase = odd && (stage == STAGE_GROW) && (last_stage != STAGE_GROW);
 
-// root is the minimum of valid roots
-// when root changes : change parent vector
-wire [NEIGHBOR_COUNT-1 : 0] valid_from_root_comparator;
-wire [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator;
+// Reduce every valid neighbor together with the current root.  The current
+// root is the always-valid rightmost candidate, so the reducer's right-on-tie
+// rule preserves both the root and its established parent on equality.  A
+// selected neighbor is therefore exactly a strict root update; no comparison
+// after the balanced tree is needed.
+wire [NEIGHBOR_COUNT-1 : 0] selected_neighbor;
+wire [NEIGHBOR_COUNT : 0] selected_root_candidate;
+wire [(NEIGHBOR_COUNT + 1)*ADDRESS_WIDTH - 1 : 0] root_candidates;
+wire [ADDRESS_WIDTH - 1 : 0] reduced_root;
+wire neighbor_root_wins;
+
+assign root_candidates = {root, neighbor_root};
+assign selected_neighbor = selected_root_candidate[NEIGHBOR_COUNT-1:0];
+assign neighbor_root_wins = |selected_neighbor;
 
 min_val_less_8x_with_index #(
     .DATA_WIDTH(ADDRESS_WIDTH),
-    .CHANNEL_COUNT(NEIGHBOR_COUNT)
+    .CHANNEL_COUNT(NEIGHBOR_COUNT + 1)
 ) u_tree_compare_solver (
-    .values(neighbor_root),
-    .valids(neighbor_fully_grown & ~neighbor_is_boundary),
-    .result(result_from_root_comparator),
-    .output_valids(valid_from_root_comparator)
+    .values(root_candidates),
+    .valids({1'b1, neighbor_fully_grown & ~neighbor_is_boundary}),
+    .result(reduced_root),
+    .output_valids(selected_root_candidate)
 );
 
 always@(posedge clk) begin
@@ -142,9 +152,9 @@ always@(posedge clk) begin
         parent_vector <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( (|valid_from_root_comparator) && result_from_root_comparator < root) begin
-                root <= result_from_root_comparator;
-                parent_vector <= valid_from_root_comparator;
+            root <= reduced_root;
+            if(neighbor_root_wins) begin
+                parent_vector <= selected_neighbor;
             end
         end
     end
@@ -336,7 +346,7 @@ always@(posedge clk) begin
         busy <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( ((|valid_from_root_comparator) && result_from_root_comparator < root) ||
+            if( neighbor_root_wins ||
                  next_cluster_parity != cluster_parity ||
                  next_cluster_touching_boundary != cluster_touching_boundary ||
                  (|(parent_vector) & (|(parent_vector & parent_odd) != odd)) ||
