@@ -942,6 +942,7 @@
                 --assert \
                 -Wno-fatal \
                 -GNEIGHBOR_COUNT=12 \
+                -GADDRESS_WIDTH=10 \
                 --top-module processing_unit_root_pipeline_tb \
                 --Mdir build-circuit \
                 -I$circuitSource/src/hdl/helios/design/pe \
@@ -956,6 +957,7 @@
                 --assert \
                 -Wno-fatal \
                 -GNEIGHBOR_COUNT=12 \
+                -GADDRESS_WIDTH=10 \
                 --top-module processing_unit_root_chain_tb \
                 --Mdir build-circuit-chain \
                 -I$circuitSource/src/hdl/helios/design/pe \
@@ -1013,6 +1015,7 @@
                 --assert \
                 -Wno-fatal \
                 -GCHANNEL_COUNT=12 \
+                -GDATA_WIDTH=10 \
                 --top-module minimum_root_comparator_tb \
                 --Mdir build-circuit \
                 $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
