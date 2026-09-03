@@ -203,6 +203,9 @@
             cp -r ${qshellLib.qshellAbiSource}/src/abi/hdl/. "$out/src/qshell/hdl/"
           '';
 
+        heliosQshellIntegratedApplicationSourceDir = "src/app/helios";
+        heliosQshellIntegratedApplicationCmakeFlag = "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=${heliosQshellIntegratedApplicationSourceDir}";
+
         mkHeliosQshellIntegratedHwSource =
           d: noiseModel:
           let
@@ -217,8 +220,9 @@
             # The aggregate U280 flow links this Helios application with the
             # imported static layer and resident QShell before one route pass.
             rm -rf "$out/src/app/service"
-            mkdir -p "$out/src/app/helios"
-            cp -r ${applicationSource}/src/qshell/. "$out/src/app/helios/"
+            mkdir -p "$out/${heliosQshellIntegratedApplicationSourceDir}"
+            cp -r ${applicationSource}/src/qshell/. \
+              "$out/${heliosQshellIntegratedApplicationSourceDir}/"
           '';
 
         heliosHost = pkgs.stdenv.mkDerivation {
@@ -397,6 +401,29 @@
         heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
 
+        mkHeliosQshellU280Board =
+          pname:
+          qshellLib.boards.u280
+          // {
+            staticSynthPname = "${pname}-static-synth";
+            staticRoutedPname = "${pname}-static-routed";
+            staticPname = "${pname}-static";
+            synthPname = "${pname}-synth";
+            routedPname = "${pname}-routed";
+            finalPname = pname;
+            staticCheckpointDirectory = "${qshellCoyoteRoot}/hw/checkpoints";
+            skipIntermediateRouteCheckpoints = true;
+            finalEnablePr = false;
+            # U280 static project generation also stages config 0, so it must
+            # select the same application top as aggregate shell synthesis.
+            staticCmakeFlags = [ heliosQshellIntegratedApplicationCmakeFlag ];
+            appCmakeFlags = [
+              heliosQshellIntegratedApplicationCmakeFlag
+              "-DEN_TIMING_CHECK:BOOL=OFF"
+              "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0"
+            ];
+          };
+
         mkHeliosQshellU280IntegratedPackages =
           d: noiseModel:
           let
@@ -411,22 +438,7 @@
             hwSource = mkHeliosQshellIntegratedHwSource d noiseModel;
             pnamePrefix = pname;
             projectName = "qshell-fpga";
-            boards.u280 = qshellLib.boards.u280 // {
-              staticSynthPname = "${pname}-static-synth";
-              staticRoutedPname = "${pname}-static-routed";
-              staticPname = "${pname}-static";
-              synthPname = "${pname}-synth";
-              routedPname = "${pname}-routed";
-              finalPname = pname;
-              staticCheckpointDirectory = "${qshellCoyoteRoot}/hw/checkpoints";
-              skipIntermediateRouteCheckpoints = true;
-              finalEnablePr = false;
-              appCmakeFlags = [
-                "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
-                "-DEN_TIMING_CHECK:BOOL=OFF"
-                "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0"
-              ];
-            };
+            boards.u280 = mkHeliosQshellU280Board pname;
           };
 
         heliosQshellD3U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3 "phenom";
@@ -462,17 +474,21 @@
         };
 
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
+        heliosQshellD13CircuitU280Board = mkHeliosQshellU280Board "helios-d13-circuit-qshell-u280-integrated";
 
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
           assert qshellCoyoteRoot.rev == qshellCoyoteRevision;
           assert qshellCoyoteNix.rev == qshellCoyoteNixRevision;
           assert heliosQshellD3U280Integrated.pname == "helios-d3-phenom-qshell-u280-integrated";
+          assert lib.elem heliosQshellIntegratedApplicationCmakeFlag
+            heliosQshellD13CircuitU280Board.staticCmakeFlags;
+          assert lib.elem heliosQshellIntegratedApplicationCmakeFlag
+            heliosQshellD13CircuitU280Board.appCmakeFlags;
           assert lib.hasInfix ''"-DBUILD_APP:STRING=0"'' heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix ''"-DBUILD_STATIC:STRING=0"'' heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix ''"-DBUILD_SHELL:STRING=1"'' heliosQshellIntegratedBuildPhase;
-          assert lib.hasInfix "-DQSHELL_APPLICATION_SOURCE_DIRS:STRING=src/app/helios"
-            heliosQshellIntegratedBuildPhase;
+          assert lib.hasInfix heliosQshellIntegratedApplicationCmakeFlag heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix "bitstreams/cyt_top.bit" heliosQshellIntegratedBuildPhase;
           assert lib.hasInfix "bitstreams/cyt_top.ltx" heliosQshellIntegratedBuildPhase;
           assert !lib.hasInfix "vfpga_c0_0.bin" heliosQshellIntegratedBuildPhase;
@@ -497,7 +513,7 @@
         heliosQshellSourceContractCheck =
           let
             qshellSource = mkHeliosQshellHwSource 3 "phenom";
-            integratedSource = mkHeliosQshellIntegratedHwSource 3 "phenom";
+            integratedSource = mkHeliosQshellIntegratedHwSource 13 "circuit";
             standaloneSource = mkHeliosHwSource 3 "phenom";
           in
           pkgs.runCommand "helios-qshell-source-contract" { nativeBuildInputs = [ pkgs.verible ]; } ''
@@ -516,10 +532,14 @@
             grep -F 'register_dynamic_service(' ${integratedSource}/CMakeLists.txt >/dev/null
             grep -F 'QSHELL_APPLICATION_SOURCE_DIRS' ${integratedSource}/CMakeLists.txt >/dev/null
             test ! -e ${integratedSource}/src/app/service
-            test -f ${integratedSource}/src/app/helios/vfpga_top.svh
-            test -f ${integratedSource}/src/app/helios/hdl/helios_qshell_wrapper.sv
-            test -f ${integratedSource}/src/app/helios/hdl/helios_coyote_wrapper.sv
-            test -f ${integratedSource}/src/app/helios/hdl/qshell_abi_generated.svh
+            test -f ${integratedSource}/${heliosQshellIntegratedApplicationSourceDir}/vfpga_top.svh
+            test -f ${integratedSource}/${heliosQshellIntegratedApplicationSourceDir}/hdl/helios_qshell_wrapper.sv
+            test -f ${integratedSource}/${heliosQshellIntegratedApplicationSourceDir}/hdl/helios_coyote_wrapper.sv
+            test -f ${integratedSource}/${heliosQshellIntegratedApplicationSourceDir}/hdl/qshell_abi_generated.svh
+            grep -F '`define HELIOS_CODE_DISTANCE 13' \
+              ${integratedSource}/${heliosQshellIntegratedApplicationSourceDir}/hdl/helios_config.svh >/dev/null
+            grep -F '`define HELIOS_NOISE_MODEL_CIRCUIT 1' \
+              ${integratedSource}/${heliosQshellIntegratedApplicationSourceDir}/hdl/helios_config.svh >/dev/null
 
             grep -F 'set(HELIOS_APP_SOURCES "src/qshell")' \
               ${qshellSource}/CMakeLists.txt >/dev/null
