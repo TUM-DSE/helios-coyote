@@ -897,6 +897,65 @@
               touch "$out"
             '';
 
+        heliosCircuitDiagonalGraphElaborationTest =
+          let
+            circuitD3Source = mkHeliosHwSource 3 "circuit";
+            circuitD9Source = mkHeliosHwSource 9 "circuit";
+            circuitD13Source = mkHeliosHwSource 13 "circuit";
+          in
+          pkgs.runCommand "helios-circuit-diagonal-graph-elaboration-test"
+            {
+              nativeBuildInputs = [ pkgs.verilator ];
+            }
+            ''
+              check_graph() {
+                local label="$1"
+                local source_root="$2"
+                local grid_width_x="$3"
+                local grid_width_z="$4"
+                local grid_width_u="$5"
+                local helios_root="$source_root/src/hdl/helios"
+                local log="verilator-$label.log"
+
+                if ! verilator \
+                  --lint-only \
+                  -Wno-fatal \
+                  --top-module single_FPGA_decoding_graph_dynamic_rsc \
+                  --Mdir "build-$label" \
+                  "-GGRID_WIDTH_X=$grid_width_x" \
+                  "-GGRID_WIDTH_Z=$grid_width_z" \
+                  "-GGRID_WIDTH_U=$grid_width_u" \
+                  "-I$helios_root/design/channels" \
+                  "-I$helios_root/design/generics" \
+                  "-I$helios_root/design/pe" \
+                  "-I$helios_root/design/wrappers" \
+                  "$helios_root/design/channels/neighbor_link_internal_v2.v" \
+                  "$helios_root/design/generics/tree_compare_solver.sv" \
+                  "$helios_root/design/pe/processing_unit_single_FPGA_v2.v" \
+                  "$helios_root/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv" \
+                  >"$log" 2>&1; then
+                  cat "$log" >&2
+                  return 1
+                fi
+
+                if grep -E \
+                  "%Warning-MULTIDRIVEN: .* Bit \[(8|9)\] of signal '.*\\.neighbor_(fully_grown|is_boundary)'" \
+                  "$log" >/dev/null; then
+                  echo "$label has a multiply driven diagonal east/west PE direction" >&2
+                  cat "$log" >&2
+                  return 1
+                fi
+              }
+
+              check_graph d3 ${circuitD3Source} 4 1 3
+              check_graph d9 ${circuitD9Source} 10 4 9
+              check_graph d13 ${circuitD13Source} 14 6 13
+
+              mkdir -p "$out"
+              printf '%s\n' 'd3 X=4 Z=1 U=3' 'd9 X=10 Z=4 U=9' 'd13 X=14 Z=6 U=13' \
+                > "$out/elaborated-parameters"
+            '';
+
         heliosRootPipelineTest =
           pkgs.runCommand "helios-root-pipeline-test"
             {
@@ -1251,6 +1310,7 @@
           qshell-package-api = heliosQshellPackageApiCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
+          circuit-diagonal-graph-elaboration-test = heliosCircuitDiagonalGraphElaborationTest;
           root-pipeline-test = heliosRootPipelineTest;
           controller-status-reduction-test = heliosControllerStatusReductionTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
