@@ -62,7 +62,6 @@ wire odd_clusters;
 wire busy;
 wire status_valid;
 wire [STAGE_WIDTH-1:0] status_stage;
-wire [STAGE_WIDTH -1 : 0] previous_global_stage;
 
 single_FPGA_decoding_graph_dynamic_rsc #(
     .GRID_WIDTH_X(GRID_WIDTH_X),
@@ -104,8 +103,7 @@ unified_controller #(
     .status_stage(status_stage),
     .global_stage(global_stage),
     .measurements(measurements),
-    .correction(correction),
-    .previous_global_stage(previous_global_stage)
+    .correction(correction)
 );
 
 assign debug_global_stage = global_stage;
