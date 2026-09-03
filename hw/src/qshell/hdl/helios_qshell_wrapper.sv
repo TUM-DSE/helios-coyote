@@ -111,9 +111,20 @@ logic [RESPONSE_BEAT_W-1:0] response_capture_beat;
 logic [OUTPUT_BEAT_W-1:0] output_beat;
 logic [HEADER_BITS-1:0] correction_header;
 logic [31:0] first_payload_bytes;
-logic [BEAT_BYTE_COUNT_W-1:0] native_response_bytes;
+logic [RESPONSE_ACCUM_W-1:0] response_capture_count;
+logic response_capture_over_bound;
+logic [AXIS_DATA_W-1:0] native_response_data_reg;
+logic [AXIS_KEEP_W-1:0] native_response_keep_reg;
+logic native_response_last_reg;
+logic native_response_valid_reg;
+logic [BEAT_BYTE_COUNT_W-1:0] native_response_byte_count_reg;
+logic native_response_malformed_reg;
+logic native_response_over_bound_reg;
+logic [BEAT_BYTE_COUNT_W-1:0] native_response_capture_byte_count;
+logic [RESPONSE_ACCUM_W-1:0] native_response_capture_next_count;
+logic native_response_capture_malformed;
+logic native_response_capture_over_bound;
 logic [RESPONSE_ACCUM_W-1:0] response_next_count;
-logic native_response_shape_valid;
 logic [AXIS_DATA_W-1:0] native_request_data_reg;
 logic [AXIS_KEEP_W-1:0] native_request_keep_reg;
 logic [$bits(axis_in.tid)-1:0] native_request_tid_reg;
@@ -183,7 +194,10 @@ endfunction
 
 wire input_fire = axis_in.tvalid && axis_in.tready;
 wire native_request_fire = helios_axis_in.tvalid && helios_axis_in.tready;
-wire native_response_fire = helios_axis_out.tvalid && helios_axis_out.tready;
+wire native_response_capture_fire =
+    helios_axis_out.tvalid && helios_axis_out.tready;
+wire native_response_process = native_response_valid_reg &&
+    (state == ST_WAIT_RESPONSE || state == ST_DISCARD_RESPONSE);
 wire output_fire = axis_out.tvalid && axis_out.tready;
 wire first_valid = first_beat_valid(axis_in.tdata, axis_in.tkeep, axis_in.tlast);
 
@@ -191,14 +205,30 @@ always_comb begin
     first_payload_bytes = axis_in.tdata[
         QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W
     ];
-    native_response_bytes = count_keep(helios_axis_out.tkeep);
+
+    // The only wide keep inspection is on the capture side of this elastic
+    // register boundary. The response FSM consumes the registered byte count
+    // and one-bit validity/bound metadata below, never the live native keep.
+    native_response_capture_byte_count = count_keep(helios_axis_out.tkeep);
+    if (response_capture_over_bound) begin
+        native_response_capture_next_count = response_capture_count;
+    end else begin
+        native_response_capture_next_count = response_capture_count +
+            RESPONSE_ACCUM_W'(native_response_capture_byte_count);
+    end
+    native_response_capture_malformed =
+        native_response_capture_byte_count == 0 ||
+        helios_axis_out.tkeep != keep_for_bytes(
+            32'(native_response_capture_byte_count)
+        ) ||
+        (!helios_axis_out.tlast &&
+            native_response_capture_byte_count !=
+                BEAT_BYTE_COUNT_W'(AXIS_KEEP_W));
+    native_response_capture_over_bound = response_capture_over_bound ||
+        native_response_capture_next_count >
+            RESPONSE_ACCUM_W'(MAX_RESPONSE_BYTES);
     response_next_count = RESPONSE_ACCUM_W'(response_count) +
-        RESPONSE_ACCUM_W'(native_response_bytes);
-    native_response_shape_valid =
-        native_response_bytes != 0 &&
-        helios_axis_out.tkeep == keep_for_bytes(32'(native_response_bytes)) &&
-        (helios_axis_out.tlast ||
-            native_response_bytes == BEAT_BYTE_COUNT_W'(AXIS_KEEP_W));
+        RESPONSE_ACCUM_W'(native_response_byte_count_reg);
 
     correction_header = request_header;
     correction_header[QSHELL_RECORD_CLASS_LSB +: QSHELL_RECORD_CLASS_W] =
@@ -233,11 +263,12 @@ always_comb begin
     helios_axis_in.tid = native_request_tid_reg;
     helios_axis_in.tvalid = native_request_valid_reg;
 
-    // Always retire malformed or over-bound native responses. The valid
-    // prefix is discarded rather than allowing a bad producer to overrun the
-    // bounded beat array or permanently wedge the application stream.
+    // The one-entry native beat buffer is replaced while its non-final beat
+    // is processed, retaining one accepted beat per cycle. A held final beat
+    // closes the current record before another native beat can be accepted.
     helios_axis_out.tready =
-        state == ST_WAIT_RESPONSE || state == ST_DISCARD_RESPONSE;
+        (state == ST_WAIT_RESPONSE || state == ST_DISCARD_RESPONSE) &&
+        (!native_response_valid_reg || !native_response_last_reg);
 
     // Correction beats are likewise prebuilt in a held register. Only this
     // register drives the QSH2 output, and a consumed continuation replaces it
@@ -247,6 +278,51 @@ always_comb begin
     axis_out.tid = correction_tid_reg;
     axis_out.tlast = correction_last_reg;
     axis_out.tvalid = correction_valid_reg;
+end
+
+// Capture data and all framing decisions atomically. The independent capture
+// count makes the end-bound bit final before the beat reaches the response
+// state machine; it saturates after the first over-bound beat so malformed
+// unterminated producers cannot wrap it back into range.
+always_ff @(posedge aclk) begin
+    if (!aresetn) begin
+        response_capture_count <= '0;
+        response_capture_over_bound <= 1'b0;
+        native_response_data_reg <= '0;
+        native_response_keep_reg <= '0;
+        native_response_last_reg <= 1'b0;
+        native_response_valid_reg <= 1'b0;
+        native_response_byte_count_reg <= '0;
+        native_response_malformed_reg <= 1'b0;
+        native_response_over_bound_reg <= 1'b0;
+    end else begin
+        if (state != ST_WAIT_RESPONSE && state != ST_DISCARD_RESPONSE) begin
+            native_response_valid_reg <= 1'b0;
+        end else if (native_response_capture_fire) begin
+            native_response_data_reg <= helios_axis_out.tdata;
+            native_response_keep_reg <= helios_axis_out.tkeep;
+            native_response_last_reg <= helios_axis_out.tlast;
+            native_response_valid_reg <= 1'b1;
+            native_response_byte_count_reg <=
+                native_response_capture_byte_count;
+            native_response_malformed_reg <=
+                native_response_capture_malformed;
+            native_response_over_bound_reg <=
+                native_response_capture_over_bound;
+        end else if (native_response_process) begin
+            native_response_valid_reg <= 1'b0;
+        end
+
+        if (state == ST_SUBMIT && native_request_fire &&
+            native_request_last_reg) begin
+            response_capture_count <= '0;
+            response_capture_over_bound <= 1'b0;
+        end else if (native_response_capture_fire) begin
+            response_capture_count <= native_response_capture_next_count;
+            response_capture_over_bound <=
+                native_response_capture_over_bound;
+        end
+    end
 end
 
 always_ff @(posedge aclk) begin
@@ -370,21 +446,20 @@ always_ff @(posedge aclk) begin
             end
 
             ST_WAIT_RESPONSE: begin
-                if (native_response_fire) begin
-                    if (!native_response_shape_valid ||
-                        response_next_count >
-                            RESPONSE_ACCUM_W'(MAX_RESPONSE_BYTES)) begin
+                if (native_response_process) begin
+                    if (native_response_malformed_reg ||
+                        native_response_over_bound_reg) begin
                         header_valid <= 1'b0;
                         response_count <= '0;
                         response_emit_remaining <= '0;
                         response_capture_beat <= '0;
-                        state <= helios_axis_out.tlast ?
+                        state <= native_response_last_reg ?
                             ST_FIRST : ST_DISCARD_RESPONSE;
                     end else begin
                         response_beats[response_capture_beat] <=
-                            helios_axis_out.tdata;
+                            native_response_data_reg;
                         response_count <= RESPONSE_COUNT_W'(response_next_count);
-                        if (helios_axis_out.tlast) begin
+                        if (native_response_last_reg) begin
                             response_emit_remaining <=
                                 RESPONSE_COUNT_W'(response_next_count);
                             output_beat <= '0;
@@ -459,7 +534,7 @@ always_ff @(posedge aclk) begin
             end
 
             ST_DISCARD_RESPONSE: begin
-                if (native_response_fire && helios_axis_out.tlast)
+                if (native_response_process && native_response_last_reg)
                     state <= ST_FIRST;
             end
 
@@ -508,17 +583,19 @@ initial begin
 end
 
 always_ff @(posedge aclk) begin
-    if (aresetn && native_response_fire) begin
-        assert (native_response_bytes != 0)
-            else $error("Helios emitted an empty native response beat");
-        assert (helios_axis_out.tkeep ==
-            keep_for_bytes(32'(native_response_bytes)))
-            else $error("Helios native response tkeep is not contiguous");
-        assert (helios_axis_out.tlast ||
-            native_response_bytes == BEAT_BYTE_COUNT_W'(AXIS_KEEP_W))
-            else $error("Helios emitted a partial non-final native response beat");
-        assert (response_next_count <= RESPONSE_ACCUM_W'(MAX_RESPONSE_BYTES))
-            else $error("Helios native response exceeds configured distance bound");
+    if (aresetn && native_response_process) begin
+        assert (native_response_byte_count_reg ==
+            count_keep(native_response_keep_reg))
+            else $error("Native response byte-count metadata was not atomic");
+        assert (native_response_malformed_reg ==
+            (native_response_byte_count_reg == 0 ||
+                native_response_keep_reg != keep_for_bytes(
+                    32'(native_response_byte_count_reg)
+                ) ||
+                (!native_response_last_reg &&
+                    native_response_byte_count_reg !=
+                        BEAT_BYTE_COUNT_W'(AXIS_KEEP_W))))
+            else $error("Native response shape metadata was not atomic");
     end
 end
 `endif

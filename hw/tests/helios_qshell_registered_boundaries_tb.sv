@@ -265,6 +265,20 @@ module helios_qshell_registered_boundaries_tb #(
     integer correction_monitor_record;
     integer correction_monitor_beat;
     integer correction_records;
+    integer native_response_beat;
+    integer previous_native_response_cycle;
+    logic [31:0] stall_lfsr;
+    logic random_stalls_enabled;
+    logic native_request_was_stalled;
+    logic [511:0] held_native_request_data;
+    logic [63:0] held_native_request_keep;
+    logic [5:0] held_native_request_tid;
+    logic held_native_request_last;
+    logic correction_was_stalled;
+    logic [511:0] held_correction_data;
+    logic [63:0] held_correction_keep;
+    logic [5:0] held_correction_tid;
+    logic held_correction_last;
 
     always #2 aclk = ~aclk;
 
@@ -384,6 +398,19 @@ module helios_qshell_registered_boundaries_tb #(
         end
     endtask
 
+    always @(negedge aclk) begin
+        if (aresetn && random_stalls_enabled) begin
+            stall_lfsr = {
+                stall_lfsr[30:0],
+                stall_lfsr[31] ^ stall_lfsr[21] ^
+                    stall_lfsr[1] ^ stall_lfsr[0]
+            };
+            dut.inst_helios_native.request_ready_enable =
+                stall_lfsr[0] || stall_lfsr[7];
+            axis_out.tready = stall_lfsr[2] || stall_lfsr[11];
+        end
+    end
+
     always @(posedge aclk) begin
         if (!aresetn) begin
             cycle_number = 0;
@@ -394,8 +421,57 @@ module helios_qshell_registered_boundaries_tb #(
             correction_monitor_record = 0;
             correction_monitor_beat = 0;
             correction_records = 0;
+            native_response_beat = 0;
+            previous_native_response_cycle = -1;
+            native_request_was_stalled = 1'b0;
+            correction_was_stalled = 1'b0;
         end else begin
             cycle_number = cycle_number + 1;
+
+            if (native_request_was_stalled) begin
+                assert (dut.helios_axis_in.tvalid);
+                assert (dut.helios_axis_in.tdata == held_native_request_data);
+                assert (dut.helios_axis_in.tkeep == held_native_request_keep);
+                assert (dut.helios_axis_in.tid == held_native_request_tid);
+                assert (dut.helios_axis_in.tlast == held_native_request_last);
+            end
+            native_request_was_stalled = dut.helios_axis_in.tvalid &&
+                !dut.helios_axis_in.tready;
+            if (native_request_was_stalled) begin
+                held_native_request_data = dut.helios_axis_in.tdata;
+                held_native_request_keep = dut.helios_axis_in.tkeep;
+                held_native_request_tid = dut.helios_axis_in.tid;
+                held_native_request_last = dut.helios_axis_in.tlast;
+            end
+
+            if (correction_was_stalled) begin
+                assert (axis_out.tvalid);
+                assert (axis_out.tdata == held_correction_data);
+                assert (axis_out.tkeep == held_correction_keep);
+                assert (axis_out.tid == held_correction_tid);
+                assert (axis_out.tlast == held_correction_last);
+            end
+            correction_was_stalled = axis_out.tvalid && !axis_out.tready;
+            if (correction_was_stalled) begin
+                held_correction_data = axis_out.tdata;
+                held_correction_keep = axis_out.tkeep;
+                held_correction_tid = axis_out.tid;
+                held_correction_last = axis_out.tlast;
+            end
+
+            if (dut.helios_axis_out.tvalid &&
+                dut.helios_axis_out.tready) begin
+                if (native_response_beat != 0)
+                    assert (cycle_number ==
+                        previous_native_response_cycle + 1);
+                previous_native_response_cycle = cycle_number;
+                if (dut.helios_axis_out.tlast) begin
+                    native_response_beat = 0;
+                    previous_native_response_cycle = -1;
+                end else begin
+                    native_response_beat = native_response_beat + 1;
+                end
+            end
 
             if (dut.helios_axis_in.tvalid && dut.helios_axis_in.tready) begin
                 native_fire_cycles[native_fire_count] = cycle_number;
@@ -549,6 +625,8 @@ module helios_qshell_registered_boundaries_tb #(
         axis_in.tlast = 1'b0;
         axis_in.tvalid = 1'b0;
         axis_out.tready = 1'b0;
+        stall_lfsr = CODE_DISTANCE == 9 ? 32'h91e1_0da5 : 32'hd13c_0ffe;
+        random_stalls_enabled = 1'b0;
 
         repeat (3) @(posedge aclk);
         @(negedge aclk);
@@ -629,10 +707,29 @@ module helios_qshell_registered_boundaries_tb #(
 
         assert (dut.inst_helios_native.request_records == 2);
         assert (dut.inst_helios_native.response_records == 2);
+
+        // A third exact-bound record uses deterministic pseudo-random native
+        // request and QSH2 correction backpressure. Every stalled beat remains
+        // stable and every native response still enters on consecutive cycles.
+        @(negedge aclk);
+        random_stalls_enabled = 1'b1;
+        native_start = native_fire_count;
+        correction_start = correction_fire_count;
+        send_record(REQUEST_BYTES, 2, 1'b0);
+        wait (correction_records == 3);
+        @(negedge aclk);
+        random_stalls_enabled = 1'b0;
+        dut.inst_helios_native.request_ready_enable = 1'b1;
+        axis_out.tready = 1'b0;
+
+        assert (native_fire_count - native_start == NATIVE_REQUEST_BEATS);
+        assert (correction_fire_count - correction_start == CORRECTION_BEATS);
+        assert (dut.inst_helios_native.request_records == 3);
+        assert (dut.inst_helios_native.response_records == 3);
         assert (!dut.header_valid);
         assert (axis_in.tready);
         $display(
-            "helios_qshell_registered_boundaries_tb: PASS d%0d request=%0d response=%0d",
+            "helios_qshell_registered_boundaries_tb: PASS d%0d request=%0d response=%0d randomized-stalls",
             CODE_DISTANCE,
             REQUEST_BYTES,
             RESPONSE_BYTES
