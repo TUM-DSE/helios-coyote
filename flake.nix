@@ -687,6 +687,80 @@
               touch "$out"
             '';
 
+        heliosControllerStatusReductionTest =
+          let
+            circuitD9Source = mkHeliosHwSource 9 "circuit";
+            circuitD13Source = mkHeliosHwSource 13 "circuit";
+          in
+          pkgs.runCommand "helios-controller-status-reduction-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              run_status_test() {
+                source_dir="$1"
+                build_dir="$2"
+                grid_x="$3"
+                grid_z="$4"
+                grid_u="$5"
+
+                verilator \
+                  --binary \
+                  --timing \
+                  --assert \
+                  -Wno-fatal \
+                  --top-module controller_status_reduction_tb \
+                  --Mdir "$build_dir" \
+                  -GGRID_WIDTH_X="$grid_x" \
+                  -GGRID_WIDTH_Z="$grid_z" \
+                  -GGRID_WIDTH_U="$grid_u" \
+                  -I"$source_dir/src/hdl/helios/design/stage_controller" \
+                  "$source_dir/src/hdl/helios/design/generics/plane_status_reducer.sv" \
+                  "$source_dir/src/hdl/helios/design/generics/fifo_fwft.v" \
+                  "$source_dir/src/hdl/helios/design/channels/serdes.sv" \
+                  "$source_dir/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v" \
+                  ${./.}/hw/tests/controller_status_reduction_tb.sv
+                timeout 60s "./$build_dir/Vcontroller_status_reduction_tb"
+              }
+
+              lint_core() {
+                source_dir="$1"
+                grid_x="$2"
+                grid_z="$3"
+                grid_u="$4"
+
+                verilator \
+                  --lint-only \
+                  -Wno-fatal \
+                  --top-module Helios_single_FPGA \
+                  -GGRID_WIDTH_X="$grid_x" \
+                  -GGRID_WIDTH_Z="$grid_z" \
+                  -GGRID_WIDTH_U="$grid_u" \
+                  -I"$source_dir/src/hdl/helios/design/pe" \
+                  -I"$source_dir/src/hdl/helios/design/stage_controller" \
+                  "$source_dir/src/hdl/helios/design/generics/plane_status_reducer.sv" \
+                  "$source_dir/src/hdl/helios/design/generics/tree_compare_solver.sv" \
+                  "$source_dir/src/hdl/helios/design/generics/fifo_fwft.v" \
+                  "$source_dir/src/hdl/helios/design/channels/serdes.sv" \
+                  "$source_dir/src/hdl/helios/design/channels/neighbor_link_internal_v2.v" \
+                  "$source_dir/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v" \
+                  "$source_dir/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v" \
+                  "$source_dir/src/hdl/helios/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv" \
+                  "$source_dir/src/hdl/helios/design/wrappers/Helios_single_FPGA_core.v"
+              }
+
+              run_status_test ${circuitD9Source} build-d9 10 4 9
+              run_status_test ${circuitD13Source} build-d13 14 6 13
+              lint_core ${circuitD9Source} 10 4 9
+              lint_core ${circuitD13Source} 14 6 13
+              touch "$out"
+            '';
+
         heliosMinimumRootComparatorTest =
           pkgs.runCommand "helios-minimum-root-comparator-test"
             {
@@ -879,6 +953,7 @@
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           root-pipeline-test = heliosRootPipelineTest;
+          controller-status-reduction-test = heliosControllerStatusReductionTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
         };
 
