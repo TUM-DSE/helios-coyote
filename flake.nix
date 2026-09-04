@@ -396,6 +396,119 @@
         heliosQshellD3V80App = mkHeliosQshellV80App 3 "phenom";
         heliosQshellD3CircuitV80App = mkHeliosQshellV80App 3 "circuit";
         heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
+
+        heliosD9CircuitV80BroadProfiles = {
+          exploreReplicationGlobal = {
+            id = "explore-replication-global";
+            pname = "helios-d9-circuit-qshell-v80-app-explore-replication-global-nonstrict";
+            intent = "alternate-replication-with-high-effort-global-routing";
+            stageStrategies = {
+              place = "Explore";
+              physOpt = "AlternateReplication";
+              route = "MoreGlobalIterations";
+            };
+          };
+          slrBalanceAggressiveSkew = {
+            id = "slr-balance-aggressive-skew";
+            pname = "helios-d9-circuit-qshell-v80-app-slr-balance-aggressive-skew-nonstrict";
+            intent = "balance-slrs-with-aggressive-physical-optimization-and-skew-modeling";
+            stageStrategies = {
+              place = "SSI_BalanceSLRs";
+              physOpt = "AggressiveExplore";
+              route = "AdvancedSkewModeling";
+            };
+          };
+          aggressiveFanoutDelay = {
+            id = "aggressive-fanout-delay";
+            pname = "helios-d9-circuit-qshell-v80-app-aggressive-fanout-delay-nonstrict";
+            intent = "aggressive-placement-and-fanout-repair-with-higher-delay-cost";
+            stageStrategies = {
+              place = "AggressiveExplore";
+              physOpt = "AggressiveFanoutOpt";
+              route = "HigherDelayCost";
+            };
+          };
+          netDelayRqsGlobal = {
+            id = "net-delay-rqs-global";
+            pname = "helios-d9-circuit-qshell-v80-app-net-delay-rqs-global-nonstrict";
+            intent = "high-net-delay-placement-with-rqs-and-global-route-iterations";
+            stageStrategies = {
+              place = "ExtraNetDelay_high";
+              physOpt = "RQS";
+              route = "MoreGlobalIterations";
+            };
+          };
+          spreadReplicationNoRelax = {
+            id = "spread-replication-no-relax";
+            pname = "helios-d9-circuit-qshell-v80-app-spread-replication-no-relax-nonstrict";
+            intent = "spread-logic-and-replicate-without-route-timing-relaxation";
+            stageStrategies = {
+              place = "SSI_SpreadLogic_high";
+              physOpt = "AlternateReplication";
+              route = "NoTimingRelaxation";
+            };
+          };
+          exploreHoldFixSkew = {
+            id = "explore-hold-fix-skew";
+            pname = "helios-d9-circuit-qshell-v80-app-explore-hold-fix-skew-nonstrict";
+            intent = "explore-placement-with-hold-repair-and-advanced-skew-modeling";
+            stageStrategies = {
+              place = "Explore";
+              physOpt = "ExploreWithHoldFix";
+              route = "AdvancedSkewModeling";
+            };
+          };
+        };
+
+        mkHeliosD9CircuitV80BroadApp =
+          profile:
+          let
+            profileManifest = {
+              api = "helios.v80-physical-profile/v1";
+              inherit (profile) id intent stageStrategies;
+              applicationSource = {
+                revision = "6a576171a86777177672ce63f421c1715d5eba8f";
+                hwTree = "393eaead6fea1538eab99355df9f338d2e991a95";
+              };
+              qshellRecordAbi = 2;
+              clockPeriodNs = 4;
+              nonStrict = true;
+            };
+            app = qshellLib.mkQshellAppPackage {
+              # A common internal stage prefix lets all six profiles share the
+              # identical synthesis, implementation-input, link, and opt graph.
+              pname = "helios-d9-circuit-qshell-v80-app-broad-matrix-nonstrict";
+              hwSource = mkHeliosQshellHwSource 9 "circuit";
+              board = "v80";
+              cmakeFlags = [
+                "-DHELIOS_QSHELL_APP:BOOL=ON"
+                "-DEN_TIMING_CHECK:BOOL=OFF"
+              ];
+              provenance = {
+                application = "helios";
+                codeDistance = 9;
+                noiseModel = "circuit";
+                qshellRecordAbi = 2;
+                physicalProfile = profileManifest;
+              };
+              implementation = {
+                enforceTiming = false;
+                resources.cores = 8;
+                directives = profile.stageStrategies;
+              };
+            };
+          in
+          app.overrideAttrs (old: {
+            inherit (profile) pname;
+            passthru = (old.passthru or { }) // {
+              heliosPhysicalProfile = profileManifest;
+            };
+          });
+
+        heliosD9CircuitV80BroadApps = lib.mapAttrs (
+          _name: profile: mkHeliosD9CircuitV80BroadApp profile
+        ) heliosD9CircuitV80BroadProfiles;
+
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
         heliosQshellD15CircuitV80App = mkHeliosQshellV80App 15 "circuit";
 
@@ -547,6 +660,18 @@
           helios-d3-circuit-qshell-v80-app-routed =
             heliosQshellD3CircuitV80App.passthru.coyoteTwoStage.stages.routed;
           helios-d9-circuit-qshell-v80-app = heliosQshellD9CircuitV80App;
+          helios-d9-circuit-qshell-v80-app-explore-replication-global-nonstrict =
+            heliosD9CircuitV80BroadApps.exploreReplicationGlobal;
+          helios-d9-circuit-qshell-v80-app-slr-balance-aggressive-skew-nonstrict =
+            heliosD9CircuitV80BroadApps.slrBalanceAggressiveSkew;
+          helios-d9-circuit-qshell-v80-app-aggressive-fanout-delay-nonstrict =
+            heliosD9CircuitV80BroadApps.aggressiveFanoutDelay;
+          helios-d9-circuit-qshell-v80-app-net-delay-rqs-global-nonstrict =
+            heliosD9CircuitV80BroadApps.netDelayRqsGlobal;
+          helios-d9-circuit-qshell-v80-app-spread-replication-no-relax-nonstrict =
+            heliosD9CircuitV80BroadApps.spreadReplicationNoRelax;
+          helios-d9-circuit-qshell-v80-app-explore-hold-fix-skew-nonstrict =
+            heliosD9CircuitV80BroadApps.exploreHoldFixSkew;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
           helios-d15-circuit-qshell-v80-app = heliosQshellD15CircuitV80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
@@ -781,6 +906,93 @@
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
             QShell QSH2 circuit d3/d9/d13/d15 -> U280 aggregate and V80 BUILD_APP packages
             EOF
+          '';
+
+        heliosD9V80BroadProfileCheck =
+          let
+            profilePackages = builtins.attrValues heliosD9CircuitV80BroadApps;
+            profiles = map (package: package.heliosPhysicalProfile) profilePackages;
+            strategySignatures = map (profile: builtins.toJSON profile.stageStrategies) profiles;
+            reservedStrategySignatures = map builtins.toJSON [
+              {
+                place = "project";
+                physOpt = "project";
+                route = "project";
+              }
+              {
+                place = "SSI_SpreadLogic_high";
+                physOpt = "Explore";
+                route = "AggressiveExplore";
+              }
+              {
+                place = "ExtraNetDelay_high";
+                physOpt = "AggressiveFanoutOpt";
+                route = "NoTimingRelaxation";
+              }
+            ];
+            retimingFree =
+              profile:
+              lib.all (directive: !lib.hasInfix "Retiming" directive && !lib.hasInfix "retiming" directive) (
+                builtins.attrValues profile.stageStrategies
+              );
+            profileMatches =
+              package:
+              let
+                profile = package.heliosPhysicalProfile;
+                directives = package.coyoteTwoStage.physical.directives;
+              in
+              profile.api == "helios.v80-physical-profile/v1"
+              &&
+                profile.applicationSource == {
+                  revision = "6a576171a86777177672ce63f421c1715d5eba8f";
+                  hwTree = "393eaead6fea1538eab99355df9f338d2e991a95";
+                }
+              && profile.qshellRecordAbi == 2
+              && profile.clockPeriodNs == 4
+              && profile.nonStrict
+              &&
+                profile.stageStrategies == {
+                  inherit (directives) place physOpt route;
+                }
+              && retimingFree profile;
+            fullGraphIsNonStrict =
+              package:
+              let
+                contract = package.coyoteTwoStage;
+                routeBuild = builtins.unsafeDiscardStringContext contract.stages.route.buildPhase;
+                validateBuild = builtins.unsafeDiscardStringContext contract.stages.validate.buildPhase;
+                imageBuild = builtins.unsafeDiscardStringContext package.buildPhase;
+              in
+              contract.kind == "app"
+              && contract.board == "v80"
+              && contract.fpgaPart == "xcv80-lsva4737-2MHP-e-S"
+              && contract.xilinxVersion == "2025.1"
+              && contract.hardwareSource == heliosQshellD9CircuitV80App.coyoteTwoStage.hardwareSource
+              && contract.shellPackage == heliosQshellD9CircuitV80App.coyoteTwoStage.shellPackage
+              && contract.expectedBitstreams == [ "config_0/vfpga_c0_0.pdi" ]
+              && builtins.elem "-DEN_TIMING_CHECK:BOOL=OFF" contract.appCmakeFlags
+              && !builtins.elem "-DEN_TIMING_CHECK:BOOL=ON" contract.appCmakeFlags
+              && lib.hasInfix "shell_route_timing_summary_c0.rpt" routeBuild
+              && lib.hasInfix "shell_route_route_status_c0.rpt" routeBuild
+              && lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0" validateBuild
+              && !lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=1" validateBuild
+              && lib.hasInfix "shell_timing_summary_c0.rpt" validateBuild
+              && lib.hasInfix "shell_route_status_c0.rpt" validateBuild
+              && lib.hasInfix "shell_drc_bitstream_checks_c0.rpt" validateBuild
+              && lib.hasInfix "bitstreams/config_0/vfpga_c0_0.pdi" imageBuild;
+            packagePnames = map (package: package.pname) profilePackages;
+            finalDrvPaths = map (package: package.drvPath) profilePackages;
+          in
+          assert builtins.length profilePackages == 6;
+          assert builtins.length packagePnames == builtins.length (lib.unique packagePnames);
+          assert builtins.length strategySignatures == builtins.length (lib.unique strategySignatures);
+          assert lib.all (signature: !builtins.elem signature reservedStrategySignatures) strategySignatures;
+          assert lib.all profileMatches profilePackages;
+          assert lib.all fullGraphIsNonStrict profilePackages;
+          assert builtins.length finalDrvPaths == builtins.length (lib.unique finalDrvPaths);
+          assert lib.all (package: package.drvPath != heliosQshellD9CircuitV80App.drvPath) profilePackages;
+          pkgs.runCommand "helios-d9-v80-broad-physical-profiles" { } ''
+            touch "$out"
           '';
 
         heliosQshellSourceContractCheck =
@@ -1646,6 +1858,7 @@
         // lib.optionalAttrs isX86_64 {
           coyote-wrapper-test = heliosCoyoteWrapperTest;
           qshell-package-api = heliosQshellPackageApiCheck;
+          d9-v80-broad-physical-profiles = heliosD9V80BroadProfileCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;
