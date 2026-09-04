@@ -399,6 +399,74 @@
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
         heliosQshellD15CircuitV80App = mkHeliosQshellV80App 15 "circuit";
 
+        heliosD9CircuitV80PhysicalProfiles = {
+          congestionSpread = {
+            id = "congestion-spread";
+            pname = "helios-d9-circuit-qshell-v80-app-congestion-spread-nonstrict";
+            intent = "spread-logic-to-reduce-congestion-and-cross-slr-detours";
+            stageStrategies = {
+              place = "SSI_SpreadLogic_high";
+              physOpt = "Explore";
+              route = "AggressiveExplore";
+            };
+          };
+          timingDriven = {
+            id = "timing-driven";
+            pname = "helios-d9-circuit-qshell-v80-app-timing-driven-nonstrict";
+            intent = "prioritize-net-delay-and-timing-driven-routing";
+            stageStrategies = {
+              place = "ExtraNetDelay_high";
+              physOpt = "AggressiveFanoutOpt";
+              route = "NoTimingRelaxation";
+            };
+          };
+        };
+
+        mkHeliosD9CircuitV80PhysicalApp =
+          profile:
+          let
+            profileManifest = {
+              api = "helios.v80-physical-profile/v1";
+              inherit (profile) id intent stageStrategies;
+              applicationSource = {
+                revision = "6a576171a86777177672ce63f421c1715d5eba8f";
+                hwTree = "393eaead6fea1538eab99355df9f338d2e991a95";
+              };
+              clockPeriodNs = 4;
+              nonStrict = true;
+            };
+            app = qshellLib.mkQshellAppPackage {
+              inherit (profile) pname;
+              hwSource = mkHeliosQshellHwSource 9 "circuit";
+              board = "v80";
+              cmakeFlags = [
+                "-DHELIOS_QSHELL_APP:BOOL=ON"
+                "-DEN_TIMING_CHECK:BOOL=OFF"
+              ];
+              provenance = {
+                application = "helios";
+                codeDistance = 9;
+                noiseModel = "circuit";
+                qshellRecordAbi = 2;
+                physicalProfile = profileManifest;
+              };
+              implementation = {
+                enforceTiming = false;
+                resources.cores = 8;
+                directives = profile.stageStrategies;
+              };
+            };
+          in
+          app.overrideAttrs (old: {
+            passthru = (old.passthru or { }) // {
+              heliosPhysicalProfile = profileManifest;
+            };
+          });
+
+        heliosD9CircuitV80PhysicalApps = lib.mapAttrs (
+          _name: profile: mkHeliosD9CircuitV80PhysicalApp profile
+        ) heliosD9CircuitV80PhysicalProfiles;
+
         mkHeliosQshellU280IntegratedPackages =
           d: noiseModel:
           {
@@ -547,6 +615,10 @@
           helios-d3-circuit-qshell-v80-app-routed =
             heliosQshellD3CircuitV80App.passthru.coyoteTwoStage.stages.routed;
           helios-d9-circuit-qshell-v80-app = heliosQshellD9CircuitV80App;
+          helios-d9-circuit-qshell-v80-app-congestion-spread-nonstrict =
+            heliosD9CircuitV80PhysicalApps.congestionSpread;
+          helios-d9-circuit-qshell-v80-app-timing-driven-nonstrict =
+            heliosD9CircuitV80PhysicalApps.timingDriven;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
           helios-d15-circuit-qshell-v80-app = heliosQshellD15CircuitV80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
@@ -781,6 +853,68 @@
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
             QShell QSH2 circuit d3/d9/d13/d15 -> U280 aggregate and V80 BUILD_APP packages
             EOF
+          '';
+
+        heliosD9V80PhysicalProfileCheck =
+          let
+            congestionSpread = heliosD9CircuitV80PhysicalApps.congestionSpread;
+            timingDriven = heliosD9CircuitV80PhysicalApps.timingDriven;
+            profilePackages = [
+              congestionSpread
+              timingDriven
+            ];
+            profileMatches =
+              package:
+              let
+                profile = package.heliosPhysicalProfile;
+                directives = package.coyoteTwoStage.physical.directives;
+              in
+              profile.api == "helios.v80-physical-profile/v1"
+              &&
+                profile.applicationSource == {
+                  revision = "6a576171a86777177672ce63f421c1715d5eba8f";
+                  hwTree = "393eaead6fea1538eab99355df9f338d2e991a95";
+                }
+              && profile.clockPeriodNs == 4
+              && profile.nonStrict
+              &&
+                profile.stageStrategies == {
+                  inherit (directives) place physOpt route;
+                };
+            fullGraphIsNonStrict =
+              package:
+              let
+                contract = package.coyoteTwoStage;
+              in
+              contract.kind == "app"
+              && contract.board == "v80"
+              && contract.fpgaPart == "xcv80-lsva4737-2MHP-e-S"
+              && contract.xilinxVersion == "2025.1"
+              && contract.hardwareSource == heliosQshellD9CircuitV80App.coyoteTwoStage.hardwareSource
+              && contract.shellPackage == heliosQshellD9CircuitV80App.coyoteTwoStage.shellPackage
+              && contract.expectedBitstreams == [ "config_0/vfpga_c0_0.pdi" ]
+              && builtins.elem "-DEN_TIMING_CHECK:BOOL=OFF" contract.appCmakeFlags
+              && !builtins.elem "-DEN_TIMING_CHECK:BOOL=ON" contract.appCmakeFlags
+              && lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0" contract.stages.validate.buildPhase
+              && !lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=1" contract.stages.validate.buildPhase
+              && lib.hasInfix "shell_drc_bitstream_checks_c0.rpt" contract.stages.validate.buildPhase;
+          in
+          assert heliosQshellD9CircuitV80App.pname == "helios-d9-circuit-qshell-v80-app";
+          assert !(heliosQshellD9CircuitV80App ? heliosPhysicalProfile);
+          assert congestionSpread.pname == "helios-d9-circuit-qshell-v80-app-congestion-spread-nonstrict";
+          assert timingDriven.pname == "helios-d9-circuit-qshell-v80-app-timing-driven-nonstrict";
+          assert lib.all fullGraphIsNonStrict profilePackages;
+          assert lib.all profileMatches profilePackages;
+          assert congestionSpread.heliosPhysicalProfile.id == "congestion-spread";
+          assert timingDriven.heliosPhysicalProfile.id == "timing-driven";
+          assert
+            congestionSpread.heliosPhysicalProfile.stageStrategies
+            != timingDriven.heliosPhysicalProfile.stageStrategies;
+          assert heliosQshellD9CircuitV80App.drvPath != congestionSpread.drvPath;
+          assert heliosQshellD9CircuitV80App.drvPath != timingDriven.drvPath;
+          assert congestionSpread.drvPath != timingDriven.drvPath;
+          pkgs.runCommand "helios-d9-v80-physical-profiles" { } ''
+            touch "$out"
           '';
 
         heliosQshellSourceContractCheck =
@@ -1646,6 +1780,7 @@
         // lib.optionalAttrs isX86_64 {
           coyote-wrapper-test = heliosCoyoteWrapperTest;
           qshell-package-api = heliosQshellPackageApiCheck;
+          d9-v80-physical-profiles = heliosD9V80PhysicalProfileCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;
