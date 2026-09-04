@@ -22,6 +22,12 @@
         "coyote": [
           "coyote"
         ],
+        "coyoteDeltaBase": [
+          "coyote"
+        ],
+        "coyoteDeltaCandidate": [
+          "coyote-user-project"
+        ],
         "flake-utils": [
           "flake-utils"
         ],
@@ -30,17 +36,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1788458384,
-        "narHash": "sha256-0GsLPrFrVrHjX74NPlkwRc9PEwR88vWPodKZk5hb3TE=",
+        "lastModified": 1788519099,
+        "narHash": "sha256-IWwsAgHqWfiXNnc4SbDq/j8rXGyHWou4Ia6JIHAJlfU=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "223b72997585e66e6a3bcc208236cb02f653338e",
+        "rev": "8a85330219b90450bbc52543a6cfeb00666d3540",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "223b72997585e66e6a3bcc208236cb02f653338e",
+        "rev": "8a85330219b90450bbc52543a6cfeb00666d3540",
         "type": "github"
       }
     },
@@ -73,6 +79,23 @@
         "rev": "9b6fec6d7c5223a821e209c2d3b4f3d75eb603b2",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/coyote-nix.git"
+      }
+    },
+    "coyote-user-project": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1788507391,
+        "narHash": "sha256-5SzpnHUIPCVIl2rHqtE1XuM4PtjyJMObEE1yZOulD7k=",
+        "owner": "taugoust",
+        "repo": "Coyote",
+        "rev": "a2ea6a76e93e526fc264d4a8eaa11291fc2f33e8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "taugoust",
+        "repo": "Coyote",
+        "rev": "a2ea6a76e93e526fc264d4a8eaa11291fc2f33e8",
+        "type": "github"
       }
     },
     "coyote_2": {
@@ -1618,6 +1641,7 @@
           "coyote"
         ],
         "coyote-nix": "coyote-nix",
+        "coyote-user-project": "coyote-user-project",
         "deployment-coyote": "deployment-coyote",
         "deployment-coyote-nix": "deployment-coyote-nix",
         "doctor-cluster-xilinx": "doctor-cluster-xilinx",

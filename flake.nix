@@ -5,9 +5,15 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     flake-utils.url = "github:numtide/flake-utils";
     coyote.follows = "qshell/coyote";
+    coyote-user-project = {
+      url = "github:taugoust/Coyote/a2ea6a76e93e526fc264d4a8eaa11291fc2f33e8";
+      flake = false;
+    };
     coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/223b72997585e66e6a3bcc208236cb02f653338e";
+      url = "github:TUM-DSE/coyote-nix/8a85330219b90450bbc52543a6cfeb00666d3540";
       inputs.coyote.follows = "coyote";
+      inputs.coyoteDeltaBase.follows = "coyote";
+      inputs.coyoteDeltaCandidate.follows = "coyote-user-project";
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
     };
@@ -70,12 +76,38 @@
         qshellRevision = "fdb099f2d698535f185e90bff98e7d7987f5d969";
         qshellCoyoteRevision = "d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
         qshellCoyoteNixRevision = "9b6fec6d7c5223a821e209c2d3b4f3d75eb603b2";
-        coyoteNixRevision = "223b72997585e66e6a3bcc208236cb02f653338e";
+        userProjectCoyoteRevision = "a2ea6a76e93e526fc264d4a8eaa11291fc2f33e8";
+        userProjectCoyoteSourceId = "876c2cfc1b8914a1791143eb5a307658eed59a46a44bcb340a98d42e47034706";
+        userProjectCoyoteNixRevision = "8a85330219b90450bbc52543a6cfeb00666d3540";
+        userProjectCoyotePatchSha256 = "0d0b4e254b6de98df76eda04543f7c10374957dda9d7812e087dae81e879b43e";
+        coyoteNixRevision = userProjectCoyoteNixRevision;
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         driverPkgs =
           doctorClusterXilinx.inputs.doctor-cluster-config.inputs.nixpkgs.legacyPackages.${system};
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
+
+        coyoteUserProject = inputs."coyote-user-project";
+        coyoteUserProjectPatch = builtins.path {
+          path = "${coyoteNix}/tests/fixtures/coyote-d0e293-a2ea6a76.patch";
+          name = "coyote-d0e293-a2ea6a76.patch";
+        };
+        coyoteUserProjectDelta = coyoteNix.lib.mkCoyoteSourceDelta {
+          inherit pkgs;
+          baseSource = coyoteRoot;
+          candidateSource = coyoteUserProject;
+          patch = coyoteUserProjectPatch;
+          baseSourceId = qshellU280StaticCheckpoint.coyoteSourceId;
+          candidateSourceId = userProjectCoyoteSourceId;
+          baseRevision = qshellCoyoteRevision;
+          candidateRevision = userProjectCoyoteRevision;
+          patchSha256 = userProjectCoyotePatchSha256;
+          changedPaths = [
+            "scripts/cr_prjcts/cr_user.tcl.in"
+            "tests/user_project_source_management/template_contract.tcl"
+          ];
+          policy = "user-project-generation";
+        };
 
         tools = coyoteNix.lib.mkTools {
           inherit pkgs coyoteRoot xilinxShareRoot;
@@ -412,6 +444,7 @@
               "${pname}-static-synth"
               "${pname}-static-routed"
               "${pname}-static"
+              "${pname}-elaboration"
               "${pname}-synth"
               "${pname}-routed"
               pname
@@ -430,6 +463,7 @@
               coyoteRoot
               xilinxShareRoot
               ;
+            userProjectCoyoteSource = coyoteUserProjectDelta;
             xilinxShell = doctor.xilinxShell;
             hwSource = mkHeliosQshellIntegratedHwSource d noiseModel;
             pnamePrefix = pname;
@@ -438,6 +472,7 @@
               staticSynthPname = "${pname}-static-synth";
               staticRoutedPname = "${pname}-static-routed";
               staticPname = "${pname}-static";
+              elaborationPname = "${pname}-elaboration";
               synthPname = "${pname}-synth";
               routedPname = "${pname}-routed";
               finalPname = pname;
@@ -472,6 +507,131 @@
         heliosQshellD15CircuitU280IntegratedPackages =
           mkHeliosQshellU280IntegratedPackages 15 "circuit"
             { };
+
+        heliosD9CircuitU280DefaultProfile = {
+          api = "helios.u280-physical-profile/v1";
+          id = "default";
+          pname = "helios-d9-circuit-qshell-u280-integrated";
+          intent = "retain-project-default-implementation-policy";
+          applicationSource = {
+            revision = "6a576171a86777177672ce63f421c1715d5eba8f";
+            hwTree = "393eaead6fea1538eab99355df9f338d2e991a95";
+          };
+          clockFrequencyMHz = 250;
+          clockPeriodNs = 4.000;
+          nonStrict = true;
+          requireRouteReports = true;
+          requireCleanBitstreamDrc = true;
+          directives = {
+            opt = "project";
+            place = "project";
+            physOpt = "project";
+            route = "project";
+            postRoutePhysOpt = "project";
+            finalRoute = "project";
+          };
+        };
+        heliosD9CircuitU280TimingDrivenProfile = heliosD9CircuitU280DefaultProfile // {
+          id = "timing-driven";
+          pname = "helios-d9-circuit-qshell-u280-integrated-timing-driven-nonstrict";
+          intent = "prioritize-net-delay-and-timing-driven-routing";
+          directives = heliosD9CircuitU280DefaultProfile.directives // {
+            place = "ExtraNetDelay_high";
+            physOpt = "AggressiveFanoutOpt";
+            route = "NoTimingRelaxation";
+          };
+        };
+        heliosD9CircuitU280ProfileFlags = profile: [
+          "-DIMPLEMENTATION_OPT_DIRECTIVE:STRING=${profile.directives.opt}"
+          "-DIMPLEMENTATION_PLACE_DIRECTIVE:STRING=${profile.directives.place}"
+          "-DIMPLEMENTATION_PHYS_OPT_DIRECTIVE:STRING=${profile.directives.physOpt}"
+          "-DIMPLEMENTATION_ROUTE_DIRECTIVE:STRING=${profile.directives.route}"
+          "-DIMPLEMENTATION_POST_ROUTE_PHYS_OPT_DIRECTIVE:STRING=${profile.directives.postRoutePhysOpt}"
+          "-DIMPLEMENTATION_FINAL_ROUTE_DIRECTIVE:STRING=${profile.directives.finalRoute}"
+        ];
+        profileHeliosD9CircuitU280BuildPhase =
+          profile: buildPhase:
+          let
+            anchor = ''"-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0"'';
+            profileFlags = lib.concatMapStringsSep "\n            " (flag: ''"${flag}"'') (
+              heliosD9CircuitU280ProfileFlags profile
+            );
+          in
+          assert lib.assertMsg (lib.hasInfix anchor buildPhase) (
+            "Helios d9 U280 profile requires an explicit non-strict timing-policy anchor"
+          );
+          builtins.replaceStrings [ anchor ] [ "${anchor}\n            ${profileFlags}" ] buildPhase;
+
+        heliosQshellD9CircuitU280Raw =
+          heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated;
+        heliosQshellD9CircuitU280Static =
+          heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated-static;
+        heliosQshellD9CircuitU280Elaboration =
+          heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated-elaboration;
+        heliosQshellD9CircuitU280Synth =
+          heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated-synth;
+        heliosQshellD9CircuitU280RawRouted =
+          heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated-routed;
+        mkHeliosD9CircuitU280ProfiledRoute =
+          profile:
+          heliosQshellD9CircuitU280RawRouted.overrideAttrs (oldAttrs: {
+            pname = "${profile.pname}-routed";
+            name = "${profile.pname}-routed-${oldAttrs.version}";
+            COYOTE_NIX_CHECK_TIMING_LOG = "0";
+            buildPhase = profileHeliosD9CircuitU280BuildPhase profile oldAttrs.buildPhase;
+            passthru = (oldAttrs.passthru or { }) // {
+              heliosU280PhysicalProfile = profile;
+            };
+          });
+        mkHeliosD9CircuitU280ProfiledFinal =
+          profile: routed:
+          heliosQshellD9CircuitU280Raw.overrideAttrs (
+            oldAttrs:
+            let
+              rawRoutedOutput = builtins.unsafeDiscardStringContext (toString heliosQshellD9CircuitU280RawRouted);
+              profiledRoutedOutput = builtins.unsafeDiscardStringContext (toString routed);
+              rawRoutedDrv = builtins.unsafeDiscardStringContext (heliosQshellD9CircuitU280RawRouted.drvPath);
+              retainedContext = builtins.removeAttrs (builtins.getContext oldAttrs.buildPhase) [
+                rawRoutedDrv
+              ];
+              profiledRoutedContext = builtins.getContext (toString routed);
+              rewritten = builtins.replaceStrings [ rawRoutedOutput ] [ profiledRoutedOutput ] (
+                builtins.unsafeDiscardStringContext oldAttrs.buildPhase
+              );
+              profiled = profileHeliosD9CircuitU280BuildPhase profile rewritten;
+            in
+            assert lib.assertMsg (lib.hasInfix rawRoutedOutput oldAttrs.buildPhase) (
+              "Helios d9 U280 final package must consume the canonical routed stage"
+            );
+            {
+              inherit (profile) pname;
+              name = "${profile.pname}-${oldAttrs.version}";
+              COYOTE_NIX_CHECK_TIMING_LOG = "0";
+              buildPhase = builtins.appendContext profiled (retainedContext // profiledRoutedContext);
+              passthru = (oldAttrs.passthru or { }) // {
+                heliosU280PhysicalProfile = profile;
+                heliosValidatedStaticGraph = {
+                  api = "helios.u280-validated-static-graph/v1";
+                  applicationSource = profile.applicationSource;
+                  hardwareSource = toString oldAttrs.src;
+                  importedStatic = heliosQshellD9CircuitU280Static.coyoteStaticCheckpoint;
+                  userProjectSourceDelta = coyoteUserProjectDelta.coyoteSourceDelta;
+                  stages = {
+                    static = heliosQshellD9CircuitU280Static;
+                    elaboration = heliosQshellD9CircuitU280Elaboration;
+                    synth = heliosQshellD9CircuitU280Synth;
+                    inherit routed;
+                  };
+                  physicalProfile = profile;
+                };
+              };
+            }
+          );
+        heliosQshellD9CircuitU280DefaultRouted = mkHeliosD9CircuitU280ProfiledRoute heliosD9CircuitU280DefaultProfile;
+        heliosQshellD9CircuitU280TimingDrivenRouted = mkHeliosD9CircuitU280ProfiledRoute heliosD9CircuitU280TimingDrivenProfile;
+        heliosQshellD9CircuitU280Integrated = mkHeliosD9CircuitU280ProfiledFinal heliosD9CircuitU280DefaultProfile heliosQshellD9CircuitU280DefaultRouted;
+        heliosQshellD9CircuitU280TimingDriven = mkHeliosD9CircuitU280ProfiledFinal heliosD9CircuitU280TimingDrivenProfile heliosQshellD9CircuitU280TimingDrivenRouted;
+
         heliosQshellD3U280Integrated =
           heliosQshellD3U280IntegratedPackages.helios-d3-phenom-qshell-u280-integrated;
         heliosQshellD9U280Integrated =
@@ -486,8 +646,6 @@
           heliosQshellD3CircuitU280IntegratedStrictPackages.helios-d3-circuit-qshell-u280-integrated-strict;
         heliosQshellD3CircuitU280StrictStatic =
           heliosQshellD3CircuitU280IntegratedStrictPackages.helios-d3-circuit-qshell-u280-integrated-strict-static;
-        heliosQshellD9CircuitU280Integrated =
-          heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated;
         heliosQshellD9CircuitU280IntegratedStrict =
           heliosQshellD9CircuitU280IntegratedStrictPackages.helios-d9-circuit-qshell-u280-integrated-strict;
         heliosQshellD9CircuitU280StrictStatic =
@@ -535,6 +693,13 @@
           helios-d3-circuit-qshell-u280-integrated = heliosQshellD3CircuitU280Integrated;
           helios-d3-circuit-qshell-u280-integrated-strict = heliosQshellD3CircuitU280IntegratedStrict;
           helios-d9-circuit-qshell-u280-integrated = heliosQshellD9CircuitU280Integrated;
+          helios-d9-circuit-qshell-u280-integrated-elaboration = heliosQshellD9CircuitU280Elaboration;
+          helios-d9-circuit-qshell-u280-integrated-synth = heliosQshellD9CircuitU280Synth;
+          helios-d9-circuit-qshell-u280-integrated-routed = heliosQshellD9CircuitU280DefaultRouted;
+          helios-d9-circuit-qshell-u280-integrated-timing-driven-nonstrict =
+            heliosQshellD9CircuitU280TimingDriven;
+          helios-d9-circuit-qshell-u280-integrated-timing-driven-nonstrict-routed =
+            heliosQshellD9CircuitU280TimingDrivenRouted;
           helios-d9-circuit-qshell-u280-integrated-strict = heliosQshellD9CircuitU280IntegratedStrict;
           helios-d13-circuit-qshell-u280-integrated = heliosQshellD13CircuitU280Integrated;
           helios-d15-circuit-qshell-u280-integrated = heliosQshellD15CircuitU280Integrated;
@@ -570,6 +735,21 @@
           heliosQshellD3CircuitU280StrictStatic.buildCommand
         );
         heliosQshellD9CircuitU280IntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD9CircuitU280Integrated.buildPhase;
+        heliosQshellD9CircuitU280DefaultRoutedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD9CircuitU280DefaultRouted.buildPhase;
+        heliosQshellD9CircuitU280TimingDrivenBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD9CircuitU280TimingDriven.buildPhase;
+        heliosQshellD9CircuitU280TimingDrivenRoutedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD9CircuitU280TimingDrivenRouted.buildPhase;
+        heliosQshellD9CircuitU280DefaultFinalContext = builtins.getContext (
+          heliosQshellD9CircuitU280Integrated.buildPhase
+        );
+        heliosQshellD9CircuitU280DefaultRoutedContext = builtins.getContext (
+          heliosQshellD9CircuitU280DefaultRouted.buildPhase
+        );
+        heliosQshellD9CircuitU280TimingDrivenFinalContext = builtins.getContext (
+          heliosQshellD9CircuitU280TimingDriven.buildPhase
+        );
+        heliosQshellD9CircuitU280TimingDrivenRoutedContext = builtins.getContext (
+          heliosQshellD9CircuitU280TimingDrivenRouted.buildPhase
+        );
         heliosQshellD9CircuitU280IntegratedStrictBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD9CircuitU280IntegratedStrict.buildPhase;
         heliosQshellD9CircuitU280StrictFinalContext = builtins.getContext (
           heliosQshellD9CircuitU280IntegratedStrict.buildPhase
@@ -606,6 +786,8 @@
           assert qshellCoyoteRoot.rev == qshellCoyoteRevision;
           assert toString coyoteRoot == toString qshellCoyoteRoot;
           assert coyoteNix.rev == coyoteNixRevision;
+          assert coyoteUserProject.rev == userProjectCoyoteRevision;
+          assert builtins.hashString "sha256" (toString coyoteUserProject) == userProjectCoyoteSourceId;
           assert qshellCoyoteNix.rev == qshellCoyoteNixRevision;
           assert toString coyoteNix.lib.defaultCoyote == toString coyoteRoot;
           assert heliosQshellD3U280Integrated.pname == "helios-d3-phenom-qshell-u280-integrated";
@@ -769,7 +951,11 @@
           pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
             test "$(jq -er '.nodes["coyote-nix"].locked.rev' ${./flake.lock})" = ${coyoteNixRevision}
+            test "$(jq -er '.nodes["coyote-user-project"].locked.rev' ${./flake.lock})" = ${userProjectCoyoteRevision}
             jq -e '.nodes.root.inputs.coyote == ["qshell", "coyote"]' ${./flake.lock} >/dev/null
+            jq -e '.nodes.root.inputs["coyote-user-project"] == "coyote-user-project"' ${./flake.lock} >/dev/null
+            jq -e '.nodes["coyote-nix"].inputs.coyoteDeltaBase == ["coyote"]' ${./flake.lock} >/dev/null
+            jq -e '.nodes["coyote-nix"].inputs.coyoteDeltaCandidate == ["coyote-user-project"]' ${./flake.lock} >/dev/null
             jq -e --arg rev ${qshellCoyoteRevision} \
               'any(.nodes[]; .locked.rev? == $rev)' ${./flake.lock} >/dev/null
             jq -e --arg rev ${qshellCoyoteNixRevision} \
@@ -781,6 +967,202 @@
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
             QShell QSH2 circuit d3/d9/d13/d15 -> U280 aggregate and V80 BUILD_APP packages
             EOF
+          '';
+
+        heliosD9U280ClosureCheck =
+          let
+            defaultPackage = heliosQshellD9CircuitU280Integrated;
+            timingDrivenPackage = heliosQshellD9CircuitU280TimingDriven;
+            defaultGraph = defaultPackage.heliosValidatedStaticGraph;
+            timingDrivenGraph = timingDrivenPackage.heliosValidatedStaticGraph;
+            sourceDelta = defaultGraph.userProjectSourceDelta;
+            staticContract = defaultGraph.importedStatic;
+            defaultProfile = defaultPackage.heliosU280PhysicalProfile;
+            timingDrivenProfile = timingDrivenPackage.heliosU280PhysicalProfile;
+            defaultFlags = heliosD9CircuitU280ProfileFlags defaultProfile;
+            timingDrivenFlags = heliosD9CircuitU280ProfileFlags timingDrivenProfile;
+            staticContext = builtins.getContext heliosQshellD9CircuitU280Static.buildCommand;
+            synthContext = builtins.getContext heliosQshellD9CircuitU280Synth.buildPhase;
+          in
+          assert defaultPackage.pname == "helios-d9-circuit-qshell-u280-integrated";
+          assert
+            timingDrivenPackage.pname == "helios-d9-circuit-qshell-u280-integrated-timing-driven-nonstrict";
+          assert
+            heliosQshellD9CircuitU280DefaultRouted.pname == "helios-d9-circuit-qshell-u280-integrated-routed";
+          assert
+            heliosQshellD9CircuitU280TimingDrivenRouted.pname
+            == "helios-d9-circuit-qshell-u280-integrated-timing-driven-nonstrict-routed";
+          assert defaultPackage.drvPath != timingDrivenPackage.drvPath;
+          assert
+            heliosQshellD9CircuitU280DefaultRouted.drvPath
+            != heliosQshellD9CircuitU280TimingDrivenRouted.drvPath;
+          assert defaultGraph.stages.static.drvPath == timingDrivenGraph.stages.static.drvPath;
+          assert defaultGraph.stages.elaboration.drvPath == timingDrivenGraph.stages.elaboration.drvPath;
+          assert defaultGraph.stages.synth.drvPath == timingDrivenGraph.stages.synth.drvPath;
+          assert defaultGraph.stages.routed.drvPath == heliosQshellD9CircuitU280DefaultRouted.drvPath;
+          assert
+            timingDrivenGraph.stages.routed.drvPath == heliosQshellD9CircuitU280TimingDrivenRouted.drvPath;
+          assert defaultGraph.applicationSource == timingDrivenGraph.applicationSource;
+          assert defaultGraph.hardwareSource == timingDrivenGraph.hardwareSource;
+          assert
+            defaultGraph.userProjectSourceDelta.contractId
+            == timingDrivenGraph.userProjectSourceDelta.contractId;
+          assert defaultProfile.api == "helios.u280-physical-profile/v1";
+          assert defaultProfile.id == "default";
+          assert timingDrivenProfile.api == defaultProfile.api;
+          assert timingDrivenProfile.id == "timing-driven";
+          assert defaultProfile.applicationSource == timingDrivenProfile.applicationSource;
+          assert defaultProfile.clockFrequencyMHz == 250;
+          assert defaultProfile.clockPeriodNs == 4.000;
+          assert defaultProfile.nonStrict && timingDrivenProfile.nonStrict;
+          assert defaultProfile.requireRouteReports && timingDrivenProfile.requireRouteReports;
+          assert defaultProfile.requireCleanBitstreamDrc && timingDrivenProfile.requireCleanBitstreamDrc;
+          assert defaultProfile.directives != timingDrivenProfile.directives;
+          assert
+            timingDrivenProfile.directives == defaultProfile.directives
+            // {
+              place = "ExtraNetDelay_high";
+              physOpt = "AggressiveFanoutOpt";
+              route = "NoTimingRelaxation";
+            };
+          assert lib.all (
+            flag:
+            lib.hasInfix flag heliosQshellD9CircuitU280DefaultRoutedBuildPhase
+            && lib.hasInfix flag heliosQshellD9CircuitU280IntegratedBuildPhase
+          ) defaultFlags;
+          assert lib.all (
+            flag:
+            lib.hasInfix flag heliosQshellD9CircuitU280TimingDrivenRoutedBuildPhase
+            && lib.hasInfix flag heliosQshellD9CircuitU280TimingDrivenBuildPhase
+          ) timingDrivenFlags;
+          assert lib.hasInfix "-DEN_TIMING_CHECK:BOOL=OFF" heliosQshellD9CircuitU280DefaultRoutedBuildPhase;
+          assert lib.hasInfix "-DEN_TIMING_CHECK:BOOL=OFF"
+            heliosQshellD9CircuitU280TimingDrivenRoutedBuildPhase;
+          assert !lib.hasInfix "-DEN_TIMING_CHECK:BOOL=ON" heliosQshellD9CircuitU280DefaultRoutedBuildPhase;
+          assert
+            !lib.hasInfix "-DEN_TIMING_CHECK:BOOL=ON" heliosQshellD9CircuitU280TimingDrivenRoutedBuildPhase;
+          assert heliosQshellD9CircuitU280DefaultRouted.COYOTE_NIX_CHECK_TIMING_LOG == "0";
+          assert heliosQshellD9CircuitU280TimingDrivenRouted.COYOTE_NIX_CHECK_TIMING_LOG == "0";
+          assert defaultPackage.COYOTE_NIX_CHECK_TIMING_LOG == "0";
+          assert timingDrivenPackage.COYOTE_NIX_CHECK_TIMING_LOG == "0";
+          assert contextReferences heliosQshellD9CircuitU280DefaultRoutedContext
+            heliosQshellD9CircuitU280Static;
+          assert contextReferences heliosQshellD9CircuitU280DefaultRoutedContext
+            heliosQshellD9CircuitU280Synth;
+          assert contextReferences heliosQshellD9CircuitU280TimingDrivenRoutedContext
+            heliosQshellD9CircuitU280Static;
+          assert contextReferences heliosQshellD9CircuitU280TimingDrivenRoutedContext
+            heliosQshellD9CircuitU280Synth;
+          assert contextReferences heliosQshellD9CircuitU280DefaultFinalContext
+            heliosQshellD9CircuitU280DefaultRouted;
+          assert contextReferences heliosQshellD9CircuitU280TimingDrivenFinalContext
+            heliosQshellD9CircuitU280TimingDrivenRouted;
+          assert
+            !(contextReferences heliosQshellD9CircuitU280DefaultFinalContext heliosQshellD9CircuitU280RawRouted);
+          assert
+            !(contextReferences heliosQshellD9CircuitU280TimingDrivenFinalContext heliosQshellD9CircuitU280RawRouted);
+          assert contextReferences synthContext heliosQshellD9CircuitU280Elaboration;
+          assert contextReferences staticContext qshellU280StaticCheckpoint.stage;
+          assert
+            staticContract == {
+              api = "coyote-nix.u280-static-checkpoint/v1";
+              failClosed = true;
+              board = "u280";
+              architecture = "ultrascale_plus";
+              part = "xcu280-fsvh2892-2L-e";
+              toolVersion = "2023.2";
+              sourceStage = toString qshellU280StaticCheckpoint.stage;
+              inherit (qshellU280StaticCheckpoint)
+                checkpointSha256
+                coyoteSourceId
+                fixedRouteNets
+                manifestId
+                ;
+              reportHashesFromManifest = true;
+              staticLock = {
+                level = "routing";
+                protectedScope = "outside:inst_shell";
+              };
+              applicationLink = {
+                reconfigurableCell = "inst_shell";
+                preservePartitionPins = true;
+                rejectProtectedStaticDrift = true;
+              };
+            };
+          assert sourceDelta.kind == "verified-coyote-source-delta";
+          assert sourceDelta.failClosed;
+          assert sourceDelta.policy == "user-project-generation";
+          assert sourceDelta.base.revision == qshellCoyoteRevision;
+          assert sourceDelta.base.sourceId == qshellU280StaticCheckpoint.coyoteSourceId;
+          assert sourceDelta.candidate.revision == userProjectCoyoteRevision;
+          assert sourceDelta.candidate.sourceId == userProjectCoyoteSourceId;
+          assert sourceDelta.patch.sha256 == userProjectCoyotePatchSha256;
+          assert
+            sourceDelta.patch.changedPaths == [
+              "scripts/cr_prjcts/cr_user.tcl.in"
+              "tests/user_project_source_management/template_contract.tcl"
+            ];
+          assert heliosQshellD9CircuitU280Elaboration.coyoteBuildSource.sourceDeltaVerified;
+          assert heliosQshellD9CircuitU280Synth.coyoteBuildSource.sourceDeltaVerified;
+          assert heliosQshellD9CircuitU280DefaultRouted.coyoteBuildSource.sourceDeltaVerified;
+          assert heliosQshellD9CircuitU280TimingDrivenRouted.coyoteBuildSource.sourceDeltaVerified;
+          assert defaultPackage.coyoteBuildSource.sourceDeltaVerified;
+          assert timingDrivenPackage.coyoteBuildSource.sourceDeltaVerified;
+          assert heliosQshellD9CircuitU280Elaboration.coyoteBuildSource.effectiveSource == sourceDelta.source;
+          assert
+            heliosQshellD9CircuitU280Synth.coyoteBuildSource.coyoteSourceDeltaId == sourceDelta.contractId;
+          assert lib.hasInfix "coyote-source-delta.py" heliosQshellD9CircuitU280DefaultRoutedBuildPhase;
+          assert lib.hasInfix "coyote-source-delta.py" heliosQshellD9CircuitU280TimingDrivenRoutedBuildPhase;
+          assert lib.hasInfix "for phase in link place route" heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert lib.hasInfix "for phase in link place route" heliosQshellD9CircuitU280TimingDrivenBuildPhase;
+          assert lib.hasInfix ".partitionPins.identical == true"
+            heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert lib.hasInfix ".protectedStatic.placement.identical == true"
+            heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert lib.hasInfix ".protectedStatic.routing.identical == true"
+            heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert lib.hasInfix "bitstreams/cyt_top.bit" heliosQshellD9CircuitU280IntegratedBuildPhase;
+          assert lib.hasInfix "bitstreams/cyt_top.bit" heliosQshellD9CircuitU280TimingDrivenBuildPhase;
+          pkgs.runCommand "helios-d9-u280-source-and-package-closure" { nativeBuildInputs = [ pkgs.jq ]; } ''
+            test -f ${coyoteUserProjectDelta}/metadata/delta.json
+            test -f ${coyoteUserProjectDelta}/metadata/complete.json
+            test -d ${coyoteUserProjectDelta}/source
+            grep -F 'set(ACLK_F 250 CACHE STRING' \
+              ${coyoteUserProjectDelta}/source/cmake/FindCoyoteHW.cmake >/dev/null
+            grep -F 'set(UCLK_F 250 CACHE STRING' \
+              ${coyoteUserProjectDelta}/source/cmake/FindCoyoteHW.cmake >/dev/null
+            grep -F 'period_calc("1000.0 / ''${ACLK_F}" ACLK_P)' \
+              ${coyoteUserProjectDelta}/source/cmake/FindCoyoteHW.cmake >/dev/null
+            grep -F 'period_calc("1000.0 / ''${UCLK_F}" UCLK_P)' \
+              ${coyoteUserProjectDelta}/source/cmake/FindCoyoteHW.cmake >/dev/null
+            grep -F 'report_routed_design $report_dir $report_suffix' \
+              ${coyoteUserProjectDelta}/source/scripts/base.tcl.in >/dev/null
+            grep -F 'report_bitstream_drc' \
+              ${coyoteUserProjectDelta}/source/scripts/base.tcl.in >/dev/null
+            grep -F 'require_clean_bitstream_drc $drc_run_name' \
+              ${coyoteUserProjectDelta}/source/scripts/base.tcl.in >/dev/null
+            grep -F 'if {$cnfg(en_timing_check) eq 1}' \
+              ${coyoteUserProjectDelta}/source/scripts/base.tcl.in >/dev/null
+            grep -F 'place_design -directive $place_directive' \
+              ${coyoteUserProjectDelta}/source/scripts/impl/pnr_shell.tcl.in >/dev/null
+            grep -F 'phys_opt_design -directive $phys_opt_directive' \
+              ${coyoteUserProjectDelta}/source/scripts/impl/pnr_shell.tcl.in >/dev/null
+            grep -F 'route_design -directive $route_directive' \
+              ${coyoteUserProjectDelta}/source/scripts/impl/pnr_shell.tcl.in >/dev/null
+            jq -e \
+              --arg base ${qshellCoyoteRevision} \
+              --arg candidate ${userProjectCoyoteRevision} \
+              --arg patch ${userProjectCoyotePatchSha256} \
+              '.outcome == "accepted"
+               and .failClosed == true
+               and .base.revision == $base
+               and .candidate.revision == $candidate
+               and .patch.sha256 == $patch
+               and ([.changedPaths[].path] | sort) == [
+                 "scripts/cr_prjcts/cr_user.tcl.in",
+                 "tests/user_project_source_management/template_contract.tcl"
+               ]' ${coyoteUserProjectDelta}/metadata/delta.json >/dev/null
+            touch "$out"
           '';
 
         heliosQshellSourceContractCheck =
@@ -1646,6 +2028,7 @@
         // lib.optionalAttrs isX86_64 {
           coyote-wrapper-test = heliosCoyoteWrapperTest;
           qshell-package-api = heliosQshellPackageApiCheck;
+          d9-u280-source-and-package-closure = heliosD9U280ClosureCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;
