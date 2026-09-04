@@ -1,6 +1,7 @@
 `timescale 1ns / 1ps
 
 `include "helios_config.svh"
+`include "helios_qshell_request_capture.svh"
 
 import lynxTypes::*;
 
@@ -96,13 +97,18 @@ state_t state;
 AXI4SR #(.AXI4S_DATA_BITS(AXIS_DATA_W)) helios_axis_in (.*);
 AXI4SR #(.AXI4S_DATA_BITS(AXIS_DATA_W)) helios_axis_out (.*);
 
-logic [HEADER_BITS-1:0] request_header;
 logic [$bits(axis_in.tid)-1:0] request_tid;
 logic header_valid;
-logic [AXIS_DATA_W-1:0] request_beats [0:REQUEST_BUFFER_BEATS-1];
+logic request_capture_valid;
+logic [AXIS_DATA_W-1:0] request_capture_data;
+logic [AXIS_KEEP_W-1:0] request_capture_keep;
+logic [$bits(axis_in.tid)-1:0] request_capture_id;
+logic request_capture_last;
+logic [REQUEST_BUFFER_BEATS-1:0][AXIS_DATA_W-1:0] request_beats;
+wire [HEADER_BITS-1:0] request_header =
+    request_beats[0][HEADER_BITS-1:0];
 logic [REQUEST_COUNT_W-1:0] request_capture_remaining;
 logic [REQUEST_COUNT_W-1:0] request_submit_remaining;
-logic [REQUEST_BEAT_W-1:0] request_capture_beat;
 logic [REQUEST_BEAT_W-1:0] request_submit_beat;
 logic [AXIS_DATA_W-1:0] response_beats [0:RESPONSE_BUFFER_BEATS-1];
 logic [RESPONSE_COUNT_W-1:0] response_count;
@@ -192,6 +198,10 @@ function automatic logic first_beat_valid(
     end
 endfunction
 
+wire request_ingress_active =
+    state == ST_FIRST || state == ST_CAPTURE || state == ST_DISCARD;
+wire request_capture_process =
+    request_capture_valid && request_ingress_active;
 wire input_fire = axis_in.tvalid && axis_in.tready;
 wire native_request_fire = helios_axis_in.tvalid && helios_axis_in.tready;
 wire native_response_capture_fire =
@@ -199,10 +209,37 @@ wire native_response_capture_fire =
 wire native_response_process = native_response_valid_reg &&
     (state == ST_WAIT_RESPONSE || state == ST_DISCARD_RESPONSE);
 wire output_fire = axis_out.tvalid && axis_out.tready;
-wire first_valid = first_beat_valid(axis_in.tdata, axis_in.tkeep, axis_in.tlast);
+wire first_valid = first_beat_valid(
+    request_capture_data,
+    request_capture_keep,
+    request_capture_last
+);
+
+helios_qshell_request_capture #(
+    .DATA_W(AXIS_DATA_W),
+    .KEEP_W(AXIS_KEEP_W),
+    .ID_W($bits(axis_in.tid)),
+    .BUFFER_BEATS(REQUEST_BUFFER_BEATS),
+    .BEAT_INDEX_W(REQUEST_BEAT_W)
+) inst_request_capture (
+    .clk(aclk),
+    .resetn(aresetn),
+    .capture_fire(input_fire),
+    .capture_consume(request_capture_process),
+    .capture_data(axis_in.tdata),
+    .capture_keep(axis_in.tkeep),
+    .capture_id(axis_in.tid),
+    .capture_last(axis_in.tlast),
+    .captured_valid(request_capture_valid),
+    .captured_data(request_capture_data),
+    .captured_keep(request_capture_keep),
+    .captured_id(request_capture_id),
+    .captured_last(request_capture_last),
+    .stored_beats(request_beats)
+);
 
 always_comb begin
-    first_payload_bytes = axis_in.tdata[
+    first_payload_bytes = request_capture_data[
         QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W
     ];
 
@@ -252,7 +289,11 @@ always_comb begin
     ];
     correction_header[QSHELL_RECORD_SEQUENCE_LSB +: QSHELL_RECORD_SEQUENCE_W] = '0;
 
-    axis_in.tready = state == ST_FIRST || state == ST_CAPTURE || state == ST_DISCARD;
+    // The ingress-facing ready path depends only on registered occupancy,
+    // framing termination, and the local lifecycle state. Live header/keep
+    // decode is downstream of the unconditional wide capture edge.
+    axis_in.tready = request_ingress_active &&
+        (!request_capture_valid || !request_capture_last);
 
     // Native beats are presented only from this held register. The register
     // is filled before valid rises and is replaced on a handshake, so stalls
@@ -328,12 +369,10 @@ end
 always_ff @(posedge aclk) begin
     if (!aresetn) begin
         state <= ST_FIRST;
-        request_header <= '0;
         request_tid <= '0;
         header_valid <= 1'b0;
         request_capture_remaining <= '0;
         request_submit_remaining <= '0;
-        request_capture_beat <= '0;
         request_submit_beat <= '0;
         response_count <= '0;
         response_emit_remaining <= '0;
@@ -344,52 +383,49 @@ always_ff @(posedge aclk) begin
     end else begin
         case (state)
             ST_FIRST: begin
-                if (input_fire) begin
+                if (request_capture_process) begin
+                    request_tid <= request_capture_id;
                     if (first_valid) begin
-                        request_header <= axis_in.tdata[HEADER_BITS-1:0];
-                        request_tid <= axis_in.tid;
                         header_valid <= 1'b1;
-                        request_beats[0] <= axis_in.tdata;
                         request_capture_remaining <= REQUEST_COUNT_W'(
                             first_payload_bytes > FIRST_PAYLOAD_BYTES ?
                                 first_payload_bytes - FIRST_PAYLOAD_BYTES : 0
                         );
                         request_submit_remaining <=
                             REQUEST_COUNT_W'(first_payload_bytes);
-                        request_capture_beat <= REQUEST_BEAT_W'(1);
                         request_submit_beat <= '0;
                         response_count <= '0;
                         response_emit_remaining <= '0;
                         response_capture_beat <= '0;
                         output_beat <= '0;
-                        state <= axis_in.tlast ?
+                        state <= request_capture_last ?
                             ST_PREP_SUBMIT : ST_CAPTURE;
                     end else begin
                         header_valid <= 1'b0;
-                        state <= axis_in.tlast ? ST_FIRST : ST_DISCARD;
+                        state <= request_capture_last ?
+                            ST_FIRST : ST_DISCARD;
                     end
                 end
             end
 
             ST_CAPTURE: begin
-                if (input_fire) begin
-                    if (axis_in.tkeep ==
+                if (request_capture_process) begin
+                    if (request_capture_keep ==
                             keep_for_bytes(32'(request_capture_remaining)) &&
-                        axis_in.tlast == (32'(request_capture_remaining) <=
-                            AXIS_KEEP_W)) begin
-                        request_beats[request_capture_beat] <= axis_in.tdata;
-                        if (axis_in.tlast) begin
+                        request_capture_last ==
+                            (32'(request_capture_remaining) <= AXIS_KEEP_W)) begin
+                        if (request_capture_last) begin
                             request_submit_beat <= '0;
                             state <= ST_PREP_SUBMIT;
                         end else begin
-                            request_capture_beat <= request_capture_beat + 1'b1;
                             request_capture_remaining <= REQUEST_COUNT_W'(
                                 32'(request_capture_remaining) - AXIS_KEEP_W
                             );
                         end
                     end else begin
                         header_valid <= 1'b0;
-                        state <= axis_in.tlast ? ST_FIRST : ST_DISCARD;
+                        state <= request_capture_last ?
+                            ST_FIRST : ST_DISCARD;
                     end
                 end
             end
@@ -539,9 +575,8 @@ always_ff @(posedge aclk) begin
             end
 
             ST_DISCARD: begin
-                if (input_fire && axis_in.tlast) begin
+                if (request_capture_process && request_capture_last)
                     state <= ST_FIRST;
-                end
             end
 
             default: begin

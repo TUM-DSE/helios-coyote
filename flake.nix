@@ -805,6 +805,7 @@
               grep -F 'QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION' \
                 ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh >/dev/null
               test -f ${qshellSource}/src/qshell/hdl/helios_qshell_wrapper.sv
+              test -f ${qshellSource}/src/qshell/hdl/helios_qshell_request_capture.svh
               test -f ${qshellSource}/src/qshell/vfpga_top.svh
               test ! -e ${standaloneSource}/src/qshell
               test ! -e ${standaloneSource}/src/abi
@@ -814,6 +815,7 @@
               test ! -e ${integratedSource}/src/app/service
               test -f ${integratedSource}/src/app/helios/vfpga_top.svh
               test -f ${integratedSource}/src/app/helios/hdl/helios_qshell_wrapper.sv
+              test -f ${integratedSource}/src/app/helios/hdl/helios_qshell_request_capture.svh
               test -f ${integratedSource}/src/app/helios/hdl/helios_coyote_wrapper.sv
               test -f ${integratedSource}/src/app/helios/hdl/qshell_abi_generated.svh
 
@@ -987,6 +989,79 @@
               timeout 30s \
                 ./build-response-buffer/Vhelios_qshell_response_buffer_tb
               touch "$out"
+            '';
+
+        heliosQshellRequestCaptureTest =
+          let
+            circuitD13QshellSource = mkHeliosQshellHwSource 13 "circuit";
+          in
+          pkgs.runCommand "helios-qshell-request-capture-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              mkdir -p build
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                -Wno-fatal \
+                --top-module helios_qshell_request_capture_tb \
+                --Mdir build \
+                -I${circuitD13QshellSource}/src/abi/hdl \
+                -I${circuitD13QshellSource}/src/qshell/hdl \
+                ${./hw/tests/helios_qshell_request_capture_tb.sv}
+              timeout 30s ./build/Vhelios_qshell_request_capture_tb
+              touch "$out"
+            '';
+
+        heliosQshellRequestCaptureStructureTest =
+          let
+            captureSource = ./hw/src/qshell/hdl/helios_qshell_request_capture.svh;
+            wrapperSource = ./hw/src/qshell/hdl/helios_qshell_wrapper.sv;
+          in
+          pkgs.runCommand "helios-qshell-request-capture-structure-test"
+            {
+              nativeBuildInputs = [
+                pkgs.python3
+                pkgs.yosys
+              ];
+            }
+            ''
+              generate_netlist() {
+                local label="$1"
+                local buffer_beats="$2"
+                local beat_index_width="$3"
+
+                cat > "$label.ys" <<EOF
+              read_verilog -sv -DSYNTHESIS ${captureSource}
+              chparam -set DATA_W 512 -set KEEP_W 64 -set ID_W 6 -set BUFFER_BEATS $buffer_beats -set BEAT_INDEX_W $beat_index_width helios_qshell_request_capture
+              hierarchy -check -top helios_qshell_request_capture
+              proc
+              opt
+              check -assert
+              write_json $label.json
+              EOF
+                yosys -ql "$label.log" "$label.ys"
+
+                python3 ${./hw/tests/check_qshell_request_capture.py} \
+                  --netlist "$label.json" \
+                  --capture-source ${captureSource} \
+                  --wrapper-source ${wrapperSource} \
+                  --data-width 512 \
+                  --buffer-beats "$buffer_beats"
+              }
+
+              generate_netlist distance-9 2 1
+              generate_netlist maximum 4 2
+
+              mkdir -p "$out"
+              cp distance-9.json distance-9.log maximum.json maximum.log "$out/"
             '';
 
         heliosCircuitDiagonalGraphElaborationTest =
@@ -1573,6 +1648,8 @@
           qshell-package-api = heliosQshellPackageApiCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
+          qshell-request-capture-test = heliosQshellRequestCaptureTest;
+          qshell-request-capture-structure-test = heliosQshellRequestCaptureStructureTest;
           circuit-diagonal-graph-elaboration-test = heliosCircuitDiagonalGraphElaborationTest;
           qshell-circuit-d3-controller-structure-test = heliosQshellCircuitD3ControllerStructureTest;
           root-pipeline-test = heliosRootPipelineTest;
