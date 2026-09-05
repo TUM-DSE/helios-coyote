@@ -4,13 +4,16 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     flake-utils.url = "github:numtide/flake-utils";
-    coyote.follows = "qshell/coyote";
+    coyote = {
+      url = "github:taugoust/Coyote/d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
+      flake = false;
+    };
     coyote-user-project = {
       url = "github:taugoust/Coyote/a2ea6a76e93e526fc264d4a8eaa11291fc2f33e8";
       flake = false;
     };
     coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/8a85330219b90450bbc52543a6cfeb00666d3540";
+      url = "github:TUM-DSE/coyote-nix/f61d8a87f6f11bb2ec888c4ef6b6dfbdbc5bbbfa";
       inputs.coyote.follows = "coyote";
       inputs.coyoteDeltaBase.follows = "coyote";
       inputs.coyoteDeltaCandidate.follows = "coyote-user-project";
@@ -26,7 +29,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-expanded-app-region&rev=fdb099f2d698535f185e90bff98e7d7987f5d969";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-scheduler-buffer-closure&rev=d41fc73dec61367551b0474df3cb63e863e36492";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
@@ -73,12 +76,13 @@
           coyoteSourceId = "06d94332001897aa79cf950e18f6fa98315c38d3c10fe41678f1f5e68fc902b0";
           fixedRouteNets = 151901;
         };
-        qshellRevision = "fdb099f2d698535f185e90bff98e7d7987f5d969";
-        qshellCoyoteRevision = "d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
-        qshellCoyoteNixRevision = "9b6fec6d7c5223a821e209c2d3b4f3d75eb603b2";
+        coyoteRevision = "d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
+        qshellRevision = "d41fc73dec61367551b0474df3cb63e863e36492";
+        qshellCoyoteRevision = "be6fb65fcb2204596adf274c875ee33c1cc18b32";
+        qshellCoyoteNixRevision = "f61d8a87f6f11bb2ec888c4ef6b6dfbdbc5bbbfa";
         userProjectCoyoteRevision = "a2ea6a76e93e526fc264d4a8eaa11291fc2f33e8";
         userProjectCoyoteSourceId = "876c2cfc1b8914a1791143eb5a307658eed59a46a44bcb340a98d42e47034706";
-        userProjectCoyoteNixRevision = "8a85330219b90450bbc52543a6cfeb00666d3540";
+        userProjectCoyoteNixRevision = "f61d8a87f6f11bb2ec888c4ef6b6dfbdbc5bbbfa";
         userProjectCoyotePatchSha256 = "0d0b4e254b6de98df76eda04543f7c10374957dda9d7812e087dae81e879b43e";
         coyoteNixRevision = userProjectCoyoteNixRevision;
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
@@ -99,7 +103,7 @@
           patch = coyoteUserProjectPatch;
           baseSourceId = qshellU280StaticCheckpoint.coyoteSourceId;
           candidateSourceId = userProjectCoyoteSourceId;
-          baseRevision = qshellCoyoteRevision;
+          baseRevision = coyoteRevision;
           candidateRevision = userProjectCoyoteRevision;
           patchSha256 = userProjectCoyotePatchSha256;
           changedPaths = [
@@ -782,9 +786,8 @@
 
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
-          assert coyoteRoot.rev == qshellCoyoteRevision;
+          assert coyoteRoot.rev == coyoteRevision;
           assert qshellCoyoteRoot.rev == qshellCoyoteRevision;
-          assert toString coyoteRoot == toString qshellCoyoteRoot;
           assert coyoteNix.rev == coyoteNixRevision;
           assert coyoteUserProject.rev == userProjectCoyoteRevision;
           assert builtins.hashString "sha256" (toString coyoteUserProject) == userProjectCoyoteSourceId;
@@ -952,7 +955,8 @@
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
             test "$(jq -er '.nodes["coyote-nix"].locked.rev' ${./flake.lock})" = ${coyoteNixRevision}
             test "$(jq -er '.nodes["coyote-user-project"].locked.rev' ${./flake.lock})" = ${userProjectCoyoteRevision}
-            jq -e '.nodes.root.inputs.coyote == ["qshell", "coyote"]' ${./flake.lock} >/dev/null
+            test "$(jq -er '.nodes.coyote.locked.rev' ${./flake.lock})" = ${coyoteRevision}
+            jq -e '.nodes.root.inputs.coyote == "coyote"' ${./flake.lock} >/dev/null
             jq -e '.nodes.root.inputs["coyote-user-project"] == "coyote-user-project"' ${./flake.lock} >/dev/null
             jq -e '.nodes["coyote-nix"].inputs.coyoteDeltaBase == ["coyote"]' ${./flake.lock} >/dev/null
             jq -e '.nodes["coyote-nix"].inputs.coyoteDeltaCandidate == ["coyote-user-project"]' ${./flake.lock} >/dev/null
@@ -1092,7 +1096,7 @@
           assert sourceDelta.kind == "verified-coyote-source-delta";
           assert sourceDelta.failClosed;
           assert sourceDelta.policy == "user-project-generation";
-          assert sourceDelta.base.revision == qshellCoyoteRevision;
+          assert sourceDelta.base.revision == coyoteRevision;
           assert sourceDelta.base.sourceId == qshellU280StaticCheckpoint.coyoteSourceId;
           assert sourceDelta.candidate.revision == userProjectCoyoteRevision;
           assert sourceDelta.candidate.sourceId == userProjectCoyoteSourceId;
@@ -1150,7 +1154,7 @@
             grep -F 'route_design -directive $route_directive' \
               ${coyoteUserProjectDelta}/source/scripts/impl/pnr_shell.tcl.in >/dev/null
             jq -e \
-              --arg base ${qshellCoyoteRevision} \
+              --arg base ${coyoteRevision} \
               --arg candidate ${userProjectCoyoteRevision} \
               --arg patch ${userProjectCoyotePatchSha256} \
               '.outcome == "accepted"
