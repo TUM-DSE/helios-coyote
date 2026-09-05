@@ -45,7 +45,7 @@ output [NEIGHBOR_COUNT-1:0] neighbor_is_error;
 input [NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] input_data;
 output [NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] output_data;
 
-output reg [ADDRESS_WIDTH-1:0] root;
+(* EXTRACT_ENABLE = "NO" *) output reg [ADDRESS_WIDTH-1:0] root;
 output reg odd;
 output reg busy;
 
@@ -72,7 +72,7 @@ for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: input_2d
 end
 endgenerate
 
-reg [NEIGHBOR_COUNT-1:0] parent_vector;
+(* EXTRACT_ENABLE = "NO" *) reg [NEIGHBOR_COUNT-1:0] parent_vector;
 reg [NEIGHBOR_COUNT-1:0] odd_to_children;
 reg cluster_parity;
 reg cluster_touching_boundary;
@@ -143,10 +143,13 @@ assign neighbor_increase = odd && (stage == STAGE_GROW) && (last_stage != STAGE_
 
 // Root is the minimum of valid neighboring roots. The existing capture cycle
 // lives at the comparator midpoint: ordered group winners are registered and
-// the remaining levels produce compact value/valid/index commit metadata.
+// the remaining levels reduce value, index, and one-hot winner metadata in the
+// same order. Parent selection therefore reaches commit as a selected one-hot
+// vector instead of a selected-index decode.
 wire root_candidate_valid;
 wire [ADDRESS_WIDTH - 1 : 0] root_candidate_value;
 wire [ROOT_INDEX_WIDTH - 1 : 0] root_candidate_index;
+wire [NEIGHBOR_COUNT - 1 : 0] root_candidate_onehot;
 reg root_update_hold;
 wire root_update_pending = root_candidate_valid &&
                            root_candidate_value < root;
@@ -164,7 +167,7 @@ min_val_less_8x_with_index #(
     .result(root_candidate_value),
     .selected_valid(root_candidate_valid),
     .selected_index(root_candidate_index),
-    .output_valids()
+    .output_valids(root_candidate_onehot)
 );
 
 // Keep global convergence busy across the cycle in which neighboring units
@@ -178,19 +181,16 @@ always@(posedge clk) begin
     end
 end
 
+wire [ADDRESS_WIDTH-1:0] root_next =
+    (stage == STAGE_MEASUREMENT_LOADING) ? ADDRESS[ADDRESS_WIDTH-1:0] :
+    ((stage == STAGE_MERGE && root_update_pending) ? root_candidate_value : root);
+wire [NEIGHBOR_COUNT-1:0] parent_vector_next =
+    (stage == STAGE_MEASUREMENT_LOADING) ? {NEIGHBOR_COUNT{1'b0}} :
+    ((stage == STAGE_MERGE && root_update_pending) ? root_candidate_onehot : parent_vector);
+
 always@(posedge clk) begin
-    if(stage == STAGE_MEASUREMENT_LOADING) begin
-        root <= ADDRESS;
-        parent_vector <= 0;
-    end else begin
-        if (stage == STAGE_MERGE) begin
-            if(root_update_pending) begin
-                root <= root_candidate_value;
-                parent_vector <= {{(NEIGHBOR_COUNT-1){1'b0}}, 1'b1}
-                                 << root_candidate_index;
-            end
-        end
-    end
+    root <= root_next;
+    parent_vector <= parent_vector_next;
 end
 
 // Calculate the sub-tree parity and sub_tree touching boundary

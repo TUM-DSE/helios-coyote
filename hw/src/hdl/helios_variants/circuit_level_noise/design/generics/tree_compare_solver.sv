@@ -278,14 +278,17 @@ localparam integer OUTPUT_DEPTH = TREE_DEPTH - REGISTER_LEVEL;
 wire [REGISTER_LEVEL:0][TREE_LEAVES-1:0] input_tree_valid;
 wire [REGISTER_LEVEL:0][TREE_LEAVES-1:0][DATA_WIDTH-1:0] input_tree_value;
 wire [REGISTER_LEVEL:0][TREE_LEAVES-1:0][INDEX_WIDTH-1:0] input_tree_index;
+wire [REGISTER_LEVEL:0][TREE_LEAVES-1:0][CHANNEL_COUNT-1:0] input_tree_onehot;
 
 reg [GROUP_COUNT-1:0] group_winner_valid_q;
 reg [GROUP_COUNT-1:0][DATA_WIDTH-1:0] group_winner_value_q;
 reg [GROUP_COUNT-1:0][INDEX_WIDTH-1:0] group_winner_index_q;
+reg [GROUP_COUNT-1:0][CHANNEL_COUNT-1:0] group_winner_onehot_q;
 
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0] output_tree_valid;
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][DATA_WIDTH-1:0] output_tree_value;
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][INDEX_WIDTH-1:0] output_tree_index;
+wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][CHANNEL_COUNT-1:0] output_tree_onehot;
 
 generate
     for (genvar leaf = 0; leaf < TREE_LEAVES; leaf = leaf + 1) begin: initialize_minimum
@@ -293,10 +296,13 @@ generate
             assign input_tree_valid[0][leaf] = valids[leaf];
             assign input_tree_value[0][leaf] = values[leaf*DATA_WIDTH +: DATA_WIDTH];
             assign input_tree_index[0][leaf] = INDEX_WIDTH'(leaf);
+            assign input_tree_onehot[0][leaf] =
+                ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << leaf);
         end else begin
             assign input_tree_valid[0][leaf] = 1'b0;
             assign input_tree_value[0][leaf] = '0;
             assign input_tree_index[0][leaf] = '0;
+            assign input_tree_onehot[0][leaf] = '0;
         end
     end
 
@@ -313,6 +319,8 @@ generate
                 input_tree_value[level][2*node] : input_tree_value[level][2*node+1];
             assign input_tree_index[level+1][node] = take_left ?
                 input_tree_index[level][2*node] : input_tree_index[level][2*node+1];
+            assign input_tree_onehot[level+1][node] = take_left ?
+                input_tree_onehot[level][2*node] : input_tree_onehot[level][2*node+1];
         end
     end
 
@@ -333,6 +341,7 @@ generate
         always@(posedge clk) begin
             group_winner_value_q[node] <= input_tree_value[REGISTER_LEVEL][node];
             group_winner_index_q[node] <= input_tree_index[REGISTER_LEVEL][node];
+            group_winner_onehot_q[node] <= input_tree_onehot[REGISTER_LEVEL][node];
         end
     end
 
@@ -340,6 +349,7 @@ generate
         assign output_tree_valid[0][node] = group_winner_valid_q[node];
         assign output_tree_value[0][node] = group_winner_value_q[node];
         assign output_tree_index[0][node] = group_winner_index_q[node];
+        assign output_tree_onehot[0][node] = group_winner_onehot_q[node];
     end
 
     for (genvar level = 0; level < OUTPUT_DEPTH; level = level + 1) begin: output_minimum_level
@@ -355,6 +365,8 @@ generate
                 output_tree_value[level][2*node] : output_tree_value[level][2*node+1];
             assign output_tree_index[level+1][node] = take_left ?
                 output_tree_index[level][2*node] : output_tree_index[level][2*node+1];
+            assign output_tree_onehot[level+1][node] = take_left ?
+                output_tree_onehot[level][2*node] : output_tree_onehot[level][2*node+1];
         end
     end
 endgenerate
@@ -362,8 +374,7 @@ endgenerate
 assign selected_valid = output_tree_valid[OUTPUT_DEPTH][0];
 assign result = selected_valid ? output_tree_value[OUTPUT_DEPTH][0] : '0;
 assign selected_index = selected_valid ? output_tree_index[OUTPUT_DEPTH][0] : '0;
-assign output_valids = selected_valid ?
-    ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << selected_index) : '0;
+assign output_valids = selected_valid ? output_tree_onehot[OUTPUT_DEPTH][0] : '0;
 
 endmodule
 
