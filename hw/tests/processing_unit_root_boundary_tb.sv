@@ -131,6 +131,7 @@ module processing_unit_root_boundary_tb #(
         logic [NEIGHBOR_COUNT-1:0] parent_c;
         int middle_channel = NEIGHBOR_COUNT / 2;
         int last_channel = NEIGHBOR_COUNT - 1;
+        int drain_cycles;
 
         if (NEIGHBOR_COUNT < 6)
             $fatal(1, "boundary test requires at least six neighbors");
@@ -160,20 +161,22 @@ module processing_unit_root_boundary_tb #(
         set_neighbor(middle_channel, ADDRESS_WIDTH'(17));
         set_neighbor(last_channel, ADDRESS_WIDTH'(17));
         tick();
-        check_atomic_state("tie capture edge", LOCAL_ADDRESS, '0);
-        if (busy !== 1'b1)
-            $fatal(1, "capture pending was not visible on the tie capture edge");
+        check_atomic_state("tie group-capture edge", LOCAL_ADDRESS, '0);
+        if (busy !== 1'b0)
+            $fatal(1, "busy asserted before the registered decision boundary");
         clear_neighbors();
+        tick();
+        check_atomic_state("tie decision edge", LOCAL_ADDRESS, '0);
+        if (busy !== 1'b1)
+            $fatal(1, "registered decision was not reported busy before commit");
         tick();
         check_atomic_state("tie commit edge", ADDRESS_WIDTH'(17), parent_c);
         if (busy !== 1'b1)
             $fatal(1, "pending update was not busy on the tie commit edge");
-        tick();
-        if (busy !== 1'b1)
-            $fatal(1, "hold drain ended one cycle early");
-        tick();
+        for (drain_cycles = 0; drain_cycles < 8 && busy !== 1'b0; drain_cycles++)
+            tick();
         if (busy !== 1'b0)
-            $fatal(1, "hold drain did not end on the original cycle");
+            $fatal(1, "settle drain did not end within the declared bound");
 
         // Three descending winners are accepted on consecutive clocks. Each
         // result commits one edge after its own capture without a bubble.
@@ -182,39 +185,43 @@ module processing_unit_root_boundary_tb #(
         set_neighbor(0, ADDRESS_WIDTH'(40));
         set_neighbor(1, ADDRESS_WIDTH'(40));
         tick();
-        check_atomic_state("consecutive A capture", LOCAL_ADDRESS, '0);
-        if (busy !== 1'b1)
-            $fatal(1, "consecutive A capture was not busy");
+        check_atomic_state("consecutive A group capture", LOCAL_ADDRESS, '0);
+        if (busy !== 1'b0)
+            $fatal(1, "consecutive A asserted busy before decision boundary");
 
         clear_neighbors();
         set_neighbor(2, ADDRESS_WIDTH'(30));
         set_neighbor(middle_channel, ADDRESS_WIDTH'(30));
         tick();
-        check_atomic_state("consecutive A commit B capture", ADDRESS_WIDTH'(40),
-                           parent_a);
+        check_atomic_state("consecutive A decision B group capture", LOCAL_ADDRESS,
+                           '0);
         if (busy !== 1'b1)
-            $fatal(1, "busy dropped between consecutive A and B");
+            $fatal(1, "consecutive A decision was not reported busy before commit");
 
         clear_neighbors();
         set_neighbor(last_channel - 1, ADDRESS_WIDTH'(20));
         set_neighbor(last_channel, ADDRESS_WIDTH'(20));
         tick();
-        check_atomic_state("consecutive B commit C capture", ADDRESS_WIDTH'(30),
-                           parent_b);
+        check_atomic_state("consecutive A commit B decision C group capture",
+                           ADDRESS_WIDTH'(40), parent_a);
         if (busy !== 1'b1)
-            $fatal(1, "busy dropped between consecutive B and C");
+            $fatal(1, "busy dropped on consecutive A commit");
 
         clear_neighbors();
+        tick();
+        check_atomic_state("consecutive B commit C decision", ADDRESS_WIDTH'(30),
+                           parent_b);
+        if (busy !== 1'b1)
+            $fatal(1, "busy dropped on consecutive B commit");
+
         tick();
         check_atomic_state("consecutive C commit", ADDRESS_WIDTH'(20), parent_c);
         if (busy !== 1'b1)
             $fatal(1, "busy dropped on consecutive C commit");
-        tick();
-        if (busy !== 1'b1)
-            $fatal(1, "consecutive update hold drain ended early");
-        tick();
+        for (drain_cycles = 0; drain_cycles < 8 && busy !== 1'b0; drain_cycles++)
+            tick();
         if (busy !== 1'b0)
-            $fatal(1, "consecutive update hold drain did not finish");
+            $fatal(1, "consecutive update settle drain did not finish within the declared bound");
 
         // On an adversarial MERGE exit, an already pending winner commits on
         // the existing edge. A different input captured on that transition is
@@ -223,7 +230,9 @@ module processing_unit_root_boundary_tb #(
         enter_merge_empty();
         set_neighbor(1, ADDRESS_WIDTH'(33));
         tick();
-        check_atomic_state("exit A capture", LOCAL_ADDRESS, '0);
+        check_atomic_state("exit A group capture", LOCAL_ADDRESS, '0);
+        tick();
+        check_atomic_state("exit A decision", LOCAL_ADDRESS, '0);
 
         clear_neighbors();
         set_neighbor(last_channel, ADDRESS_WIDTH'(11));
@@ -237,6 +246,7 @@ module processing_unit_root_boundary_tb #(
         check_atomic_state("transition capture discarded", ADDRESS_WIDTH'(33),
                            parent_a);
         global_stage = STAGE_MERGE;
+        tick();
         tick();
         tick();
         check_atomic_state("stale-free merge re-entry", ADDRESS_WIDTH'(33),

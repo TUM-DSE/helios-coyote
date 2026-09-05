@@ -45,7 +45,7 @@ output [NEIGHBOR_COUNT-1:0] neighbor_is_error;
 input [NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] input_data;
 output [NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] output_data;
 
-(* EXTRACT_ENABLE = "NO" *) output reg [ADDRESS_WIDTH-1:0] root;
+output reg [ADDRESS_WIDTH-1:0] root;
 output reg odd;
 output reg busy;
 
@@ -72,21 +72,20 @@ for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: input_2d
 end
 endgenerate
 
-(* EXTRACT_ENABLE = "NO" *) reg [NEIGHBOR_COUNT-1:0] parent_vector;
+reg [NEIGHBOR_COUNT-1:0] parent_vector;
 reg [NEIGHBOR_COUNT-1:0] odd_to_children;
 reg cluster_parity;
 reg cluster_touching_boundary;
 reg peeling_complete;
 reg peeling_m;
 reg peeling_parity_completed;
-wire [NEIGHBOR_COUNT-1:0] root_update_capture_candidates;
 
 generate
 for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: output_2d
     // Keep one physical root copy at each directional output. Every copy and
-    // the local root commit from the same registered comparator result on the
-    // same edge, so this bounds distribution fanout without adding a cycle.
-    (* KEEP = "TRUE", DONT_TOUCH = "TRUE", EXTRACT_ENABLE = "NO" *)
+    // the local root commit from the same registered comparator result, so
+    // distribution stays local while implementation remains free to place and
+    // optimize the copies.
     reg [ADDRESS_WIDTH-1:0] root_to_neighbor_q;
     always@(posedge clk) begin
         if(stage == STAGE_MEASUREMENT_LOADING) begin
@@ -98,9 +97,6 @@ for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: output_2d
         end
     end
 
-    assign root_update_capture_candidates[i] = neighbor_fully_grown[i] &&
-        !neighbor_is_boundary[i] &&
-        neighbor_root[i*ADDRESS_WIDTH +: ADDRESS_WIDTH] < root_to_neighbor_q;
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH-1 : i*EXPOSED_DATA_SIZE] = root_to_neighbor_q;
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 1 -1]  = parent_vector[i];
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 2 -1]  = odd_to_children[i];
@@ -141,19 +137,24 @@ assign measurement_out = m;
 // Increase growth during the growth stage
 assign neighbor_increase = odd && (stage == STAGE_GROW) && (last_stage != STAGE_GROW);
 
-// Root is the minimum of valid neighboring roots. The existing capture cycle
-// lives at the comparator midpoint: ordered group winners are registered and
-// the remaining levels reduce value, index, and one-hot winner metadata in the
-// same order. Parent selection therefore reaches commit as a selected one-hot
-// vector instead of a selected-index decode.
+// Root is the minimum of valid neighboring roots. Selection is split across
+// local pipeline boundaries: ordered group winners are registered near the
+// neighbor fan-in, the final winner/predicate is registered before PE commit,
+// and parent selection reaches commit as a selected one-hot vector instead of
+// a selected-index decode.
 wire root_candidate_valid;
-wire root_candidate_less_than_root;
+wire root_candidate_less_than_snapshot;
+wire root_candidate_less_than_root_next;
+wire [ADDRESS_WIDTH - 1 : 0] root_candidate_snapshot;
 wire [ADDRESS_WIDTH - 1 : 0] root_candidate_value;
 wire [ROOT_INDEX_WIDTH - 1 : 0] root_candidate_index;
 wire [NEIGHBOR_COUNT - 1 : 0] root_candidate_onehot;
-reg root_update_hold;
-wire root_update_pending = root_candidate_less_than_root;
-wire root_update_capture_pending = |root_update_capture_candidates;
+localparam [1:0] ROOT_UPDATE_SETTLE_CYCLES = 2'd3;
+reg [1:0] root_update_settle_counter;
+wire root_update_still_dominates = root_candidate_value < root;
+wire root_update_pending = root_candidate_valid && root_candidate_less_than_snapshot && root_update_still_dominates;
+wire root_update_precommit_pending = root_candidate_less_than_root_next;
+wire root_update_settle_pending = |root_update_settle_counter;
 
 min_val_less_8x_with_index #(
     .DATA_WIDTH(ADDRESS_WIDTH),
@@ -167,19 +168,24 @@ min_val_less_8x_with_index #(
     .reference_value(root),
     .result(root_candidate_value),
     .selected_valid(root_candidate_valid),
-    .selected_less_than_reference(root_candidate_less_than_root),
+    .selected_less_than_reference(root_candidate_less_than_snapshot),
+    .selected_less_than_reference_next(root_candidate_less_than_root_next),
+    .selected_reference_value(root_candidate_snapshot),
     .selected_index(root_candidate_index),
     .output_valids(root_candidate_onehot)
 );
 
-// Keep global convergence busy across the cycle in which neighboring units
-// capture this unit's newly committed root. The comparator boundary itself is
-// cleared outside MERGE, preventing stale candidates from crossing stages.
+// Keep global convergence busy while a committed root can still be propagating
+// through neighboring registered selection boundaries. This replaces the old
+// per-neighbor live root comparison on the busy path with a small local settle
+// counter.
 always@(posedge clk) begin
     if(reset || stage != STAGE_MERGE) begin
-        root_update_hold <= 0;
-    end else begin
-        root_update_hold <= root_update_pending;
+        root_update_settle_counter <= 2'd0;
+    end else if(root_update_pending) begin
+        root_update_settle_counter <= ROOT_UPDATE_SETTLE_CYCLES;
+    end else if(root_update_settle_pending) begin
+        root_update_settle_counter <= root_update_settle_counter - 1'b1;
     end
 end
 
@@ -381,7 +387,7 @@ always@(posedge clk) begin
         busy <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( root_update_capture_pending || root_update_pending || root_update_hold ||
+            if( root_update_pending || root_update_precommit_pending || root_update_settle_pending ||
                  next_cluster_parity != cluster_parity ||
                  next_cluster_touching_boundary != cluster_touching_boundary ||
                  (|(parent_vector) & (|(parent_vector & parent_odd) != odd)) ||

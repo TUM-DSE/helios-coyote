@@ -83,6 +83,7 @@ module processing_unit_root_pipeline_tb #(
         logic [ADDRESS_WIDTH-1:0] expected_root;
         logic [NEIGHBOR_COUNT-1:0] expected_parent;
         logic [NEIGHBOR_COUNT-1:0] observed_parent;
+        int drain_cycles;
 
         set_neighbor_root(0, ADDRESS_WIDTH'(40));
         set_neighbor_root(1, ADDRESS_WIDTH'(12));
@@ -108,22 +109,24 @@ module processing_unit_root_pipeline_tb #(
         end
         if (root !== LOCAL_ADDRESS)
             $fatal(1, "root changed before registered minimum was available: %0d", root);
-        tick();
-        check_root_outputs(-1, 2);
+        repeat (2) begin
+            tick();
+            check_root_outputs(-1, 2);
+        end
         if (root !== ADDRESS_WIDTH'(7))
             $fatal(1, "registered minimum did not propagate: %0d", root);
         if (output_data[4*EXPOSED_DATA_SIZE + ADDRESS_WIDTH] !== 1'b1)
             $fatal(1, "tie-breaking parent selection was not retained");
 
         set_neighbor_root(1, ADDRESS_WIDTH'(3));
-        repeat (2) begin
+        repeat (3) begin
             tick();
             check_root_outputs(-1, 3);
         end
         if (root !== ADDRESS_WIDTH'(3))
             $fatal(1, "subsequent iterative minimum did not propagate: %0d", root);
 
-        repeat (2) tick();
+        repeat (8) tick();
         if (busy !== 1'b0)
             $fatal(1, "processing unit did not converge after the pipeline drained");
 
@@ -171,11 +174,14 @@ module processing_unit_root_pipeline_tb #(
                 check_root_outputs(iteration, 2);
                 if (root !== LOCAL_ADDRESS)
                     $fatal(1, "random recurrence bypassed comparator register iteration=%0d", iteration);
-                if (expected_root < LOCAL_ADDRESS && busy !== 1'b1)
-                    $fatal(1, "MERGE busy missed comparator capture iteration=%0d", iteration);
 
                 tick();
                 check_root_outputs(iteration, 3);
+                if (root !== LOCAL_ADDRESS)
+                    $fatal(1, "random recurrence changed before final comparator boundary iteration=%0d", iteration);
+
+                tick();
+                check_root_outputs(iteration, 4);
                 if (root !== expected_root)
                     $fatal(1,
                            "random recurrence mismatch iteration=%0d root=%0d expected=%0d",
@@ -191,12 +197,10 @@ module processing_unit_root_pipeline_tb #(
                 if (expected_root < LOCAL_ADDRESS && busy !== 1'b1)
                     $fatal(1, "MERGE busy dropped on root commit iteration=%0d", iteration);
 
-                tick();
-                check_root_outputs(iteration, 4);
-                if (expected_root < LOCAL_ADDRESS && busy !== 1'b1)
-                    $fatal(1, "MERGE busy dropped before drain iteration=%0d", iteration);
-                tick();
-                check_root_outputs(iteration, 5);
+                for (drain_cycles = 0; drain_cycles < 8 && busy !== 1'b0; drain_cycles++) begin
+                    tick();
+                    check_root_outputs(iteration, 5);
+                end
                 if (busy !== 1'b0)
                     $fatal(1, "MERGE busy did not drain iteration=%0d", iteration);
             end

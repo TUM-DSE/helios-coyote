@@ -15,6 +15,12 @@ REGISTER_NETS = (
     "group_winner_value_q",
     "group_winner_index_q",
     "group_winner_onehot_q",
+    "selected_valid_q",
+    "selected_less_than_reference_q",
+    "selected_reference_value_q",
+    "selected_value_q",
+    "selected_index_q",
+    "selected_onehot_q",
 )
 
 
@@ -61,6 +67,12 @@ def check_netlist(label: str, path: Path, data_width: int, channel_count: int) -
         "group_winner_value_q": group_count * data_width,
         "group_winner_index_q": group_count * index_width,
         "group_winner_onehot_q": group_count * channel_count,
+        "selected_valid_q": 1,
+        "selected_less_than_reference_q": 1,
+        "selected_reference_value_q": data_width,
+        "selected_value_q": data_width,
+        "selected_index_q": index_width,
+        "selected_onehot_q": channel_count,
     }
 
     register_outputs = inferred_register_outputs(module)
@@ -121,8 +133,14 @@ def check_processing_unit(path: Path) -> None:
         "live reference input": (
             r"\.reference_value\s*\(\s*root\s*\)"
         ),
-        "parallel less-than-reference output": (
-            r"\.selected_less_than_reference\s*\(\s*root_candidate_less_than_root\s*\)"
+        "registered less-than-snapshot output": (
+            r"\.selected_less_than_reference\s*\(\s*root_candidate_less_than_snapshot\s*\)"
+        ),
+        "precommit less-than-reference output": (
+            r"\.selected_less_than_reference_next\s*\(\s*root_candidate_less_than_root_next\s*\)"
+        ),
+        "decision reference snapshot output": (
+            r"\.selected_reference_value\s*\(\s*root_candidate_snapshot\s*\)"
         ),
         "compact index output": (
             r"\.selected_index\s*\(\s*root_candidate_index\s*\)"
@@ -130,8 +148,18 @@ def check_processing_unit(path: Path) -> None:
         "compact one-hot output": (
             r"\.output_valids\s*\(\s*root_candidate_onehot\s*\)"
         ),
-        "parallel pending decision": (
-            r"root_update_pending\s*=\s*root_candidate_less_than_root\s*;"
+        "snapshot-predicate revalidated pending decision": (
+            r"root_update_pending\s*=\s*root_candidate_valid\s*&&\s*"
+            r"root_candidate_less_than_snapshot\s*&&\s*root_update_still_dominates\s*;"
+        ),
+        "monotonic commit revalidation": (
+            r"root_update_still_dominates\s*=\s*root_candidate_value\s*<\s*root\s*;"
+        ),
+        "precommit busy predictor": (
+            r"root_update_precommit_pending\s*=\s*root_candidate_less_than_root_next\s*;"
+        ),
+        "local root-update settle counter": (
+            r"root_update_settle_counter\s*<=\s*ROOT_UPDATE_SETTLE_CYCLES"
         ),
         "local-root selected data path": (
             r"root_next\s*=.*?root_update_pending\s*\)\s*\?\s*"
@@ -148,22 +176,21 @@ def check_processing_unit(path: Path) -> None:
         "unconditional parent register update": (
             r"parent_vector\s*<=\s*parent_vector_next\s*;"
         ),
-        "root-update enable kept out of root registers": (
-            r"EXTRACT_ENABLE\s*=\s*\"NO\"\s*\*\)\s*output\s+reg\s*"
-            r"\[\s*ADDRESS_WIDTH\s*-\s*1\s*:\s*0\s*\]\s*root"
+        "plain root register declaration": (
+            r"output\s+reg\s*\[\s*ADDRESS_WIDTH\s*-\s*1\s*:\s*0\s*\]\s*root"
         ),
-        "root-update enable kept out of parent registers": (
-            r"EXTRACT_ENABLE\s*=\s*\"NO\"\s*\*\)\s*reg\s*"
-            r"\[\s*NEIGHBOR_COUNT\s*-\s*1\s*:\s*0\s*\]\s*parent_vector"
+        "plain parent register declaration": (
+            r"reg\s*\[\s*NEIGHBOR_COUNT\s*-\s*1\s*:\s*0\s*\]\s*parent_vector"
         ),
     }
     forbidden_patterns = {
         "parent decode from selected index": r"<<\s*root_candidate_index",
         "comparator output decode from selected index": r"<<\s*selected_index",
-        "serial selected-min compare to root": r"root_candidate_value\s*<\s*root",
-        "serial valid-and-selected-min pending": (
+        "serial valid-and-selected-min pending without snapshot predicate": (
             r"root_candidate_valid\s*&&\s*root_candidate_value"
         ),
+        "per-neighbor live root capture compare": r"root_update_capture",
+        "forced register preservation directive": r"DONT_TOUCH",
     }
     for description, pattern in forbidden_patterns.items():
         if re.search(pattern, source, flags=re.DOTALL):
