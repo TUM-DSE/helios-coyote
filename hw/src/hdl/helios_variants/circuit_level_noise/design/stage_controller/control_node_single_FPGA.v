@@ -118,6 +118,13 @@ end
 localparam DELAY_COUNTER_WIDTH = $clog2(MAXIMUM_DELAY + 1);
 reg [DELAY_COUNTER_WIDTH-1:0] delay_counter;
 
+// MERGE status can momentarily report idle while a neighboring root is being
+// captured by the registered group/final selection boundaries. Require a small
+// consecutive-idle window before leaving MERGE so those in-flight root
+// publication transactions can either assert busy or commit.
+localparam [1:0] MERGE_QUIESCE_CYCLES = 2'd2;
+reg [1:0] merge_quiesce_counter;
+
 reg [15:0] messages_per_round_of_measurement;
 reg [15:0] measurement_rounds;
 
@@ -135,6 +142,7 @@ always @(posedge clk) begin
         delay_counter <= 0;
         result_valid <= 0;
         peeling_capture_complete <= 1'b0;
+        merge_quiesce_counter <= 2'd0;
     end else begin
         case (global_stage)
             STAGE_IDLE: begin // 0
@@ -194,11 +202,17 @@ always @(posedge clk) begin
                 global_stage <= STAGE_MERGE;
                 delay_counter <= 0;
                 measurement_rounds <= 0;
+                merge_quiesce_counter <= 2'd0;
             end
 
             STAGE_MERGE: begin //3
                 if (delay_counter >= MAXIMUM_DELAY) begin
-                    if(!busy) begin
+                    if(busy) begin
+                        merge_quiesce_counter <= 2'd0;
+                    end else if(merge_quiesce_counter != MERGE_QUIESCE_CYCLES) begin
+                        merge_quiesce_counter <= merge_quiesce_counter + 1'b1;
+                    end else begin
+                        merge_quiesce_counter <= 2'd0;
                         if(!odd_clusters) begin
                             global_stage <= STAGE_PEELING;
                             delay_counter <= 0;
@@ -210,6 +224,7 @@ always @(posedge clk) begin
                     end
                 end else begin
                     delay_counter <= delay_counter + 1;
+                    merge_quiesce_counter <= 2'd0;
                 end
             end           
 

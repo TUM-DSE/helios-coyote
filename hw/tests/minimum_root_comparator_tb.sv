@@ -14,6 +14,8 @@ module minimum_root_comparator_tb #(
     logic [DATA_WIDTH-1:0] result;
     logic selected_valid;
     logic selected_less_than_reference;
+    logic selected_less_than_reference_next;
+    logic [DATA_WIDTH-1:0] selected_reference_value;
     logic [INDEX_WIDTH-1:0] selected_index;
     logic [CHANNEL_COUNT-1:0] output_valids;
 
@@ -32,6 +34,8 @@ module minimum_root_comparator_tb #(
         .result(result),
         .selected_valid(selected_valid),
         .selected_less_than_reference(selected_less_than_reference),
+        .selected_less_than_reference_next(selected_less_than_reference_next),
+        .selected_reference_value(selected_reference_value),
         .selected_index(selected_index),
         .output_valids(output_valids)
     );
@@ -71,18 +75,20 @@ module minimum_root_comparator_tb #(
         input logic expected_valid,
         input logic [DATA_WIDTH-1:0] expected_result,
         input logic expected_less_than_reference,
+        input logic [DATA_WIDTH-1:0] expected_reference_value,
         input logic [INDEX_WIDTH-1:0] expected_index,
         input logic [CHANNEL_COUNT-1:0] expected_valids
     );
         if (selected_valid !== expected_valid || result !== expected_result ||
             selected_less_than_reference !== expected_less_than_reference ||
+            selected_reference_value !== expected_reference_value ||
             selected_index !== expected_index || output_valids !== expected_valids)
             $fatal(1,
-                   "%s mismatch valid=%b/%b result=%0d/%0d less_ref=%b/%b reference=%0d index=%0d/%0d onehot=%b/%b",
+                   "%s mismatch valid=%b/%b result=%0d/%0d less_ref=%b/%b snapshot=%0d/%0d live_reference=%0d index=%0d/%0d onehot=%b/%b",
                    label_text, selected_valid, expected_valid, result, expected_result,
                    selected_less_than_reference, expected_less_than_reference,
-                   reference_value, selected_index, expected_index, output_valids,
-                   expected_valids);
+                   selected_reference_value, expected_reference_value, reference_value,
+                   selected_index, expected_index, output_valids, expected_valids);
     endtask
 
     task automatic capture_and_check(input string label_text);
@@ -90,12 +96,15 @@ module minimum_root_comparator_tb #(
         logic [DATA_WIDTH-1:0] expected_result;
         logic [INDEX_WIDTH-1:0] expected_index;
         logic [CHANNEL_COUNT-1:0] expected_valids;
+        logic [DATA_WIDTH-1:0] expected_reference;
 
         reference_minimum(expected_valid, expected_result, expected_index,
                           expected_valids);
-        tick();
+        expected_reference = reference_value;
+        repeat (2) tick();
         check_outputs(label_text, expected_valid, expected_result,
-                      expected_valid && expected_result < reference_value,
+                      expected_valid && expected_result < expected_reference,
+                      expected_valid ? expected_reference : '0,
                       expected_index, expected_valids);
     endtask
 
@@ -112,11 +121,12 @@ module minimum_root_comparator_tb #(
         reference_minimum(expected_valid, expected_result, expected_index,
                           expected_valids);
         reference_value = stale_reference;
-        @(posedge clk);
+        tick();
         reference_value = output_reference;
-        #1;
+        tick();
         check_outputs(label_text, expected_valid, expected_result,
-                      expected_valid && expected_result < reference_value,
+                      expected_valid && expected_result < output_reference,
+                      expected_valid ? output_reference : '0,
                       expected_index, expected_valids);
     endtask
 
@@ -124,6 +134,7 @@ module minimum_root_comparator_tb #(
         logic held_valid;
         logic held_less_than_reference;
         logic [DATA_WIDTH-1:0] held_result;
+        logic [DATA_WIDTH-1:0] held_reference;
         logic [INDEX_WIDTH-1:0] held_index;
         logic [CHANNEL_COUNT-1:0] held_valids;
         int unsigned random_state = 32'h6d696474;
@@ -132,7 +143,7 @@ module minimum_root_comparator_tb #(
             $fatal(1, "mid-tree comparator test requires at least four channels");
 
         repeat (2) tick();
-        check_outputs("initial clear", 1'b0, '0, 1'b0, '0, '0);
+        check_outputs("initial clear", 1'b0, '0, 1'b0, '0, '0, '0);
         clear = 1'b0;
 
         // Every legal index, including a non-power-of-two final group, must
@@ -146,9 +157,9 @@ module minimum_root_comparator_tb #(
         end
 
         // Equal minima within and across contiguous groups retain the
-        // rightmost physical channel.  The less-than-reference predicate is
-        // driven by the live reference, not a reference sampled on the input
-        // capture edge.
+        // rightmost physical channel.  The less-than-reference predicate and
+        // its reference snapshot are taken at the registered decision boundary,
+        // not at the input group-capture edge.
         values = '1;
         valids = '1;
         reference_value = DATA_WIDTH'(7);
@@ -160,16 +171,22 @@ module minimum_root_comparator_tb #(
             $fatal(1, "equal winner must not be less than reference");
         reference_value = DATA_WIDTH'(8);
         #1;
-        check_outputs("same captured tie lower than changed reference",
-                      1'b1, DATA_WIDTH'(7), 1'b1,
+        check_outputs("same captured tie holds registered reference predicate",
+                      1'b1, DATA_WIDTH'(7), 1'b0, DATA_WIDTH'(7),
+                      INDEX_WIDTH'(CHANNEL_COUNT-1),
+                      ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << (CHANNEL_COUNT-1)));
+        tick();
+        check_outputs("same captured tie lower than changed reference after final boundary",
+                      1'b1, DATA_WIDTH'(7), 1'b1, DATA_WIDTH'(8),
                       INDEX_WIDTH'(CHANNEL_COUNT-1),
                       ({{(CHANNEL_COUNT-1){1'b0}}, 1'b1} << (CHANNEL_COUNT-1)));
         if (selected_index !== INDEX_WIDTH'(CHANNEL_COUNT-1))
             $fatal(1, "rightmost tie selected channel %0d", selected_index);
 
         // A non-power-of-two final group must also contribute to the parallel
-        // less-than-reference OR, and changing reference after the capture edge
-        // must update only the predicate, not the selected winner identity.
+        // less-than-reference OR, and changing reference between the group
+        // capture and final boundary must update only the predicate, not the
+        // selected winner identity.
         values = '1;
         valids = '0;
         values[0*DATA_WIDTH +: DATA_WIDTH] = DATA_WIDTH'(6);
@@ -183,13 +200,14 @@ module minimum_root_comparator_tb #(
         held_valid = selected_valid;
         held_less_than_reference = selected_less_than_reference;
         held_result = result;
+        held_reference = selected_reference_value;
         held_index = selected_index;
         held_valids = output_valids;
         values = '0;
         valids = '0;
         #1;
         check_outputs("mid-cycle hold", held_valid, held_result,
-                      held_less_than_reference, held_index, held_valids);
+                      held_less_than_reference, held_reference, held_index, held_valids);
         capture_and_check("all invalid");
 
         // A candidate sampled while clear is asserted must never become a
@@ -200,7 +218,7 @@ module minimum_root_comparator_tb #(
         valids[CHANNEL_COUNT-1] = 1'b1;
         clear = 1'b1;
         tick();
-        check_outputs("clear rejects stale winner", 1'b0, '0, 1'b0, '0, '0);
+        check_outputs("clear rejects stale winner", 1'b0, '0, 1'b0, '0, '0, '0);
         values = '0;
         valids = '0;
         clear = 1'b0;
@@ -225,7 +243,7 @@ module minimum_root_comparator_tb #(
             if ((iteration % 257) == 0) begin
                 clear = 1'b1;
                 tick();
-                check_outputs("random clear", 1'b0, '0, 1'b0, '0, '0);
+                check_outputs("random clear", 1'b0, '0, 1'b0, '0, '0, '0);
                 clear = 1'b0;
             end
         end

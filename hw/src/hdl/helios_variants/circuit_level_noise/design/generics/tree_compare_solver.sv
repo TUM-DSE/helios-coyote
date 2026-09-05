@@ -263,6 +263,8 @@ module min_val_less_8x_with_index #(
     output wire [DATA_WIDTH-1:0] result,
     output wire selected_valid,
     output wire selected_less_than_reference,
+    output wire selected_less_than_reference_next,
+    output wire [DATA_WIDTH-1:0] selected_reference_value,
     output wire [INDEX_WIDTH-1:0] selected_index,
     output wire [CHANNEL_COUNT-1:0] output_valids
 );
@@ -292,6 +294,12 @@ wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][DATA_WIDTH-1:0] output_tree_value;
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][INDEX_WIDTH-1:0] output_tree_index;
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][CHANNEL_COUNT-1:0] output_tree_onehot;
 wire [GROUP_COUNT-1:0] group_winner_less_than_reference;
+reg selected_valid_q;
+reg selected_less_than_reference_q;
+reg [DATA_WIDTH-1:0] selected_reference_value_q;
+reg [DATA_WIDTH-1:0] selected_value_q;
+reg [INDEX_WIDTH-1:0] selected_index_q;
+reg [CHANNEL_COUNT-1:0] selected_onehot_q;
 
 generate
     for (genvar leaf = 0; leaf < TREE_LEAVES; leaf = leaf + 1) begin: initialize_minimum
@@ -380,11 +388,30 @@ generate
     end
 endgenerate
 
-assign selected_valid = output_tree_valid[OUTPUT_DEPTH][0];
-assign selected_less_than_reference = |group_winner_less_than_reference;
-assign result = selected_valid ? output_tree_value[OUTPUT_DEPTH][0] : '0;
-assign selected_index = selected_valid ? output_tree_index[OUTPUT_DEPTH][0] : '0;
-assign output_valids = selected_valid ? output_tree_onehot[OUTPUT_DEPTH][0] : '0;
+always@(posedge clk) begin
+    if(clear) begin
+        selected_valid_q <= 1'b0;
+        selected_less_than_reference_q <= 1'b0;
+    end else begin
+        selected_valid_q <= output_tree_valid[OUTPUT_DEPTH][0];
+        selected_less_than_reference_q <= |group_winner_less_than_reference;
+    end
+end
+
+always@(posedge clk) begin
+    selected_reference_value_q <= reference_value;
+    selected_value_q <= output_tree_value[OUTPUT_DEPTH][0];
+    selected_index_q <= output_tree_index[OUTPUT_DEPTH][0];
+    selected_onehot_q <= output_tree_onehot[OUTPUT_DEPTH][0];
+end
+
+assign selected_valid = selected_valid_q;
+assign selected_less_than_reference = selected_less_than_reference_q;
+assign selected_less_than_reference_next = |group_winner_less_than_reference;
+assign selected_reference_value = selected_valid_q ? selected_reference_value_q : '0;
+assign result = selected_valid_q ? selected_value_q : '0;
+assign selected_index = selected_valid_q ? selected_index_q : '0;
+assign output_valids = selected_valid_q ? selected_onehot_q : '0;
 
 endmodule
 

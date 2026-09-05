@@ -1122,6 +1122,50 @@
               touch "$out"
             '';
 
+        heliosQshellRealD9BehaviorTest =
+          let
+            circuitD9QshellSource = mkHeliosQshellHwSource 9 "circuit";
+          in
+          pkgs.runCommand "helios-qshell-real-d9-behavior-test"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              helios_root=${circuitD9QshellSource}/src/qshell/hdl
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                --build-jobs 8 \
+                -Wno-fatal \
+                --top-module helios_qshell_real_d9_behavior_tb \
+                --Mdir build-qsh-real-d9 \
+                -I$helios_root \
+                -I$helios_root/design/channels \
+                -I$helios_root/design/generics \
+                -I$helios_root/design/pe \
+                -I$helios_root/design/stage_controller \
+                -I$helios_root/design/wrappers \
+                $helios_root/design/channels/neighbor_link_internal_v2.v \
+                $helios_root/design/generics/plane_status_reducer.sv \
+                $helios_root/design/generics/tree_compare_solver.sv \
+                $helios_root/design/generics/fifo_fwft.v \
+                $helios_root/design/channels/serdes.sv \
+                $helios_root/design/pe/processing_unit_single_FPGA_v2.v \
+                $helios_root/design/stage_controller/control_node_single_FPGA.v \
+                $helios_root/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv \
+                $helios_root/design/wrappers/Helios_single_FPGA_core.v \
+                $helios_root/helios_coyote_wrapper.sv \
+                ${./.}/hw/tests/helios_qshell_real_d9_behavior_tb.sv
+              timeout 150s ./build-qsh-real-d9/Vhelios_qshell_real_d9_behavior_tb
+              touch "$out"
+            '';
+
         heliosQshellRequestCaptureTest =
           let
             circuitD13QshellSource = mkHeliosQshellHwSource 13 "circuit";
@@ -1403,6 +1447,45 @@
                 $circuitSource/src/hdl/helios/design/wrappers/Helios_single_FPGA_core.v \
                 ${./.}/hw/tests/circuit_d9_native_full_decode_tb.sv
               timeout 90s ./build-circuit-d9-native/Vcircuit_d9_native_full_decode_tb
+              touch "$out"
+            '';
+
+        heliosCircuitD9BehavioralGateTest =
+          pkgs.runCommand "helios-circuit-d9-behavioral-gate-test"
+            {
+              circuitSource = mkHeliosHwSource 9 "circuit";
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                --build-jobs 8 \
+                -Wno-fatal \
+                --top-module circuit_d9_behavioral_gate_tb \
+                --Mdir build-circuit-d9-behavioral-gate \
+                -I$circuitSource/src/hdl/helios/design/channels \
+                -I$circuitSource/src/hdl/helios/design/generics \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                -I$circuitSource/src/hdl/helios/design/stage_controller \
+                -I$circuitSource/src/hdl/helios/design/wrappers \
+                $circuitSource/src/hdl/helios/design/channels/neighbor_link_internal_v2.v \
+                $circuitSource/src/hdl/helios/design/generics/plane_status_reducer.sv \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/generics/fifo_fwft.v \
+                $circuitSource/src/hdl/helios/design/channels/serdes.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                $circuitSource/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v \
+                $circuitSource/src/hdl/helios/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv \
+                $circuitSource/src/hdl/helios/design/wrappers/Helios_single_FPGA_core.v \
+                ${./.}/hw/tests/circuit_d9_behavioral_gate_tb.sv
+              timeout 120s ./build-circuit-d9-behavioral-gate/Vcircuit_d9_behavioral_gate_tb
               touch "$out"
             '';
 
@@ -1814,11 +1897,13 @@
           d9-v80-recurrence-group-locality-profile = heliosD9V80RecurrenceGroupLocalityProfileCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
+          qshell-real-d9-behavior-test = heliosQshellRealD9BehaviorTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;
           qshell-request-capture-structure-test = heliosQshellRequestCaptureStructureTest;
           circuit-diagonal-graph-elaboration-test = heliosCircuitDiagonalGraphElaborationTest;
           qshell-circuit-d3-controller-structure-test = heliosQshellCircuitD3ControllerStructureTest;
           root-pipeline-test = heliosRootPipelineTest;
+          circuit-d9-behavioral-gate-test = heliosCircuitD9BehavioralGateTest;
           controller-status-reduction-test = heliosControllerStatusReductionTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
           root-comparator-register-structure-test = heliosRootComparatorRegisterStructureTest;
