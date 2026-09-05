@@ -73,6 +73,7 @@ output reg output_valid;
 input output_ready;
 
 reg result_valid;
+reg peeling_capture_complete;
 reg [ITERATION_COUNTER_WIDTH-1:0] iteration_counter;
 reg [31:0] cycle_counter;
 
@@ -133,6 +134,7 @@ always @(posedge clk) begin
         global_stage <= STAGE_IDLE;
         delay_counter <= 0;
         result_valid <= 0;
+        peeling_capture_complete <= 1'b0;
     end else begin
         case (global_stage)
             STAGE_IDLE: begin // 0
@@ -200,6 +202,7 @@ always @(posedge clk) begin
                         if(!odd_clusters) begin
                             global_stage <= STAGE_PEELING;
                             delay_counter <= 0;
+                            peeling_capture_complete <= 1'b0;
                         end else begin
                             global_stage <= STAGE_GROW;
                             delay_counter <= 0;
@@ -212,12 +215,20 @@ always @(posedge clk) begin
 
             STAGE_PEELING: begin //4
                 if (delay_counter >= MAXIMUM_DELAY) begin
-                    if(!busy) begin
+                    if(busy) begin
+                        peeling_capture_complete <= 1'b0;
+                    end else if(!peeling_capture_complete) begin
+                        // Keep the stage active for the link-capture edge after
+                        // status first reports that peeling work has quiesced.
+                        peeling_capture_complete <= 1'b1;
+                    end else begin
                         global_stage <= STAGE_RESULT_VALID;
                         delay_counter <= 0;
+                        peeling_capture_complete <= 1'b0;
                     end
                 end else begin
                     delay_counter <= delay_counter + 1;
+                    peeling_capture_complete <= 1'b0;
                 end
             end
 
