@@ -108,22 +108,24 @@ module processing_unit_root_pipeline_tb #(
         end
         if (root !== LOCAL_ADDRESS)
             $fatal(1, "root changed before registered minimum was available: %0d", root);
-        tick();
-        check_root_outputs(-1, 2);
+        for (int wait_cycle = 0; wait_cycle < 3 && root !== ADDRESS_WIDTH'(7); wait_cycle++) begin
+            tick();
+            check_root_outputs(-1, 2 + wait_cycle);
+        end
         if (root !== ADDRESS_WIDTH'(7))
             $fatal(1, "registered minimum did not propagate: %0d", root);
         if (output_data[4*EXPOSED_DATA_SIZE + ADDRESS_WIDTH] !== 1'b1)
             $fatal(1, "tie-breaking parent selection was not retained");
 
         set_neighbor_root(1, ADDRESS_WIDTH'(3));
-        repeat (2) begin
+        repeat (3) begin
             tick();
             check_root_outputs(-1, 3);
         end
         if (root !== ADDRESS_WIDTH'(3))
             $fatal(1, "subsequent iterative minimum did not propagate: %0d", root);
 
-        repeat (2) tick();
+        repeat (3) tick();
         if (busy !== 1'b0)
             $fatal(1, "processing unit did not converge after the pipeline drained");
 
@@ -174,8 +176,12 @@ module processing_unit_root_pipeline_tb #(
                 if (expected_root < LOCAL_ADDRESS && busy !== 1'b1)
                     $fatal(1, "MERGE busy missed comparator capture iteration=%0d", iteration);
 
-                tick();
-                check_root_outputs(iteration, 3);
+                for (int wait_cycle = 0; wait_cycle < 3 && root !== expected_root; wait_cycle++) begin
+                    tick();
+                    check_root_outputs(iteration, 3 + wait_cycle);
+                    if (expected_root < LOCAL_ADDRESS && root !== expected_root && busy !== 1'b1)
+                        $fatal(1, "MERGE busy dropped before root commit iteration=%0d", iteration);
+                end
                 if (root !== expected_root)
                     $fatal(1,
                            "random recurrence mismatch iteration=%0d root=%0d expected=%0d",
@@ -191,12 +197,12 @@ module processing_unit_root_pipeline_tb #(
                 if (expected_root < LOCAL_ADDRESS && busy !== 1'b1)
                     $fatal(1, "MERGE busy dropped on root commit iteration=%0d", iteration);
 
-                tick();
-                check_root_outputs(iteration, 4);
-                if (expected_root < LOCAL_ADDRESS && busy !== 1'b1)
-                    $fatal(1, "MERGE busy dropped before drain iteration=%0d", iteration);
-                tick();
-                check_root_outputs(iteration, 5);
+                for (int drain_wait = 0; drain_wait < 8; drain_wait++) begin
+                    tick();
+                    check_root_outputs(iteration, 5 + drain_wait);
+                    if (busy === 1'b0)
+                        break;
+                end
                 if (busy !== 1'b0)
                     $fatal(1, "MERGE busy did not drain iteration=%0d", iteration);
             end

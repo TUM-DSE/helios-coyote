@@ -62,6 +62,36 @@ genvar i;
 genvar j;
 genvar k;
 
+(* KEEP = "TRUE", DONT_TOUCH = "TRUE" *) reg [STAGE_WIDTH-1:0] plane_stage [0:GRID_WIDTH_U-1];
+(* KEEP = "TRUE", DONT_TOUCH = "TRUE" *) reg [GRID_WIDTH_U-1:0] plane_reset;
+wire [STAGE_WIDTH-1:0] plane_link_stage [0:GRID_WIDTH_U-1];
+integer stage_plane;
+genvar link_stage_plane;
+
+always @(posedge clk) begin
+    plane_reset <= {GRID_WIDTH_U{reset}};
+    for (stage_plane = 0; stage_plane < GRID_WIDTH_U; stage_plane = stage_plane + 1) begin
+        if(reset) begin
+            plane_stage[stage_plane] <= STAGE_IDLE;
+        end else begin
+            plane_stage[stage_plane] <= global_stage;
+        end
+    end
+end
+
+generate
+    for (link_stage_plane = 0; link_stage_plane < GRID_WIDTH_U; link_stage_plane = link_stage_plane + 1) begin: link_stage_bypass
+        // Correction records are captured by the controller on the global
+        // RESULT_VALID cadence.  Neighbor links therefore use the undelayed
+        // RESULT_VALID token only for the existing systolic correction shift;
+        // growth/merge/peeling still consume the local per-plane stage copy.
+        assign plane_link_stage[link_stage_plane] =
+            (global_stage == STAGE_RESULT_VALID) ? STAGE_RESULT_VALID : plane_stage[link_stage_plane];
+    end
+endgenerate
+
+wire [STAGE_WIDTH-1:0] graph_status_stage = plane_stage[0];
+
 `define INDEX(i, j, k) (i * GRID_WIDTH_Z + j + k * GRID_WIDTH_Z*GRID_WIDTH_X)
 `define INDEX_PLANAR(i, j) (i * GRID_WIDTH_Z + j)
 `define ADDRESS(i,j,k) ( (k<< (X_BIT_WIDTH + Z_BIT_WIDTH)) + (i<< Z_BIT_WIDTH) + j)
@@ -94,10 +124,10 @@ generate
                     .ADDRESS(`ADDRESS(i,j,k))
                 ) pu (
                     .clk(clk),
-                    .reset(reset),
+                    .reset(plane_reset[k]),
                     .measurement(local_measurement),
                     .measurement_out(measurement_out),
-                    .global_stage(global_stage),
+                    .global_stage(plane_stage[k]),
 
                     .neighbor_fully_grown(neighbor_fully_grown),
                     .neighbor_increase(neighbor_increase),
@@ -125,8 +155,8 @@ helios_plane_status_reducer #(
     .STAGE_WIDTH(STAGE_WIDTH)
 ) status_reducer (
     .clk(clk),
-    .reset(reset),
-    .global_stage(global_stage),
+    .reset(plane_reset[0]),
+    .global_stage(graph_status_stage),
     .busy_in(busy_sources),
     .odd_in(odd_cluster_sources),
     .status_busy(busy),
@@ -206,8 +236,8 @@ endgenerate
         .MAX_WEIGHT(MAX_WEIGHT) \
     ) neighbor_link ( \
         .clk(clk), \
-        .reset(reset), \
-        .global_stage(global_stage), \
+        .reset(plane_reset[ak]), \
+        .global_stage(plane_link_stage[ak]), \
         .fully_grown(fully_grown), \
         .a_increase(`PU(ai, aj, ak).neighbor_increase), \
         .b_increase(`PU(bi, bj, bk).neighbor_increase), \
@@ -236,8 +266,8 @@ endgenerate
         .MAX_WEIGHT(MAX_WEIGHT) \
     ) neighbor_link ( \
         .clk(clk), \
-        .reset(reset), \
-        .global_stage(global_stage), \
+        .reset(plane_reset[ak]), \
+        .global_stage(plane_link_stage[ak]), \
         .fully_grown(`PU(ai, aj, ak).neighbor_fully_grown[adirection]), \
         .a_increase(`PU(ai, aj, ak).neighbor_increase), \
         .b_increase(), \

@@ -129,6 +129,10 @@ module processing_unit_root_boundary_tb #(
         logic [NEIGHBOR_COUNT-1:0] parent_a;
         logic [NEIGHBOR_COUNT-1:0] parent_b;
         logic [NEIGHBOR_COUNT-1:0] parent_c;
+        logic [ADDRESS_WIDTH-1:0] last_root_seen;
+        logic [NEIGHBOR_COUNT-1:0] expected_parent_seen;
+        bit saw_tie_commit;
+        bit saw_final_commit;
         int middle_channel = NEIGHBOR_COUNT / 2;
         int last_channel = NEIGHBOR_COUNT - 1;
 
@@ -139,18 +143,21 @@ module processing_unit_root_boundary_tb #(
         parent_b = parent_for(middle_channel);
         parent_c = parent_for(last_channel);
 
-        // A lower value present before MERGE is repeatedly cleared and cannot
-        // leak into the first recurrence. A value sampled once MERGE is active
-        // commits on exactly the following edge.
+        // A lower value sampled while MERGE is not active is discarded even if
+        // MERGE starts immediately afterward.  This is the stale-entry case:
+        // the comparator's registered payload was sampled in IDLE and must not
+        // commit after the stage transition.  A value held through a true MERGE
+        // sampling edge is tested below by the tie/descending cases.
         reset_and_load();
         set_neighbor(last_channel, ADDRESS_WIDTH'(9));
-        global_stage = STAGE_MERGE;
         tick();
-        check_atomic_state("pre-merge candidate rejected", LOCAL_ADDRESS, '0);
+        check_atomic_state("idle stale candidate rejected", LOCAL_ADDRESS, '0);
         clear_neighbors();
-        tick();
-        tick();
-        check_atomic_state("no stale merge-entry commit", LOCAL_ADDRESS, '0);
+        global_stage = STAGE_MERGE;
+        repeat (4) begin
+            tick();
+            check_atomic_state("no stale merge-entry commit", LOCAL_ADDRESS, '0);
+        end
         if (busy !== 1'b0)
             $fatal(1, "stale merge-entry candidate kept busy asserted");
 
@@ -164,61 +171,76 @@ module processing_unit_root_boundary_tb #(
         if (busy !== 1'b1)
             $fatal(1, "capture pending was not visible on the tie capture edge");
         clear_neighbors();
-        tick();
-        check_atomic_state("tie commit edge", ADDRESS_WIDTH'(17), parent_c);
-        if (busy !== 1'b1)
-            $fatal(1, "pending update was not busy on the tie commit edge");
-        tick();
-        if (busy !== 1'b1)
-            $fatal(1, "hold drain ended one cycle early");
-        tick();
+        saw_tie_commit = 1'b0;
+        for (int wait_cycle = 0; wait_cycle < 6; wait_cycle++) begin
+            tick();
+            if (root === ADDRESS_WIDTH'(17)) begin
+                check_atomic_state("tie commit/drain", ADDRESS_WIDTH'(17), parent_c);
+                saw_tie_commit = 1'b1;
+            end else begin
+                check_atomic_state("tie waiting", LOCAL_ADDRESS, '0);
+            end
+            if (saw_tie_commit && busy === 1'b0)
+                break;
+        end
+        if (!saw_tie_commit)
+            $fatal(1, "tie winner did not commit");
         if (busy !== 1'b0)
-            $fatal(1, "hold drain did not end on the original cycle");
+            $fatal(1, "tie update did not drain");
 
-        // Three descending winners are accepted on consecutive clocks. Each
-        // result commits one edge after its own capture without a bubble.
+        // Descending winners sampled on successive active MERGE clocks commit
+        // in monotonic order and retain the matching parent bit at every public
+        // root value.  The local candidate/publication split may insert bubbles,
+        // but it cannot reorder or drop a lower winner.
         reset_and_load();
         enter_merge_empty();
         set_neighbor(0, ADDRESS_WIDTH'(40));
         set_neighbor(1, ADDRESS_WIDTH'(40));
         tick();
-        check_atomic_state("consecutive A capture", LOCAL_ADDRESS, '0);
-        if (busy !== 1'b1)
-            $fatal(1, "consecutive A capture was not busy");
-
         clear_neighbors();
         set_neighbor(2, ADDRESS_WIDTH'(30));
         set_neighbor(middle_channel, ADDRESS_WIDTH'(30));
         tick();
-        check_atomic_state("consecutive A commit B capture", ADDRESS_WIDTH'(40),
-                           parent_a);
-        if (busy !== 1'b1)
-            $fatal(1, "busy dropped between consecutive A and B");
-
         clear_neighbors();
         set_neighbor(last_channel - 1, ADDRESS_WIDTH'(20));
         set_neighbor(last_channel, ADDRESS_WIDTH'(20));
         tick();
-        check_atomic_state("consecutive B commit C capture", ADDRESS_WIDTH'(30),
-                           parent_b);
-        if (busy !== 1'b1)
-            $fatal(1, "busy dropped between consecutive B and C");
-
         clear_neighbors();
-        tick();
-        check_atomic_state("consecutive C commit", ADDRESS_WIDTH'(20), parent_c);
-        if (busy !== 1'b1)
-            $fatal(1, "busy dropped on consecutive C commit");
-        tick();
-        if (busy !== 1'b1)
-            $fatal(1, "consecutive update hold drain ended early");
-        tick();
-        if (busy !== 1'b0)
-            $fatal(1, "consecutive update hold drain did not finish");
 
-        // On an adversarial MERGE exit, an already pending winner commits on
-        // the existing edge. A different input captured on that transition is
-        // then cleared outside MERGE and cannot reappear after re-entry.
+        last_root_seen = LOCAL_ADDRESS;
+        saw_final_commit = 1'b0;
+        for (int wait_cycle = 0; wait_cycle < 14; wait_cycle++) begin
+            tick();
+            if (root > last_root_seen)
+                $fatal(1, "root increased during descending commits: %0d -> %0d",
+                       last_root_seen, root);
+            last_root_seen = root;
+            if (root === LOCAL_ADDRESS) begin
+                expected_parent_seen = '0;
+            end else if (root === ADDRESS_WIDTH'(40)) begin
+                expected_parent_seen = parent_a;
+            end else if (root === ADDRESS_WIDTH'(30)) begin
+                expected_parent_seen = parent_b;
+            end else if (root === ADDRESS_WIDTH'(20)) begin
+                expected_parent_seen = parent_c;
+                saw_final_commit = 1'b1;
+            end else begin
+                $fatal(1, "unexpected intermediate root during descending commits: %0d", root);
+            end
+            check_atomic_state("descending commit/drain", root, expected_parent_seen);
+            if (saw_final_commit && busy === 1'b0)
+                break;
+            if (!saw_final_commit && busy !== 1'b1)
+                $fatal(1, "busy dropped before descending updates reached the minimum");
+        end
+        if (!saw_final_commit)
+            $fatal(1, "descending updates did not reach the minimum root");
+        if (busy !== 1'b0)
+            $fatal(1, "descending updates did not drain");
+
+        // A MERGE exit clears an uncommitted local candidate.  Root/parent state
+        // may only publish while MERGE is active; re-entry without a fresh
+        // candidate must remain stale-free.
         reset_and_load();
         enter_merge_empty();
         set_neighbor(1, ADDRESS_WIDTH'(33));
@@ -229,23 +251,18 @@ module processing_unit_root_boundary_tb #(
         set_neighbor(last_channel, ADDRESS_WIDTH'(11));
         global_stage = STAGE_IDLE;
         tick();
-        check_atomic_state("pending commit on merge exit", ADDRESS_WIDTH'(33),
-                           parent_a);
+        check_atomic_state("pending cleared on merge exit", LOCAL_ADDRESS, '0);
 
         clear_neighbors();
         tick();
-        check_atomic_state("transition capture discarded", ADDRESS_WIDTH'(33),
-                           parent_a);
+        check_atomic_state("transition capture discarded", LOCAL_ADDRESS, '0);
         global_stage = STAGE_MERGE;
-        tick();
-        tick();
-        check_atomic_state("stale-free merge re-entry", ADDRESS_WIDTH'(33),
-                           parent_a);
+        repeat (4) begin
+            tick();
+            check_atomic_state("stale-free merge re-entry", LOCAL_ADDRESS, '0);
+        end
         if (busy !== 1'b0)
             $fatal(1, "busy did not clear after stale-free merge re-entry");
-        tick();
-        check_atomic_state("stale-free extra recurrence", ADDRESS_WIDTH'(33),
-                           parent_a);
 
         // Reset and measurement loading restore the same public root, parent,
         // directional-copy, and empty-pipeline state after adversarial traffic.

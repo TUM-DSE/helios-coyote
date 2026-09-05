@@ -92,50 +92,56 @@ module processing_unit_root_chain_tb #(
     endtask
 
     initial begin
+        int first_hop_cycle;
+        int full_converge_cycle;
+        int drain_cycle;
         repeat (2) tick();
         reset = 0;
         global_stage = STAGE_MEASUREMENT_LOADING;
         repeat (2) tick();
         check_state(-1, ROOT_0, ROOT_1, ROOT_2);
 
+        first_hop_cycle = -1;
+        full_converge_cycle = -1;
+        drain_cycle = -1;
         global_stage = STAGE_MERGE;
-        tick();
-        check_state(1, ROOT_0, ROOT_1, ROOT_2);
-        if (|busy)
-            $fatal(1, "MERGE busy asserted before a comparator capture");
+        for (int merge_cycle = 1; merge_cycle <= 12; merge_cycle++) begin
+            tick();
+            if (merge_cycle <= 2) begin
+                check_state(merge_cycle, ROOT_0, ROOT_1, ROOT_2);
+            end else if (root[1] === ROOT_0 && root[2] === ROOT_2) begin
+                $fatal(1, "chain propagated through the first hop without the downstream root epoch");
+            end else if (root[1] === ROOT_0 && root[2] !== ROOT_0) begin
+                check_state(merge_cycle, ROOT_0, ROOT_0, ROOT_1);
+                if (first_hop_cycle < 0)
+                    first_hop_cycle = merge_cycle;
+            end else if (root[1] === ROOT_0 && root[2] === ROOT_0) begin
+                check_state(merge_cycle, ROOT_0, ROOT_0, ROOT_0);
+                if (full_converge_cycle < 0)
+                    full_converge_cycle = merge_cycle;
+                if (!(|busy)) begin
+                    drain_cycle = merge_cycle;
+                    break;
+                end
+            end else begin
+                check_state(merge_cycle, ROOT_0, ROOT_1, ROOT_2);
+            end
 
-        tick();
-        check_state(2, ROOT_0, ROOT_1, ROOT_2);
-        if (!(|busy))
-            $fatal(1, "MERGE busy missed the first comparator capture");
+            if (merge_cycle <= 2 && !(|busy))
+                $fatal(1, "MERGE busy missed candidate capture cycle=%0d", merge_cycle);
+            if (root[2] !== ROOT_0 && !(|busy))
+                $fatal(1, "MERGE busy dropped before chain convergence cycle=%0d", merge_cycle);
+        end
 
-        tick();
-        check_state(3, ROOT_0, ROOT_0, ROOT_1);
-        if (!(|busy))
-            $fatal(1, "MERGE busy dropped during first root commits");
+        if (first_hop_cycle < 0)
+            $fatal(1, "chain did not propagate the first root hop");
+        if (full_converge_cycle < 0)
+            $fatal(1, "chain did not converge to the minimum root");
+        if (drain_cycle < 0)
+            $fatal(1, "global busy did not drain after chain convergence");
 
-        tick();
-        check_state(4, ROOT_0, ROOT_0, ROOT_1);
-        if (!(|busy))
-            $fatal(1, "MERGE busy dropped between chain hops");
-
-        tick();
-        check_state(5, ROOT_0, ROOT_0, ROOT_0);
-        if (!(|busy))
-            $fatal(1, "MERGE busy dropped on final root commit");
-
-        tick();
-        check_state(6, ROOT_0, ROOT_0, ROOT_0);
-        if (!(|busy))
-            $fatal(1, "MERGE busy dropped before the final drain cycle");
-
-        tick();
-        check_state(7, ROOT_0, ROOT_0, ROOT_0);
-        if (|busy)
-            $fatal(1, "global busy did not drain at the declared chain latency");
-
-        $display("PROCESSING_UNIT_ROOT_CHAIN_PASS channels=%0d converge_cycle=5 drain_cycle=7",
-                 NEIGHBOR_COUNT);
+        $display("PROCESSING_UNIT_ROOT_CHAIN_PASS channels=%0d first_hop_cycle=%0d converge_cycle=%0d drain_cycle=%0d",
+                 NEIGHBOR_COUNT, first_hop_cycle, full_converge_cycle, drain_cycle);
         $finish;
     end
 endmodule

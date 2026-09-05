@@ -45,7 +45,7 @@ output [NEIGHBOR_COUNT-1:0] neighbor_is_error;
 input [NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] input_data;
 output [NEIGHBOR_COUNT*EXPOSED_DATA_SIZE-1:0] output_data;
 
-(* EXTRACT_ENABLE = "NO" *) output reg [ADDRESS_WIDTH-1:0] root;
+output reg [ADDRESS_WIDTH-1:0] root;
 output reg odd;
 output reg busy;
 
@@ -72,7 +72,7 @@ for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: input_2d
 end
 endgenerate
 
-(* EXTRACT_ENABLE = "NO" *) reg [NEIGHBOR_COUNT-1:0] parent_vector;
+reg [NEIGHBOR_COUNT-1:0] parent_vector;
 reg [NEIGHBOR_COUNT-1:0] odd_to_children;
 reg cluster_parity;
 reg cluster_touching_boundary;
@@ -83,16 +83,16 @@ wire [NEIGHBOR_COUNT-1:0] root_update_capture_candidates;
 
 generate
 for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: output_2d
-    // Keep one physical root copy at each directional output. Every copy and
-    // the local root commit from the same registered comparator result on the
-    // same edge, so this bounds distribution fanout without adding a cycle.
-    (* KEEP = "TRUE", DONT_TOUCH = "TRUE", EXTRACT_ENABLE = "NO" *)
+    // Directional publication is a local register bank fed from the committed
+    // graph-state candidate.  Neighbor compare/capture and root publication are
+    // separated by the candidate register below, so the wide directional fanout
+    // no longer shares a cycle with the reduction tree.
     reg [ADDRESS_WIDTH-1:0] root_to_neighbor_q;
     always@(posedge clk) begin
         if(stage == STAGE_MEASUREMENT_LOADING) begin
             root_to_neighbor_q <= ADDRESS;
-        end else if(stage == STAGE_MERGE && root_update_pending) begin
-            root_to_neighbor_q <= root_candidate_value;
+        end else if(stage == STAGE_MERGE && root_update_commit) begin
+            root_to_neighbor_q <= root_candidate_value_q;
         end else begin
             root_to_neighbor_q <= root;
         end
@@ -112,16 +112,15 @@ for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: output_2d
 end
 endgenerate
 
-reg [STAGE_WIDTH - 1 : 0] stage;
+wire [STAGE_WIDTH - 1 : 0] stage = global_stage;
 reg [STAGE_WIDTH - 1 : 0] last_stage;
 
-// stage is always equal to global_stage
+// The wrapper supplies a regional stage register.  Keep only the local history
+// bit here so the total controller-to-PE stage latency remains one register.
 always@(posedge clk) begin
     if(reset) begin
-        stage <= STAGE_IDLE;
         last_stage <= STAGE_IDLE;
     end else begin
-        stage <= global_stage;
         last_stage <= stage;
     end
 end
@@ -151,9 +150,18 @@ wire root_candidate_less_than_root;
 wire [ADDRESS_WIDTH - 1 : 0] root_candidate_value;
 wire [ROOT_INDEX_WIDTH - 1 : 0] root_candidate_index;
 wire [NEIGHBOR_COUNT - 1 : 0] root_candidate_onehot;
-reg root_update_hold;
-wire root_update_pending = root_candidate_less_than_root;
+reg root_candidate_sample_active_q;
+wire root_candidate_fresh = root_candidate_sample_active_q && root_candidate_valid;
+wire root_candidate_capture = root_candidate_fresh && root_candidate_less_than_root;
+reg root_candidate_pending_q;
+reg [ADDRESS_WIDTH - 1 : 0] root_candidate_value_q;
+reg [NEIGHBOR_COUNT - 1 : 0] root_candidate_onehot_q;
+reg root_update_commit_hold;
+reg root_update_publish_hold;
+wire root_update_commit = root_candidate_pending_q && (root_candidate_value_q < root);
 wire root_update_capture_pending = |root_update_capture_candidates;
+wire root_pipeline_active = root_update_capture_pending || root_candidate_capture ||
+    root_update_commit || root_update_commit_hold || root_update_publish_hold;
 
 min_val_less_8x_with_index #(
     .DATA_WIDTH(ADDRESS_WIDTH),
@@ -172,23 +180,38 @@ min_val_less_8x_with_index #(
     .output_valids(root_candidate_onehot)
 );
 
-// Keep global convergence busy across the cycle in which neighboring units
-// capture this unit's newly committed root. The comparator boundary itself is
-// cleared outside MERGE, preventing stale candidates from crossing stages.
+// The comparator output is one registered boundary behind its inputs.  Qualify
+// that output with the stage that was active at the comparator sampling edge,
+// not with the stage visible when the delayed payload is consumed.  Reset,
+// flush, and non-MERGE samples invalidate the delayed payload; a value sampled
+// on a real MERGE edge remains eligible for the following capture/commit path.
+// Accepted candidates publish one local MERGE cycle later.  Re-check against the
+// current root at commit so an older candidate can never overwrite an equal or
+// smaller root established by a prior publication.
 always@(posedge clk) begin
     if(reset || stage != STAGE_MERGE) begin
-        root_update_hold <= 0;
+        root_candidate_sample_active_q <= 1'b0;
+        root_candidate_pending_q <= 1'b0;
+        root_update_commit_hold <= 1'b0;
+        root_update_publish_hold <= 1'b0;
     end else begin
-        root_update_hold <= root_update_pending;
+        root_candidate_sample_active_q <= 1'b1;
+        root_candidate_pending_q <= root_candidate_capture;
+        if(root_candidate_capture) begin
+            root_candidate_value_q <= root_candidate_value;
+            root_candidate_onehot_q <= root_candidate_onehot;
+        end
+        root_update_commit_hold <= root_update_commit;
+        root_update_publish_hold <= root_update_commit_hold;
     end
 end
 
 wire [ADDRESS_WIDTH-1:0] root_next =
     (stage == STAGE_MEASUREMENT_LOADING) ? ADDRESS[ADDRESS_WIDTH-1:0] :
-    ((stage == STAGE_MERGE && root_update_pending) ? root_candidate_value : root);
+    ((stage == STAGE_MERGE && root_update_commit) ? root_candidate_value_q : root);
 wire [NEIGHBOR_COUNT-1:0] parent_vector_next =
     (stage == STAGE_MEASUREMENT_LOADING) ? {NEIGHBOR_COUNT{1'b0}} :
-    ((stage == STAGE_MERGE && root_update_pending) ? root_candidate_onehot : parent_vector);
+    ((stage == STAGE_MERGE && root_update_commit) ? root_candidate_onehot_q : parent_vector);
 
 always@(posedge clk) begin
     root <= root_next;
@@ -205,7 +228,7 @@ always@(posedge clk) begin
         cluster_parity <= measurement;
         cluster_touching_boundary <= 0;
     end else begin
-        if (stage == STAGE_MERGE) begin
+        if (stage == STAGE_MERGE && !root_pipeline_active) begin
             cluster_parity <= next_cluster_parity;
             cluster_touching_boundary <= next_cluster_touching_boundary;
         end
@@ -220,7 +243,7 @@ always@(posedge clk) begin
         odd <= measurement;
         odd_to_children <= (measurement ? 6'h3f : 0);
     end else begin
-        if (stage == STAGE_MERGE) begin
+        if (stage == STAGE_MERGE && !root_pipeline_active) begin
             if(|parent_vector) begin
                 odd <= |(parent_vector & parent_odd);
                 odd_to_children <= (|(parent_vector & parent_odd) ? 6'h3f : 0);
@@ -361,7 +384,7 @@ always@(posedge clk) begin
         busy <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( root_update_capture_pending || root_update_pending || root_update_hold ||
+            if( root_pipeline_active ||
                  next_cluster_parity != cluster_parity ||
                  next_cluster_touching_boundary != cluster_touching_boundary ||
                  (|(parent_vector) & (|(parent_vector & parent_odd) != odd)) ||

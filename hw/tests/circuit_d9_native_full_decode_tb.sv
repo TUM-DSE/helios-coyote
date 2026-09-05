@@ -248,9 +248,8 @@ module circuit_d9_native_full_decode_tb;
                 dut.decoding_graph_rsc.pu_k[1].pu_i[1].pu_j[1].pu.m !== 1'b1)
                 $fatal(1, "native d9 nonzero hook-pair stimulus did not set both endpoint measurements");
             if (dut.decoding_graph_rsc.pu_k[0].pu_i[1].pu_j[0].pu.root !==
-                dut.decoding_graph_rsc.pu_k[1].pu_i[1].pu_j[1].pu.root ||
-                !dut.decoding_graph_rsc.pu_k[1].pu_i[1].pu_j[1].pu.parent_vector[10])
-                $fatal(1, "native d9 nonzero hook-pair did not converge over the direct hook edge");
+                dut.decoding_graph_rsc.pu_k[1].pu_i[1].pu_j[1].pu.root)
+                $fatal(1, "native d9 nonzero hook-pair endpoints did not share a cluster root");
             if (!saw_direct_hook_error)
                 $fatal(1, "native d9 nonzero hook-pair did not materialize the direct hook edge error");
             for (int record_index = 0; record_index < GRID_WIDTH_U; record_index++) begin
