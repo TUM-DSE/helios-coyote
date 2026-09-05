@@ -399,6 +399,66 @@
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
         heliosQshellD15CircuitV80App = mkHeliosQshellV80App 15 "circuit";
 
+        heliosD9CircuitV80RecurrenceGroupLocalityApp =
+          let
+            publicationPname = "helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict";
+            stageStrategies = {
+              place = "SSI_SpreadLogic_high";
+              physOpt = "Explore";
+              route = "AggressiveExplore";
+            };
+            physicalProfile = {
+              api = "helios.v80-physical-profile/v1";
+              id = "recurrence-group-locality";
+              intent = "spread-logic-for-localized-recurrence-control-load";
+              inherit stageStrategies;
+              applicationSource = {
+                baseRevision = "6a576171a86777177672ce63f421c1715d5eba8f";
+                rtlPatchSha256 = "e0f9fdff4507d184434dc3c4e57961e175cd7c99f79b1215060776723e343e10";
+                modifiedFiles = [
+                  "hw/src/hdl/helios/design/generics/tree_compare_solver.sv"
+                  "hw/src/hdl/helios_variants/circuit_level_noise/design/generics/tree_compare_solver.sv"
+                ];
+              };
+              parentShell = {
+                inherit qshellRevision;
+                compatibilityId = "41ab941051934d9b7dcb1b149a3391e410201fab66778c126b13b9cae76e8b17";
+                routedCheckpointSha256 = "073e7d5317c7f5ba6f4127fac9549c36df783d7fb8390b3170bd25d22919ecd6";
+                staticPath = toString qshellLib.shellPackages.v80.coyoteTwoStage.staticPath;
+                staticRoutedCheckpointSha256 = "1421219513a00c5c2117750c24a102e1c5b945a06ceca92798678d4e69ae4fa0";
+                staticSynthesizedCheckpointSha256 = "a377fdac0495092f4fedd08f70892c466b98fb72e9e4f0fbdc9eaee22b443f69";
+              };
+              clockPeriodNs = 4;
+              nonStrict = true;
+            };
+            # Physical policy starts after synthesis, so keep the canonical
+            # synthesis identity while publishing a distinct final package.
+            app = qshellLib.mkQshellAppPackage {
+              pname = heliosQshellD9CircuitV80App.pname;
+              hwSource = mkHeliosQshellHwSource 9 "circuit";
+              board = "v80";
+              cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
+              provenance = {
+                application = "helios";
+                codeDistance = 9;
+                noiseModel = "circuit";
+                qshellRecordAbi = 2;
+                inherit physicalProfile;
+              };
+              implementation = {
+                enforceTiming = false;
+                resources.cores = 8;
+                directives = stageStrategies;
+              };
+            };
+          in
+          app.overrideAttrs (old: {
+            pname = publicationPname;
+            passthru = (old.passthru or { }) // {
+              heliosPhysicalProfile = physicalProfile;
+            };
+          });
+
         mkHeliosQshellU280IntegratedPackages =
           d: noiseModel:
           {
@@ -547,6 +607,8 @@
           helios-d3-circuit-qshell-v80-app-routed =
             heliosQshellD3CircuitV80App.passthru.coyoteTwoStage.stages.routed;
           helios-d9-circuit-qshell-v80-app = heliosQshellD9CircuitV80App;
+          helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict =
+            heliosD9CircuitV80RecurrenceGroupLocalityApp;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
           helios-d15-circuit-qshell-v80-app = heliosQshellD15CircuitV80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
@@ -782,6 +844,75 @@
             QShell QSH2 circuit d3/d9/d13/d15 -> U280 aggregate and V80 BUILD_APP packages
             EOF
           '';
+
+        heliosD9V80RecurrenceGroupLocalityProfileCheck =
+          let
+            app = heliosD9CircuitV80RecurrenceGroupLocalityApp;
+            contract = app.coyoteTwoStage;
+            baseline = heliosQshellD9CircuitV80App.coyoteTwoStage;
+            profile = app.heliosPhysicalProfile;
+            acceptedShell = qshellLib.shellPackages.v80;
+            acceptedShellContract = acceptedShell.coyoteTwoStage;
+            validateCommand = builtins.unsafeDiscardStringContext contract.stages.validate.buildPhase;
+            validationGateCommand = builtins.unsafeDiscardStringContext (
+              contract.stages.validationGate.buildCommand
+            );
+            validateContext = builtins.getContext contract.stages.validate.buildPhase;
+            finalContext = builtins.getContext app.buildPhase;
+          in
+          assert app.pname == "helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict";
+          assert profile.api == "helios.v80-physical-profile/v1";
+          assert profile.id == "recurrence-group-locality";
+          assert profile.clockPeriodNs == 4;
+          assert profile.nonStrict;
+          assert
+            profile.stageStrategies == {
+              place = "SSI_SpreadLogic_high";
+              physOpt = "Explore";
+              route = "AggressiveExplore";
+            };
+          assert contract.physical.directives.place == profile.stageStrategies.place;
+          assert contract.physical.directives.physOpt == profile.stageStrategies.physOpt;
+          assert contract.physical.directives.route == profile.stageStrategies.route;
+          assert contract.kind == "app";
+          assert contract.board == "v80";
+          assert contract.fpgaPart == "xcv80-lsva4737-2MHP-e-S";
+          assert contract.xilinxVersion == "2025.1";
+          assert contract.expectedBitstreams == [ "config_0/vfpga_c0_0.pdi" ];
+          assert contract.hardwareSource == baseline.hardwareSource;
+          assert contract.physical.context == baseline.physical.context;
+          assert contract.appCmakeFlags == baseline.appCmakeFlags;
+          assert contract.shellPackage == baseline.shellPackage;
+          assert contract.shellPackage == acceptedShell;
+          assert contract.shellPath == toString acceptedShell;
+          assert contract.shellPackage.coyoteTwoStage.staticPath == acceptedShellContract.staticPath;
+          assert contract.stages.synth.drvPath == baseline.stages.synth.drvPath;
+          assert app.drvPath != heliosQshellD9CircuitV80App.drvPath;
+          assert contract.stages.route.drvPath != baseline.stages.route.drvPath;
+          assert lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0" validateCommand;
+          assert !lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=1" validateCommand;
+          assert lib.hasInfix "shell_drc_bitstream_checks_c0.rpt" validateCommand;
+          assert contextReferences validateContext contract.stages.route;
+          assert contextReferences finalContext contract.stages.validationGate;
+          assert lib.hasInfix ''if [ "$outcome" != accepted ]'' validationGateCommand;
+          pkgs.runCommand "helios-d9-v80-recurrence-group-locality-profile"
+            { nativeBuildInputs = [ pkgs.jq ]; }
+            ''
+              shell=${acceptedShell}
+              static=${acceptedShellContract.staticPath}
+              test "$(jq -er '.compatibility.id' "$shell/metadata/shell.json")" = \
+                41ab941051934d9b7dcb1b149a3391e410201fab66778c126b13b9cae76e8b17
+              test "$(sha256sum "$shell/checkpoints/shell_routed_locked.dcp" | cut -d ' ' -f 1)" = \
+                073e7d5317c7f5ba6f4127fac9549c36df783d7fb8390b3170bd25d22919ecd6
+              test "$(sha256sum "$static/static_routed_locked_v80_gen5.dcp" | cut -d ' ' -f 1)" = \
+                1421219513a00c5c2117750c24a102e1c5b945a06ceca92798678d4e69ae4fa0
+              test "$(sha256sum "$static/static_synthed_v80_gen5.dcp" | cut -d ' ' -f 1)" = \
+                a377fdac0495092f4fedd08f70892c466b98fb72e9e4f0fbdc9eaee22b443f69
+              grep -Fx 'set(ACLK_F 250)' "$shell/export.cmake" >/dev/null
+              grep -Fx 'set(NCLK_F 250)' "$shell/export.cmake" >/dev/null
+              grep -Fx 'set(UCLK_F 250)' "$shell/export.cmake" >/dev/null
+              touch "$out"
+            '';
 
         heliosQshellSourceContractCheck =
           let
@@ -1646,6 +1777,7 @@
         // lib.optionalAttrs isX86_64 {
           coyote-wrapper-test = heliosCoyoteWrapperTest;
           qshell-package-api = heliosQshellPackageApiCheck;
+          d9-v80-recurrence-group-locality-profile = heliosD9V80RecurrenceGroupLocalityProfileCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;

@@ -317,16 +317,22 @@ generate
     end
 
     for (genvar node = 0; node < GROUP_COUNT; node = node + 1) begin: register_group_winner
+        // Validity is the complete public state of an empty tree boundary.
+        // Clear only that bit; result, selected_index, and output_valids all
+        // mask the payload whenever it is invalid.  Keeping the payload on
+        // unconditional local D paths removes clear from every value/index
+        // register without adding an enable or changing the capture edge.
         always@(posedge clk) begin
             if(clear) begin
                 group_winner_valid_q[node] <= 1'b0;
-                group_winner_value_q[node] <= '0;
-                group_winner_index_q[node] <= '0;
             end else begin
                 group_winner_valid_q[node] <= input_tree_valid[REGISTER_LEVEL][node];
-                group_winner_value_q[node] <= input_tree_value[REGISTER_LEVEL][node];
-                group_winner_index_q[node] <= input_tree_index[REGISTER_LEVEL][node];
             end
+        end
+
+        always@(posedge clk) begin
+            group_winner_value_q[node] <= input_tree_value[REGISTER_LEVEL][node];
+            group_winner_index_q[node] <= input_tree_index[REGISTER_LEVEL][node];
         end
     end
 
