@@ -14,6 +14,7 @@ REGISTER_NETS = (
     "group_winner_valid_q",
     "group_winner_value_q",
     "group_winner_index_q",
+    "group_winner_onehot_q",
 )
 
 
@@ -59,6 +60,7 @@ def check_netlist(label: str, path: Path, data_width: int, channel_count: int) -
         "group_winner_valid_q": group_count,
         "group_winner_value_q": group_count * data_width,
         "group_winner_index_q": group_count * index_width,
+        "group_winner_onehot_q": group_count * channel_count,
     }
 
     register_outputs = inferred_register_outputs(module)
@@ -119,19 +121,44 @@ def check_processing_unit(path: Path) -> None:
         "compact index output": (
             r"\.selected_index\s*\(\s*root_candidate_index\s*\)"
         ),
-        "unused compatibility one-hot": r"\.output_valids\s*\(\s*\)",
+        "compact one-hot output": (
+            r"\.output_valids\s*\(\s*root_candidate_onehot\s*\)"
+        ),
         "direct pending decision": (
             r"root_update_pending\s*=\s*root_candidate_valid\s*&&\s*"
             r"root_candidate_value\s*<\s*root\s*;"
         ),
-        "direct local-root commit": r"root\s*<=\s*root_candidate_value\s*;",
+        "local-root selected data path": (
+            r"root_next\s*=.*?root_update_pending\s*\)\s*\?\s*"
+            r"root_candidate_value\s*:\s*root"
+        ),
         "direct directional-root commit": (
             r"root_to_neighbor_q\s*<=\s*root_candidate_value\s*;"
         ),
-        "commit-time parent decode": (
-            r"parent_vector\s*<=.*?<<\s*root_candidate_index\s*;"
+        "parent selected one-hot data path": (
+            r"parent_vector_next\s*=.*?root_update_pending\s*\)\s*\?\s*"
+            r"root_candidate_onehot\s*:\s*parent_vector"
+        ),
+        "unconditional local-root register update": r"root\s*<=\s*root_next\s*;",
+        "unconditional parent register update": (
+            r"parent_vector\s*<=\s*parent_vector_next\s*;"
+        ),
+        "root-update enable kept out of root registers": (
+            r"EXTRACT_ENABLE\s*=\s*\"NO\"\s*\*\)\s*output\s+reg\s*"
+            r"\[\s*ADDRESS_WIDTH\s*-\s*1\s*:\s*0\s*\]\s*root"
+        ),
+        "root-update enable kept out of parent registers": (
+            r"EXTRACT_ENABLE\s*=\s*\"NO\"\s*\*\)\s*reg\s*"
+            r"\[\s*NEIGHBOR_COUNT\s*-\s*1\s*:\s*0\s*\]\s*parent_vector"
         ),
     }
+    forbidden_patterns = {
+        "parent decode from selected index": r"<<\s*root_candidate_index",
+        "comparator output decode from selected index": r"<<\s*selected_index",
+    }
+    for description, pattern in forbidden_patterns.items():
+        if re.search(pattern, source, flags=re.DOTALL):
+            raise AssertionError(f"{path}: unexpected {description}")
     for description, pattern in required.items():
         try:
             require_pattern(source, description, pattern)
