@@ -147,12 +147,12 @@ assign neighbor_increase = odd && (stage == STAGE_GROW) && (last_stage != STAGE_
 // same order. Parent selection therefore reaches commit as a selected one-hot
 // vector instead of a selected-index decode.
 wire root_candidate_valid;
+wire root_candidate_less_than_root;
 wire [ADDRESS_WIDTH - 1 : 0] root_candidate_value;
 wire [ROOT_INDEX_WIDTH - 1 : 0] root_candidate_index;
 wire [NEIGHBOR_COUNT - 1 : 0] root_candidate_onehot;
 reg root_update_hold;
-wire root_update_pending = root_candidate_valid &&
-                           root_candidate_value < root;
+wire root_update_pending = root_candidate_less_than_root;
 wire root_update_capture_pending = |root_update_capture_candidates;
 
 min_val_less_8x_with_index #(
@@ -164,8 +164,10 @@ min_val_less_8x_with_index #(
     .clear(reset || stage != STAGE_MERGE),
     .values(neighbor_root),
     .valids(neighbor_fully_grown & ~neighbor_is_boundary),
+    .reference_value(root),
     .result(root_candidate_value),
     .selected_valid(root_candidate_valid),
+    .selected_less_than_reference(root_candidate_less_than_root),
     .selected_index(root_candidate_index),
     .output_valids(root_candidate_onehot)
 );

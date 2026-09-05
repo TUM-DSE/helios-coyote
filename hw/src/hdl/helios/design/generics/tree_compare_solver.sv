@@ -212,8 +212,10 @@ module min_val_less_8x_with_index #(
     input wire clear,
     input wire [(DATA_WIDTH * CHANNEL_COUNT)-1:0] values,
     input wire [CHANNEL_COUNT-1:0] valids,
+    input wire [DATA_WIDTH-1:0] reference_value,
     output wire [DATA_WIDTH-1:0] result,
     output wire selected_valid,
+    output wire selected_less_than_reference,
     output wire [INDEX_WIDTH-1:0] selected_index,
     output wire [CHANNEL_COUNT-1:0] output_valids
 );
@@ -242,6 +244,7 @@ wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0] output_tree_valid;
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][DATA_WIDTH-1:0] output_tree_value;
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][INDEX_WIDTH-1:0] output_tree_index;
 wire [OUTPUT_DEPTH:0][GROUP_COUNT-1:0][CHANNEL_COUNT-1:0] output_tree_onehot;
+wire [GROUP_COUNT-1:0] group_winner_less_than_reference;
 
 generate
     for (genvar leaf = 0; leaf < TREE_LEAVES; leaf = leaf + 1) begin: initialize_minimum
@@ -298,6 +301,12 @@ generate
         end
     end
 
+    for (genvar node = 0; node < GROUP_COUNT; node = node + 1) begin: compare_group_winner_reference
+        assign group_winner_less_than_reference[node] =
+            group_winner_valid_q[node] &&
+            (group_winner_value_q[node] < reference_value);
+    end
+
     for (genvar node = 0; node < GROUP_COUNT; node = node + 1) begin: connect_group_winner
         assign output_tree_valid[0][node] = group_winner_valid_q[node];
         assign output_tree_value[0][node] = group_winner_value_q[node];
@@ -325,6 +334,7 @@ generate
 endgenerate
 
 assign selected_valid = output_tree_valid[OUTPUT_DEPTH][0];
+assign selected_less_than_reference = |group_winner_less_than_reference;
 assign result = selected_valid ? output_tree_value[OUTPUT_DEPTH][0] : '0;
 assign selected_index = selected_valid ? output_tree_index[OUTPUT_DEPTH][0] : '0;
 assign output_valids = selected_valid ? output_tree_onehot[OUTPUT_DEPTH][0] : '0;
