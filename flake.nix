@@ -20,7 +20,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-expanded-app-region&rev=fdb099f2d698535f185e90bff98e7d7987f5d969";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-r5-health-event-locality-margin&rev=868e9b253ee8a72053f83451440d223c99a1f753";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
@@ -67,9 +67,9 @@
           coyoteSourceId = "06d94332001897aa79cf950e18f6fa98315c38d3c10fe41678f1f5e68fc902b0";
           fixedRouteNets = 151901;
         };
-        qshellRevision = "fdb099f2d698535f185e90bff98e7d7987f5d969";
-        qshellCoyoteRevision = "d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
-        qshellCoyoteNixRevision = "9b6fec6d7c5223a821e209c2d3b4f3d75eb603b2";
+        qshellRevision = "868e9b253ee8a72053f83451440d223c99a1f753";
+        qshellCoyoteRevision = "d61adc43f9ac71e61e99e9a3caa1987da1f583a9";
+        qshellCoyoteNixRevision = "d58a6af0f0f36540aa1cb9007d2c6f12bd6ea109";
         coyoteNixRevision = "223b72997585e66e6a3bcc208236cb02f653338e";
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         driverPkgs =
