@@ -118,15 +118,20 @@ def check_processing_unit(path: Path) -> None:
         "compact valid output": (
             r"\.selected_valid\s*\(\s*root_candidate_valid\s*\)"
         ),
+        "live reference input": (
+            r"\.reference_value\s*\(\s*root\s*\)"
+        ),
+        "parallel less-than-reference output": (
+            r"\.selected_less_than_reference\s*\(\s*root_candidate_less_than_root\s*\)"
+        ),
         "compact index output": (
             r"\.selected_index\s*\(\s*root_candidate_index\s*\)"
         ),
         "compact one-hot output": (
             r"\.output_valids\s*\(\s*root_candidate_onehot\s*\)"
         ),
-        "direct pending decision": (
-            r"root_update_pending\s*=\s*root_candidate_valid\s*&&\s*"
-            r"root_candidate_value\s*<\s*root\s*;"
+        "parallel pending decision": (
+            r"root_update_pending\s*=\s*root_candidate_less_than_root\s*;"
         ),
         "local-root selected data path": (
             r"root_next\s*=.*?root_update_pending\s*\)\s*\?\s*"
@@ -155,6 +160,10 @@ def check_processing_unit(path: Path) -> None:
     forbidden_patterns = {
         "parent decode from selected index": r"<<\s*root_candidate_index",
         "comparator output decode from selected index": r"<<\s*selected_index",
+        "serial selected-min compare to root": r"root_candidate_value\s*<\s*root",
+        "serial valid-and-selected-min pending": (
+            r"root_candidate_valid\s*&&\s*root_candidate_value"
+        ),
     }
     for description, pattern in forbidden_patterns.items():
         if re.search(pattern, source, flags=re.DOTALL):
