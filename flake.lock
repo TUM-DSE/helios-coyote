@@ -1646,17 +1646,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1788605447,
-        "narHash": "sha256-L7O4MjScn647snTTMSjTm8TudlCFLs+HC/L1VMJVRdI=",
-        "ref": "u280-scheduler-buffer-closure",
-        "rev": "d41fc73dec61367551b0474df3cb63e863e36492",
-        "revCount": 111,
+        "lastModified": 1788619369,
+        "narHash": "sha256-UOx42iU7JN8B5nmnFiuJUcj/xZP2Xsw98qOcYQD24y0=",
+        "ref": "u280-registered-decision-boundaries",
+        "rev": "b152b8a0c9a6276b0a67741a5721f92c68ef2a65",
+        "revCount": 113,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "u280-scheduler-buffer-closure",
-        "rev": "d41fc73dec61367551b0474df3cb63e863e36492",
+        "ref": "u280-registered-decision-boundaries",
+        "rev": "b152b8a0c9a6276b0a67741a5721f92c68ef2a65",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }

@@ -29,7 +29,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-scheduler-buffer-closure&rev=d41fc73dec61367551b0474df3cb63e863e36492";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-registered-decision-boundaries&rev=b152b8a0c9a6276b0a67741a5721f92c68ef2a65";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
@@ -77,7 +77,7 @@
           fixedRouteNets = 151901;
         };
         coyoteRevision = "d0e293778b2e14c3b69c3e9e6295b10dabafe24e";
-        qshellRevision = "d41fc73dec61367551b0474df3cb63e863e36492";
+        qshellRevision = "b152b8a0c9a6276b0a67741a5721f92c68ef2a65";
         qshellCoyoteRevision = "be6fb65fcb2204596adf274c875ee33c1cc18b32";
         qshellCoyoteNixRevision = "f61d8a87f6f11bb2ec888c4ef6b6dfbdbc5bbbfa";
         userProjectCoyoteRevision = "a2ea6a76e93e526fc264d4a8eaa11291fc2f33e8";
