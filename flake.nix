@@ -1203,7 +1203,10 @@
           in
           pkgs.runCommand "helios-circuit-diagonal-graph-elaboration-test"
             {
-              nativeBuildInputs = [ pkgs.verilator ];
+              nativeBuildInputs = [
+                pkgs.python3
+                pkgs.verilator
+              ];
             }
             ''
               check_graph() {
@@ -1238,17 +1241,23 @@
                 fi
 
                 if grep -E \
-                  "%Warning-MULTIDRIVEN: .* Bit \[(8|9)\] of signal '.*\\.neighbor_(fully_grown|is_boundary)'" \
+                  "%Warning-MULTIDRIVEN: .*\\.neighbor_(fully_grown|is_boundary)" \
                   "$log" >/dev/null; then
-                  echo "$label has a multiply driven diagonal east/west PE direction" >&2
+                  echo "$label has a multiply driven PE neighbor direction" >&2
                   cat "$log" >&2
                   return 1
                 fi
               }
 
               check_graph d3 ${circuitD3Source} 4 1 3
+              python3 ${./hw/tests/check_circuit_diag_hook_unique.py} \
+                --label d3 --grid-width-x 4 --grid-width-z 1 --grid-width-u 3
               check_graph d9 ${circuitD9Source} 10 4 9
+              python3 ${./hw/tests/check_circuit_diag_hook_unique.py} \
+                --label d9 --grid-width-x 10 --grid-width-z 4 --grid-width-u 9
               check_graph d13 ${circuitD13Source} 14 6 13
+              python3 ${./hw/tests/check_circuit_diag_hook_unique.py} \
+                --label d13 --grid-width-x 14 --grid-width-z 6 --grid-width-u 13
 
               mkdir -p "$out"
               printf '%s\n' 'd3 X=4 Z=1 U=3' 'd9 X=10 Z=4 U=9' 'd13 X=14 Z=6 U=13' \
@@ -1369,6 +1378,31 @@
                 $circuitSource/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v \
                 ${./.}/hw/tests/controller_root_convergence_tb.sv
               timeout 30s ./build-controller-convergence/Vcontroller_root_convergence_tb
+
+              verilator \
+                --binary \
+                --timing \
+                --assert \
+                --build-jobs 8 \
+                -Wno-fatal \
+                --top-module circuit_d9_native_full_decode_tb \
+                --Mdir build-circuit-d9-native \
+                -I$circuitSource/src/hdl/helios/design/channels \
+                -I$circuitSource/src/hdl/helios/design/generics \
+                -I$circuitSource/src/hdl/helios/design/pe \
+                -I$circuitSource/src/hdl/helios/design/stage_controller \
+                -I$circuitSource/src/hdl/helios/design/wrappers \
+                $circuitSource/src/hdl/helios/design/channels/neighbor_link_internal_v2.v \
+                $circuitSource/src/hdl/helios/design/generics/plane_status_reducer.sv \
+                $circuitSource/src/hdl/helios/design/generics/tree_compare_solver.sv \
+                $circuitSource/src/hdl/helios/design/generics/fifo_fwft.v \
+                $circuitSource/src/hdl/helios/design/channels/serdes.sv \
+                $circuitSource/src/hdl/helios/design/pe/processing_unit_single_FPGA_v2.v \
+                $circuitSource/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v \
+                $circuitSource/src/hdl/helios/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv \
+                $circuitSource/src/hdl/helios/design/wrappers/Helios_single_FPGA_core.v \
+                ${./.}/hw/tests/circuit_d9_native_full_decode_tb.sv
+              timeout 90s ./build-circuit-d9-native/Vcircuit_d9_native_full_decode_tb
               touch "$out"
             '';
 

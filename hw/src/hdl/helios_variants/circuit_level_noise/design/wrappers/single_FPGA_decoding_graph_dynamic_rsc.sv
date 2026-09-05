@@ -417,9 +417,9 @@ generate
                     end else if (j == GRID_WIDTH_Z) begin
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j-1, k, `NEIGHBOR_IDX_HOOK_RIGHT, 2);
                     end else if (k == 0 && j > GRID_WIDTH_Z) begin
-                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, (j % 2) + (j/2 - 1), k, `NEIGHBOR_IDX_HOOK_LEFT, 2);
+                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j - GRID_WIDTH_Z, k, `NEIGHBOR_IDX_HOOK_LEFT, 2);
                     end else if (k == GRID_WIDTH_U-1 && j > GRID_WIDTH_Z) begin
-                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, (j % 2) + (j/2 - 2), k, `NEIGHBOR_IDX_HOOK_RIGHT, 2);
+                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j - GRID_WIDTH_Z - 1, k, `NEIGHBOR_IDX_HOOK_RIGHT, 2);
                     end
                 end
             end
@@ -551,7 +551,10 @@ generate
         
         for (i=1; i < GRID_WIDTH_X-1; i=i+1) begin: diag_hook_i_output
             for (j=1; j < GRID_WIDTH_Z; j=j+1) begin: diag_hook_j_output
-                assign `CORRECTION_DIAG_HOOK(i,j) = circuit_noise_links.diag_hook_k[0].diag_hook_i[i].diag_hook_j[j].is_error_out;  
+                localparam integer DIAG_HOOK_OUTPUT_INDEX = (i-1)*(GRID_WIDTH_Z-1) + (j-1);
+                if (DIAG_HOOK_OUTPUT_INDEX < DIAG_HOOK_ERROR_COUNT_PER_ROUND) begin: mapped_hook_output
+                    assign `CORRECTION_DIAG_HOOK(i,j) = circuit_noise_links.diag_hook_k[0].diag_hook_i[i].diag_hook_j[j].is_error_out;
+                end
             end
         end
     end
