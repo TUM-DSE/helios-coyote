@@ -6,21 +6,15 @@
     flake-utils.url = "github:numtide/flake-utils";
     coyote.follows = "qshell/coyote";
     coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/223b72997585e66e6a3bcc208236cb02f653338e";
+      url = "github:TUM-DSE/coyote-nix/master";
       inputs.coyote.follows = "coyote";
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    deployment-coyote = {
-      url = "git+ssh://git@github.com/taugoust/Coyote.git?ref=linux-7-driver-compat&rev=0e4e5ae66f42f53436d9b31f56d0704ccab9dbfb";
-      flake = false;
-    };
-    deployment-coyote-nix = {
-      url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git?ref=multifunction-endpoint-reset&rev=61e60fd8517c52dfcbcba1a01d34b73101eeb234";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    deployment-coyote.follows = "coyote";
+    deployment-coyote-nix.follows = "coyote-nix";
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-r5-health-event-locality-margin&rev=868e9b253ee8a72053f83451440d223c99a1f753";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-image-report-recovery&rev=251a5c15daac956801f8e0e9d83e15dd60b212e3";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
@@ -60,17 +54,10 @@
         qshellCoyoteNix = inputs.qshell-coyote-nix;
         qshellLib = qshell.lib.${system};
         qshellU280Shell = qshellLib.shellPackages.u280;
-        qshellU280StaticCheckpoint = {
-          stage = qshellU280Shell.coyoteTwoStage.physical.units.shell.validate;
-          manifestId = "10966f56fb54acc5f337df96a8ebb93567322bb3da57f77d4f94b337487eb99a";
-          checkpointSha256 = "3250e9153b2d52886d1def70101b286eea95e73bea33d1b3fecb139dd5549ffb";
-          coyoteSourceId = "06d94332001897aa79cf950e18f6fa98315c38d3c10fe41678f1f5e68fc902b0";
-          fixedRouteNets = 151901;
-        };
-        qshellRevision = "868e9b253ee8a72053f83451440d223c99a1f753";
-        qshellCoyoteRevision = "d61adc43f9ac71e61e99e9a3caa1987da1f583a9";
-        qshellCoyoteNixRevision = "d58a6af0f0f36540aa1cb9007d2c6f12bd6ea109";
-        coyoteNixRevision = "223b72997585e66e6a3bcc208236cb02f653338e";
+        qshellRevision = qshell.rev;
+        qshellCoyoteRevision = qshellCoyoteRoot.rev;
+        qshellCoyoteNixRevision = qshellCoyoteNix.rev;
+        coyoteNixRevision = coyoteNix.rev;
         doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
         driverPkgs =
           doctorClusterXilinx.inputs.doctor-cluster-config.inputs.nixpkgs.legacyPackages.${system};
@@ -412,21 +399,12 @@
               id = "recurrence-group-locality";
               intent = "spread-logic-for-localized-recurrence-control-load";
               inherit stageStrategies;
-              applicationSource = {
-                baseRevision = "6a576171a86777177672ce63f421c1715d5eba8f";
-                rtlPatchSha256 = "e0f9fdff4507d184434dc3c4e57961e175cd7c99f79b1215060776723e343e10";
-                modifiedFiles = [
-                  "hw/src/hdl/helios/design/generics/tree_compare_solver.sv"
-                  "hw/src/hdl/helios_variants/circuit_level_noise/design/generics/tree_compare_solver.sv"
-                ];
-              };
+              applicationSource = { revision = inputs.self.rev or "dirty"; };
               parentShell = {
                 inherit qshellRevision;
-                compatibilityId = "41ab941051934d9b7dcb1b149a3391e410201fab66778c126b13b9cae76e8b17";
-                routedCheckpointSha256 = "073e7d5317c7f5ba6f4127fac9549c36df783d7fb8390b3170bd25d22919ecd6";
+                outputPath = toString qshellLib.shellPackages.v80;
                 staticPath = toString qshellLib.shellPackages.v80.coyoteTwoStage.staticPath;
-                staticRoutedCheckpointSha256 = "1421219513a00c5c2117750c24a102e1c5b945a06ceca92798678d4e69ae4fa0";
-                staticSynthesizedCheckpointSha256 = "a377fdac0495092f4fedd08f70892c466b98fb72e9e4f0fbdc9eaee22b443f69";
+                qualification = "not-claimed";
               };
               clockPeriodNs = 4;
               nonStrict = true;
@@ -501,7 +479,6 @@
               synthPname = "${pname}-synth";
               routedPname = "${pname}-routed";
               finalPname = pname;
-              staticCheckpoint = qshellU280StaticCheckpoint;
               skipIntermediateRouteCheckpoints = true;
               finalEnablePr = false;
               staticCmakeFlags = [
@@ -695,61 +672,6 @@
           assert
             heliosQshellHwPackages.helios-d3-circuit-qshell-u280-integrated-strict.drvPath
             == heliosQshellD3CircuitU280IntegratedStrict.drvPath;
-          assert
-            heliosQshellD3CircuitU280StrictStatic.coyoteStaticCheckpoint
-            == heliosQshellD3CircuitU280Static.coyoteStaticCheckpoint;
-          assert
-            heliosQshellD3CircuitU280Static.coyoteStaticCheckpoint == {
-              api = "coyote-nix.u280-static-checkpoint/v1";
-              failClosed = true;
-              board = "u280";
-              architecture = "ultrascale_plus";
-              part = "xcu280-fsvh2892-2L-e";
-              toolVersion = "2023.2";
-              sourceStage = toString qshellU280StaticCheckpoint.stage;
-              inherit (qshellU280StaticCheckpoint)
-                checkpointSha256
-                coyoteSourceId
-                fixedRouteNets
-                manifestId
-                ;
-              reportHashesFromManifest = true;
-              staticLock = {
-                level = "routing";
-                protectedScope = "outside:inst_shell";
-              };
-              applicationLink = {
-                reconfigurableCell = "inst_shell";
-                preservePartitionPins = true;
-                rejectProtectedStaticDrift = true;
-              };
-            };
-          assert contextReferences heliosQshellD3CircuitU280FinalContext heliosQshellD3CircuitU280Static;
-          assert contextReferences heliosQshellD3CircuitU280StaticContext qshellU280StaticCheckpoint.stage;
-          assert contextReferences heliosQshellD3CircuitU280StrictFinalContext
-            heliosQshellD3CircuitU280StrictStatic;
-          assert contextReferences heliosQshellD3CircuitU280StrictStaticContext
-            qshellU280StaticCheckpoint.stage;
-          assert lib.all
-            (
-              path:
-              !lib.hasInfix "-helios-d3-circuit-qshell-u280-integrated-static-synth-" path
-              && !lib.hasInfix "-helios-d3-circuit-qshell-u280-integrated-static-routed-" path
-            )
-            (
-              builtins.attrNames heliosQshellD3CircuitU280FinalContext
-              ++ builtins.attrNames heliosQshellD3CircuitU280StaticContext
-            );
-          assert lib.all
-            (
-              path:
-              !lib.hasInfix "-helios-d3-circuit-qshell-u280-integrated-strict-static-synth-" path
-              && !lib.hasInfix "-helios-d3-circuit-qshell-u280-integrated-strict-static-routed-" path
-            )
-            (
-              builtins.attrNames heliosQshellD3CircuitU280StrictFinalContext
-              ++ builtins.attrNames heliosQshellD3CircuitU280StrictStaticContext
-            );
           assert heliosQshellD9CircuitU280Integrated.pname == "helios-d9-circuit-qshell-u280-integrated";
           assert lib.hasInfix "-DEN_TIMING_CHECK:BOOL=OFF" heliosQshellD9CircuitU280IntegratedBuildPhase;
           assert lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0"
@@ -773,23 +695,6 @@
           assert
             heliosQshellHwPackages.helios-d9-circuit-qshell-u280-integrated-strict.drvPath
             == heliosQshellD9CircuitU280IntegratedStrict.drvPath;
-          assert
-            heliosQshellD9CircuitU280StrictStatic.coyoteStaticCheckpoint
-            == heliosQshellD3CircuitU280StrictStatic.coyoteStaticCheckpoint;
-          assert contextReferences heliosQshellD9CircuitU280StrictFinalContext
-            heliosQshellD9CircuitU280StrictStatic;
-          assert contextReferences heliosQshellD9CircuitU280StrictStaticContext
-            qshellU280StaticCheckpoint.stage;
-          assert lib.all
-            (
-              path:
-              !lib.hasInfix "-helios-d9-circuit-qshell-u280-integrated-strict-static-synth-" path
-              && !lib.hasInfix "-helios-d9-circuit-qshell-u280-integrated-strict-static-routed-" path
-            )
-            (
-              builtins.attrNames heliosQshellD9CircuitU280StrictFinalContext
-              ++ builtins.attrNames heliosQshellD9CircuitU280StrictStaticContext
-            );
           assert builtins.length heliosCircuitPackageMatrix == 4;
           assert lib.all (
             entry:
@@ -839,7 +744,7 @@
             jq -e 'all(.nodes[]; (.locked.type? // "") != "path")' ${./flake.lock} >/dev/null
             mkdir -p "$out"
             cat > "$out/contract" <<'EOF'
-            QShell QSH2 U280 imported static + resident service + Helios aggregate route -> full image
+            QShell QSH2 U280 source-built static + resident service + Helios aggregate route -> full image
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
             QShell QSH2 circuit d3/d9/d13/d15 -> U280 aggregate and V80 BUILD_APP packages
             EOF
@@ -900,14 +805,6 @@
             ''
               shell=${acceptedShell}
               static=${acceptedShellContract.staticPath}
-              test "$(jq -er '.compatibility.id' "$shell/metadata/shell.json")" = \
-                41ab941051934d9b7dcb1b149a3391e410201fab66778c126b13b9cae76e8b17
-              test "$(sha256sum "$shell/checkpoints/shell_routed_locked.dcp" | cut -d ' ' -f 1)" = \
-                073e7d5317c7f5ba6f4127fac9549c36df783d7fb8390b3170bd25d22919ecd6
-              test "$(sha256sum "$static/static_routed_locked_v80_gen5.dcp" | cut -d ' ' -f 1)" = \
-                1421219513a00c5c2117750c24a102e1c5b945a06ceca92798678d4e69ae4fa0
-              test "$(sha256sum "$static/static_synthed_v80_gen5.dcp" | cut -d ' ' -f 1)" = \
-                a377fdac0495092f4fedd08f70892c466b98fb72e9e4f0fbdc9eaee22b443f69
               grep -Fx 'set(ACLK_F 250)' "$shell/export.cmake" >/dev/null
               grep -Fx 'set(NCLK_F 250)' "$shell/export.cmake" >/dev/null
               grep -Fx 'set(UCLK_F 250)' "$shell/export.cmake" >/dev/null
