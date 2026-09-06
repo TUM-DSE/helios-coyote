@@ -149,17 +149,17 @@
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1788694125,
-        "narHash": "sha256-InMpMI2v5LgQ0pVJdc5rSo072vTlbtDTt/UTk2sOsyc=",
+        "lastModified": 1788706752,
+        "narHash": "sha256-C7pnb0H3cdH41rwiBAu3FdVu5AeUCJKKe+Bde9ABLSU=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "bd251b86eb5bd9b8859aa72b17f523da7c853c8c",
+        "rev": "694a0e6f5fddc062a75fb1947b7eab9c6acccf08",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "bd251b86eb5bd9b8859aa72b17f523da7c853c8c",
+        "rev": "694a0e6f5fddc062a75fb1947b7eab9c6acccf08",
         "type": "github"
       }
     },
@@ -1565,17 +1565,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1788702284,
-        "narHash": "sha256-efebg6Y7pZh6MFbSOZSNeXwI9n66LuMl6vDNRRTgRGM=",
+        "lastModified": 1788709135,
+        "narHash": "sha256-U4p2ku5mkaZTC5KalsCvXP4lCm+kanP8ILec9SHQ/kA=",
         "ref": "helios-v80-static-preflight",
-        "rev": "ca7d7ff431c0ddc3927ce1f8b18e029fa4890839",
-        "revCount": 139,
+        "rev": "b37d95fe43e21f1fd17cf756fcd911c376706cd9",
+        "revCount": 140,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
         "ref": "helios-v80-static-preflight",
-        "rev": "ca7d7ff431c0ddc3927ce1f8b18e029fa4890839",
+        "rev": "b37d95fe43e21f1fd17cf756fcd911c376706cd9",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
