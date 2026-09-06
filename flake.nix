@@ -12,12 +12,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     deployment-coyote = {
-      url = "git+ssh://git@github.com/taugoust/Coyote.git?ref=linux-7-driver-compat&rev=0e4e5ae66f42f53436d9b31f56d0704ccab9dbfb";
+      url = "git+ssh://git@github.com/taugoust/Coyote.git?ref=deployment-software-integration&rev=59a453f148867bf4952f5a270f93753792ba5e9f";
       flake = false;
     };
     deployment-coyote-nix = {
-      url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git?ref=multifunction-endpoint-reset&rev=61e60fd8517c52dfcbcba1a01d34b73101eeb234";
+      url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git?ref=deployment-software-integration&rev=d18bea31deb7a19148e6084b1878ff3e6c4240f5";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.coyote.follows = "deployment-coyote";
+      inputs.flake-utils.follows = "flake-utils";
     };
     qshell = {
       url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-expanded-app-region&rev=fdb099f2d698535f185e90bff98e7d7987f5d969";
@@ -231,10 +233,13 @@
             gnumake
             pkg-config
             patchelf
+            python3
           ];
           buildInputs = with pkgs; [ boost ];
 
-          COYOTE_ROOT = coyoteRoot;
+          # Host/driver lifetime and namespace fixes are independent of the
+          # frozen Coyote source used to build FPGA images.
+          COYOTE_ROOT = deploymentCoyoteRoot;
           QSHELL_ROOT = qshell;
           cmakeFlags = [
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
@@ -257,13 +262,16 @@
             # users from opening the same vFPGA lock. Make stale mutexes owned by
             # this user shareable, and create future ones with group/other write
             # permission.
-            for sem in /dev/shm/sem.mutex_dev_* /dev/shm/sem.reconfig_mtx; do
-              [ -e "\$sem" ] || continue
-              if [ -O "\$sem" ]; then
-                chmod a+rw "\$sem" 2>/dev/null || true
-              fi
-            done
-            umask 000
+            # Explicit namespaces must never touch another family's IPC objects.
+            if [ "\''${COYOTE_DEVICE_PREFIX-coyote_fpga}" = coyote_fpga ]; then
+              for sem in /dev/shm/sem.mutex_dev_* /dev/shm/sem.reconfig_mtx; do
+                [ -e "\$sem" ] || continue
+                if [ -O "\$sem" ]; then
+                  chmod a+rw "\$sem" 2>/dev/null || true
+                fi
+              done
+              umask 000
+            fi
             exec $out/libexec/helios-host "\$@"
             EOF
             chmod +x $out/bin/helios-host
@@ -1744,12 +1752,22 @@
             '';
 
         coyoteDriverPackages = lib.optionalAttrs isX86_64 (
-          deploymentCoyoteNix.lib.mkCoyoteDriverPackages {
-            pkgs = driverPkgs;
-            inherit driverKernels;
-            coyoteRoot = deploymentCoyoteRoot;
-            inherit (doctor) targetPlatforms;
-          }
+          let
+            arguments = {
+              pkgs = driverPkgs;
+              inherit driverKernels;
+              coyoteRoot = deploymentCoyoteRoot;
+              inherit (doctor) targetPlatforms;
+            };
+          in
+          deploymentCoyoteNix.lib.mkCoyoteDriverPackages arguments
+          // deploymentCoyoteNix.lib.mkCoyoteDriverPackages (
+            arguments
+            // {
+              variant = { targetPlatform, ... }: targetPlatform;
+              packageName = { targetPlatform, hostName }: "coyote-driver-${targetPlatform}-${hostName}-isolated";
+            }
+          )
         );
 
         xdbPackage = xdb.packages.${system}.default;
@@ -1886,7 +1904,7 @@
             doCheck = true;
             checkPhase = (old.checkPhase or "") + ''
               runHook preCheck
-              ctest --output-on-failure -R helios-protocol-test
+              ctest --output-on-failure -R 'helios-(protocol|transport|host-cli)-test'
               runHook postCheck
             '';
           });

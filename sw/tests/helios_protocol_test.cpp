@@ -99,6 +99,19 @@ int main() {
   } catch (const std::runtime_error &) {
   }
 
+  // Circuit d9 consumes nine five-byte rounds, not adapter maximum capacity.
+  helios::HeliosDecodeRequest circuit;
+  circuit.measurement_bytes.resize(45, 0);
+  circuit.measurement_bytes[0] = 0x10;
+  circuit.measurement_bytes[5] = 0x20;
+  const auto native_circuit = helios::encode_request(circuit);
+  const auto wire_circuit = helios::qshell::encode_request(header, circuit);
+  if (native_circuit.size() != 47 || wire_circuit.size() != 95 ||
+      native_circuit[2] != 0x10 || native_circuit[7] != 0x20 ||
+      wire_circuit[24] != 1 || wire_circuit[26] != 1) {
+    throw std::runtime_error("Circuit d9 geometry/legacy schema changed");
+  }
+
   std::cout << "helios_protocol_selftest: OK\n";
   return 0;
 }

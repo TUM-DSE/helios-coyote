@@ -15,10 +15,6 @@
 
 namespace {
 
-std::size_t round_up(std::size_t value, std::size_t multiple) {
-    return ((value + multiple - 1) / multiple) * multiple;
-}
-
 std::size_t helios_response_bytes_for_distance(int distance, const std::string& noise_model) {
     if (distance < 3 || (distance % 2) == 0) {
         throw std::runtime_error("distance must be an odd integer >= 3");
@@ -53,8 +49,9 @@ std::size_t helios_response_bytes_for_distance(int distance, const std::string& 
 
 } // namespace
 
-int main(int argc, char* argv[]) {
+int main(int argc, char* argv[]) try {
     namespace po = boost::program_options;
+    std::cout << std::unitbuf;
 
     std::string input_hex;
     std::string input_file;
@@ -74,7 +71,6 @@ int main(int argc, char* argv[]) {
     std::uint32_t expected_route_version = 1;
     std::uint32_t record_sequence = 0;
     std::uint32_t flags = helios::qshell::flag_end_of_round;
-    constexpr int COYOTE_HOST_STREAM_BEAT_BYTES = 64;
     int rx_window = 0;
 
     po::options_description opts("Helios host runner options");
@@ -91,13 +87,13 @@ int main(int argc, char* argv[]) {
         ("source-endpoint", po::value<std::uint32_t>(&source_endpoint_id)->default_value(0), "QShell source endpoint id")
         ("decoder-endpoint", po::value<std::uint32_t>(&decoder_endpoint_id)->default_value(0), "Expected correction producer endpoint id")
         ("route", po::value<std::uint32_t>(&route_capability_id)->default_value(0), "QShell route capability id")
-        ("route-version", po::value<std::uint32_t>(&expected_route_version)->default_value(1), "Expected active route version")
+        ("route-version", po::value<std::uint32_t>(&expected_route_version)->default_value(1), "Expected active route version; use 0 only for reset empty-route pass-through")
         ("sequence", po::value<std::uint32_t>(&record_sequence)->default_value(0), "QShell request sequence")
         ("flags", po::value<std::uint32_t>(&flags)->default_value(helios::qshell::flag_end_of_round), "QShell flags")
         ("timeout-ms", po::value<int>(&timeout_ms)->default_value(1000), "Roundtrip timeout in milliseconds")
         ("distance,d", po::value<int>(&distance)->default_value(3), "Helios code distance; used to size the receive window")
         ("noise-model", po::value<std::string>(&noise_model)->default_value("phenom"), "Hardware noise model: phenom or circuit; used to size the receive window")
-        ("rx-window", po::value<int>(&rx_window)->default_value(0), "Receive DMA window in bytes; 0 chooses a distance/noise-model-derived 64-byte-aligned window")
+        ("rx-window", po::value<int>(&rx_window)->default_value(0), "Receive descriptor bytes; 0 chooses the exact distance/noise-model response length, not rounded allocation capacity")
         ("verbose,v", po::bool_switch(&verbose), "Enable verbose logging");
 
     po::variables_map vm;
@@ -111,9 +107,6 @@ int main(int argc, char* argv[]) {
 
     include_start = !vm["no-start"].as<bool>();
 
-    if (qshell_record && noise_model != "phenom") {
-        throw std::runtime_error("QShell-integrated Helios currently supports phenomenological noise only");
-    }
     if (flags > 0xffffu) {
         throw std::runtime_error("QShell flags must fit in 16 bits");
     }
@@ -122,11 +115,11 @@ int main(int argc, char* argv[]) {
     const auto expected_response_bytes = native_response_bytes +
         (qshell_record ? helios::qshell::record_header_bytes : 0);
     if (rx_window == 0) {
-        rx_window = static_cast<int>(round_up(expected_response_bytes, COYOTE_HOST_STREAM_BEAT_BYTES));
+        rx_window = static_cast<int>(expected_response_bytes);
     } else if (rx_window < 0) {
         throw std::runtime_error("rx-window must be non-negative");
-    } else if (static_cast<std::size_t>(rx_window) < expected_response_bytes) {
-        throw std::runtime_error("rx-window is smaller than the expected response for the selected distance");
+    } else if (static_cast<std::size_t>(rx_window) != expected_response_bytes) {
+        throw std::runtime_error("rx-window must equal the exact response length; allocation padding is not DMA payload");
     }
 
     std::vector<uint8_t> measurement_bytes;
@@ -174,11 +167,22 @@ int main(int argc, char* argv[]) {
         tx,
         static_cast<std::size_t>(rx_window),
         std::chrono::milliseconds(timeout_ms),
-        !qshell_record);
+        false);
 
     if (verbose) {
         std::cout << "RX bytes: " << rx.size() << "\n";
         std::cout << "RX[0:64]: " << helios::to_hex_string(rx, 64) << "\n";
+    }
+
+    // Preserve complete raw evidence even if protocol/identity parsing fails.
+    if (!output_file.empty()) {
+        std::ofstream ofs(output_file, std::ios::binary);
+        if (!ofs) throw std::runtime_error("Failed to open output file: " + output_file);
+        ofs.write(reinterpret_cast<const char*>(rx.data()), static_cast<std::streamsize>(rx.size()));
+        if (!ofs) throw std::runtime_error("Failed to write output file: " + output_file);
+    }
+    if (rx.size() != expected_response_bytes) {
+        throw std::runtime_error("Incomplete response: raw capture length differs from expected record geometry");
     }
 
     helios::HeliosDecodeResponse rsp;
@@ -205,11 +209,12 @@ int main(int argc, char* argv[]) {
               << " cycle_count=" << rsp.cycle_count
               << " correction_bytes=" << rsp.correction_bytes.size() << "\n";
 
-    if (!output_file.empty()) {
-        std::ofstream ofs(output_file, std::ios::binary);
-        if (!ofs) throw std::runtime_error("Failed to open output file: " + output_file);
-        ofs.write(reinterpret_cast<const char*>(rx.data()), static_cast<std::streamsize>(rx.size()));
+    if (rsp.correction_bytes.size() != native_response_bytes - 3) {
+        throw std::runtime_error("Incomplete correction: parsed length differs from selected geometry");
     }
 
     return 0;
+} catch (const std::exception& error) {
+    std::cerr << "Helios request failed: " << error.what() << std::endl;
+    return 1;
 }

@@ -67,3 +67,17 @@ add_executable(helios-protocol-test ${CMAKE_SOURCE_DIR}/tests/helios_protocol_te
 target_link_libraries(helios-protocol-test PRIVATE helios_protocol)
 add_test(NAME helios-protocol-test COMMAND helios-protocol-test)
 
+# Compile the production transport against a mock device boundary, not a second
+# implementation of descriptor construction or timeout handling.
+add_library(helios-transport-mock STATIC ${TARGET_DIR}/helios_transport_coyote.cpp)
+target_include_directories(helios-transport-mock PUBLIC
+    ${CMAKE_SOURCE_DIR}/tests/mock ${INCLUDE_DIR})
+add_executable(helios-transport-test ${CMAKE_SOURCE_DIR}/tests/helios_transport_test.cpp)
+target_link_libraries(helios-transport-test PRIVATE helios-transport-mock)
+add_test(NAME helios-transport-test COMMAND helios-transport-test)
+add_executable(helios-host-mock ${TARGET_DIR}/main.cpp)
+target_link_libraries(helios-host-mock PRIVATE helios_protocol helios-transport-mock Boost::program_options)
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME helios-host-cli-test COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_SOURCE_DIR}/tests/host_cli_test.py $<TARGET_FILE:helios-host-mock>)
+
