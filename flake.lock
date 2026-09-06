@@ -1565,17 +1565,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1788694378,
-        "narHash": "sha256-YWlmsCMaJ4DVtQ2oagyFHt28a+hYO8jco1IV9uxnXxs=",
+        "lastModified": 1788702284,
+        "narHash": "sha256-efebg6Y7pZh6MFbSOZSNeXwI9n66LuMl6vDNRRTgRGM=",
         "ref": "helios-v80-static-preflight",
-        "rev": "7031ed8b9348c9539d8e41667f79d93fe74d10ee",
-        "revCount": 138,
+        "rev": "ca7d7ff431c0ddc3927ce1f8b18e029fa4890839",
+        "revCount": 139,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
         "ref": "helios-v80-static-preflight",
-        "rev": "7031ed8b9348c9539d8e41667f79d93fe74d10ee",
+        "rev": "ca7d7ff431c0ddc3927ce1f8b18e029fa4890839",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
