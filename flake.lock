@@ -64,17 +64,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1788683827,
-        "narHash": "sha256-Mj0xsfz1APhnN3PhyiaAoClhmvjQ8yjVreUgeckqdZc=",
+        "lastModified": 1788689204,
+        "narHash": "sha256-ZqoeLAphCIwEqYoqAkoyLzOkawMiNX3Nn2ww8U6wjjg=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "8003a7b8dc4d329ea478d0fffc6f4b30958750f8",
+        "rev": "cab3cbb0ef2a97d5ad854e514771f4180fd7c193",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
-        "ref": "master",
         "repo": "coyote-nix",
+        "rev": "cab3cbb0ef2a97d5ad854e514771f4180fd7c193",
         "type": "github"
       }
     },
@@ -149,17 +149,17 @@
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1788683708,
-        "narHash": "sha256-tC/I4nOPs0tRXzollNnd2qv/yfP5XZSyJREOlM+oWc0=",
+        "lastModified": 1788689840,
+        "narHash": "sha256-l9Mfgr1hLvxj7+SyeOSooVbrI8wb5pgs4XpGDtGsaC8=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "1739feb6830394c714101616da1687cbee11e4dd",
+        "rev": "4ecdbfafb125c7c47ff1e765ed398b1cc9da62e1",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
-        "ref": "develop",
         "repo": "Coyote",
+        "rev": "4ecdbfafb125c7c47ff1e765ed398b1cc9da62e1",
         "type": "github"
       }
     },
@@ -1566,16 +1566,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1788685096,
-        "narHash": "sha256-JBTlaL/GXtbYbm3n5DbJZUP2+RnR36wd7qxpMO61u8w=",
-        "ref": "master",
-        "rev": "568d03361495b0d78992e0bc080eb26e8a5e3040",
-        "revCount": 173,
+        "lastModified": 1788690142,
+        "narHash": "sha256-BohRWMHlLaVHC6AtgWfMDmCh7lgqECwN+HhtEtQgb3M=",
+        "ref": "u280-clock-build-recovery",
+        "rev": "4af5f090a6f319fa24188261c1ad5bebf464d784",
+        "revCount": 115,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "master",
+        "ref": "u280-clock-build-recovery",
+        "rev": "4af5f090a6f319fa24188261c1ad5bebf464d784",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }

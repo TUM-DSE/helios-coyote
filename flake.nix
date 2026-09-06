@@ -14,7 +14,7 @@
     deployment-coyote.follows = "coyote";
     deployment-coyote-nix.follows = "coyote-nix";
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=master";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-clock-build-recovery&rev=4af5f090a6f319fa24188261c1ad5bebf464d784";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
@@ -566,6 +566,21 @@
         ];
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
+          helios-d9-circuit-qshell-u280-app-nonstrict = qshellLib.mkQshellAppPackage {
+            pname = "helios-d9-circuit-qshell-u280-app-nonstrict";
+            board = "u280";
+            hwSource = mkHeliosQshellHwSource 9 "circuit";
+            shellPackage = qshell.packages.${system}.qshell-u280-shell-nonstrict;
+            requiresVitisHls = false;
+            cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" "-DEN_TIMING_CHECK:BOOL=OFF" ];
+            implementation.enforceTiming = false;
+            provenance = {
+              application = "helios";
+              noiseModel = "circuit";
+              codeDistance = 9;
+              qshellRecordAbi = 2;
+            };
+          };
           helios-d3-phenom-qshell-u280-integrated = heliosQshellD3U280Integrated;
           helios-d9-phenom-qshell-u280-integrated = heliosQshellD9U280Integrated;
           helios-d13-phenom-qshell-u280-integrated = heliosQshellD13U280Integrated;
