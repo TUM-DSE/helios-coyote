@@ -14,7 +14,7 @@
     deployment-coyote.follows = "coyote";
     deployment-coyote-nix.follows = "coyote-nix";
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=u280-clock-build-recovery&rev=4af5f090a6f319fa24188261c1ad5bebf464d784";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=helios-u280-report-preflight&rev=250b38fcd31810cfb3bff19f57c6b2ea5a8b489d";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
