@@ -16,7 +16,7 @@
       flake = false;
     };
     deployment-coyote-nix = {
-      url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git?ref=deployment-software-integration&rev=d18bea31deb7a19148e6084b1878ff3e6c4240f5";
+      url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git?ref=deployment-software-integration&rev=41b1635fb82271384547c92f3ba5227a66c5e664";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.coyote.follows = "deployment-coyote";
       inputs.flake-utils.follows = "flake-utils";
