@@ -14,7 +14,7 @@
     deployment-coyote.follows = "coyote";
     deployment-coyote-nix.follows = "coyote-nix";
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=v80-image-report-recovery&rev=251a5c15daac956801f8e0e9d83e15dd60b212e3";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=helios-v80-static-preflight&rev=7031ed8b9348c9539d8e41667f79d93fe74d10ee";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";

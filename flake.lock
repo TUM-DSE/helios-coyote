@@ -64,17 +64,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1788683827,
-        "narHash": "sha256-Mj0xsfz1APhnN3PhyiaAoClhmvjQ8yjVreUgeckqdZc=",
+        "lastModified": 1788693925,
+        "narHash": "sha256-AxIdNES/a0PVygjbw0J4zzxEAH4C2vs0zactQNK0NTg=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "8003a7b8dc4d329ea478d0fffc6f4b30958750f8",
+        "rev": "6deb2ab9e074b26b8815bce8dae32e90c3bfbc67",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "8003a7b8dc4d329ea478d0fffc6f4b30958750f8",
+        "rev": "6deb2ab9e074b26b8815bce8dae32e90c3bfbc67",
         "type": "github"
       }
     },
@@ -149,17 +149,17 @@
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1788689202,
-        "narHash": "sha256-8NjGrbOTllZEaHVoaAiQzxzNEdDMi/cGJaV+8LgvrZo=",
+        "lastModified": 1788694125,
+        "narHash": "sha256-InMpMI2v5LgQ0pVJdc5rSo072vTlbtDTt/UTk2sOsyc=",
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "5326e9d025204ad19b1db94ff1d897fa8be59687",
+        "rev": "bd251b86eb5bd9b8859aa72b17f523da7c853c8c",
         "type": "github"
       },
       "original": {
         "owner": "taugoust",
         "repo": "Coyote",
-        "rev": "5326e9d025204ad19b1db94ff1d897fa8be59687",
+        "rev": "bd251b86eb5bd9b8859aa72b17f523da7c853c8c",
         "type": "github"
       }
     },
@@ -1565,17 +1565,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1788689618,
-        "narHash": "sha256-wuwLzW5rs1naHE+Knhbmhg1VZiqshQqR0oAUE3txDwY=",
-        "ref": "v80-image-report-recovery",
-        "rev": "251a5c15daac956801f8e0e9d83e15dd60b212e3",
-        "revCount": 137,
+        "lastModified": 1788694378,
+        "narHash": "sha256-YWlmsCMaJ4DVtQ2oagyFHt28a+hYO8jco1IV9uxnXxs=",
+        "ref": "helios-v80-static-preflight",
+        "rev": "7031ed8b9348c9539d8e41667f79d93fe74d10ee",
+        "revCount": 138,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "v80-image-report-recovery",
-        "rev": "251a5c15daac956801f8e0e9d83e15dd60b212e3",
+        "ref": "helios-v80-static-preflight",
+        "rev": "7031ed8b9348c9539d8e41667f79d93fe74d10ee",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
