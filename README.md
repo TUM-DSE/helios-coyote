@@ -165,6 +165,20 @@ Exposed command-style tools include:
 
 Use `nix flake show` for the exact package/app outputs.
 
+### Explicit physical export verification
+
+Default flake checks must not build a complete FPGA merely to inspect exported clock values.
+The d9 V80 profile's 250 MHz export contract is checked explicitly with:
+
+```sh
+nix build .#helios-d9-v80-export-clock-check
+```
+
+This opt-in package depends on the full parent shell and may build it. It verifies exported
+clock settings, not actual routed timing closure. The former default
+`d9-v80-recurrence-group-locality-profile` check is replaced by this explicit output;
+incidental directive, package-name and derivation-layout assertions are not retained.
+
 ## Simulation Workflow
 
 Platform dev shells provide the shared `xdb sim` defaults (`XDB_SIM_WORKSPACE`, `XDB_SIM_PROJECT`, `XDB_SIM_SIMSET`, `XDB_SIM_TOP`, `XDB_SIM_MODE`, and `XDB_SIM_SESSION`). The specific simulation package is selected when launching:

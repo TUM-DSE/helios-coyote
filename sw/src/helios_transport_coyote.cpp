@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <thread>
@@ -40,6 +41,12 @@ std::vector<uint8_t> HeliosCoyoteTransport::roundtrip(
     std::chrono::milliseconds timeout,
     bool trim_trailing_zeros) {
 
+    if (failed_epoch_) {
+        throw std::runtime_error("Transport epoch failed; no retry or CTID reuse until operator establishes a fresh hardware/DMA epoch");
+    }
+    if (trim_trailing_zeros) {
+        throw std::runtime_error("Trailing zero correction bytes are payload and must not be trimmed");
+    }
     if (tx_bytes.empty()) {
         throw std::runtime_error("TX payload must not be empty");
     }
@@ -60,30 +67,41 @@ std::vector<uint8_t> HeliosCoyoteTransport::roundtrip(
     ensure_capacity(alloc_len);
 
     std::memset(src_mem_, 0, tx_bytes.size());
-    std::memset(dst_mem_, 0, rx_window_bytes);
+    std::memset(dst_mem_, 0xa5, rx_window_bytes);
     std::memcpy(src_mem_, tx_bytes.data(), tx_bytes.size());
 
     coyote::localSg src_sg = {.addr = src_mem_, .len = static_cast<uint32_t>(tx_bytes.size()), .stream = 1};
     coyote::localSg dst_sg = {.addr = dst_mem_, .len = static_cast<uint32_t>(rx_window_bytes), .stream = 1};
 
     thread_.clearCompleted();
+    // A failed invocation/completion does not prove queued hardware DMA drained.
+    failed_epoch_ = true;
     thread_.invoke(coyote::CoyoteOper::LOCAL_TRANSFER, src_sg, dst_sg);
 
+    const auto report = [&]() {
+        std::cerr << "completion_read=" << thread_.checkCompleted(coyote::CoyoteOper::LOCAL_READ)
+                  << " completion_write=" << thread_.checkCompleted(coyote::CoyoteOper::LOCAL_WRITE)
+                  << " completion_transfer=" << thread_.checkCompleted(coyote::CoyoteOper::LOCAL_TRANSFER)
+                  << " tx_descriptor_bytes=" << tx_bytes.size()
+                  << " rx_descriptor_bytes=" << rx_window_bytes << " rx_sentinel=0xa5 RX_RAW_HEX=";
+        const char* hex = "0123456789abcdef";
+        for (std::size_t i = 0; i < rx_window_bytes; ++i) {
+            std::cerr << hex[dst_mem_[i] >> 4] << hex[dst_mem_[i] & 15];
+        }
+        std::cerr << std::endl;
+    };
     const auto t0 = std::chrono::steady_clock::now();
     while (thread_.checkCompleted(coyote::CoyoteOper::LOCAL_TRANSFER) != 1) {
         if (std::chrono::steady_clock::now() - t0 > timeout) {
-            throw std::runtime_error("Timed out waiting for LOCAL_TRANSFER completion");
+            report();
+            throw std::runtime_error("Timed out waiting for LOCAL_TRANSFER completion; stop requests and establish a fresh hardware/DMA epoch before context reuse. Software unpin/queue-work drain is not hardware DMA cancellation");
         }
         std::this_thread::sleep_for(std::chrono::microseconds(50));
     }
 
+    report();
+    failed_epoch_ = false;
     std::vector<uint8_t> rx(dst_mem_, dst_mem_ + rx_window_bytes);
-
-    if (trim_trailing_zeros) {
-        while (!rx.empty() && rx.back() == 0) {
-            rx.pop_back();
-        }
-    }
 
     return rx;
 }

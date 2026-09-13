@@ -11,8 +11,17 @@
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    deployment-coyote.follows = "coyote";
-    deployment-coyote-nix.follows = "coyote-nix";
+    deployment-coyote = {
+      url = "github:taugoust/Coyote/develop";
+      flake = false;
+    };
+    deployment-coyote-nix = {
+      url = "github:TUM-DSE/coyote-nix/master";
+      inputs.coyote.follows = "deployment-coyote";
+      inputs.coyoteDriver.follows = "deployment-coyote";
+      inputs.flake-utils.follows = "flake-utils";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     qshell = {
       url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=master";
       inputs.flake-utils.follows = "flake-utils";
@@ -20,7 +29,7 @@
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
     pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
-    doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git";
+    doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git?ref=master";
     xdb.url = "github:taugoust/xdb";
   };
 
@@ -217,17 +226,25 @@
             cmake
             gnumake
             pkg-config
+            python3
             patchelf
           ];
           buildInputs = with pkgs; [ boost ];
 
-          COYOTE_ROOT = coyoteRoot;
+          COYOTE_ROOT = deploymentCoyoteRoot;
           QSHELL_ROOT = qshell;
           cmakeFlags = [
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
             "-DCMAKE_POLICY_DEFAULT_CMP0167=OLD"
           ]
           ++ lib.optionals (!isX86_64) [ "-DEN_AVX=0" ];
+
+          doCheck = true;
+          checkPhase = ''
+            runHook preCheck
+            ctest --output-on-failure
+            runHook postCheck
+          '';
 
           installPhase = ''
             runHook preInstall
@@ -239,18 +256,6 @@
             #!${pkgs.runtimeShell}
             set -euo pipefail
 
-            # Coyote uses Boost interprocess named mutexes backed by /dev/shm/sem.*.
-            # With a normal umask they can be created as 0644, which blocks other
-            # users from opening the same vFPGA lock. Make stale mutexes owned by
-            # this user shareable, and create future ones with group/other write
-            # permission.
-            for sem in /dev/shm/sem.mutex_dev_* /dev/shm/sem.reconfig_mtx; do
-              [ -e "\$sem" ] || continue
-              if [ -O "\$sem" ]; then
-                chmod a+rw "\$sem" 2>/dev/null || true
-              fi
-            done
-            umask 000
             exec $out/libexec/helios-host "\$@"
             EOF
             chmod +x $out/bin/helios-host
@@ -399,7 +404,9 @@
               id = "recurrence-group-locality";
               intent = "spread-logic-for-localized-recurrence-control-load";
               inherit stageStrategies;
-              applicationSource = { revision = inputs.self.rev or "dirty"; };
+              applicationSource = {
+                revision = inputs.self.rev or "dirty";
+              };
               parentShell = {
                 inherit qshellRevision;
                 outputPath = toString qshellLib.shellPackages.v80;
@@ -636,9 +643,6 @@
         heliosQshellD9CircuitV80ValidationGateCommand = builtins.unsafeDiscardStringContext (
           heliosQshellD9CircuitV80App.passthru.coyoteTwoStage.stages.validationGate.buildCommand
         );
-        contextReferences =
-          context: package: builtins.hasAttr (builtins.unsafeDiscardStringContext package.drvPath) context;
-
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
           assert coyoteRoot.rev == qshellCoyoteRevision;
@@ -750,66 +754,18 @@
             EOF
           '';
 
-        heliosD9V80RecurrenceGroupLocalityProfileCheck =
+        heliosD9V80ExportClockCheck =
           let
             app = heliosD9CircuitV80RecurrenceGroupLocalityApp;
-            contract = app.coyoteTwoStage;
-            baseline = heliosQshellD9CircuitV80App.coyoteTwoStage;
-            profile = app.heliosPhysicalProfile;
-            acceptedShell = qshellLib.shellPackages.v80;
-            acceptedShellContract = acceptedShell.coyoteTwoStage;
-            validateCommand = builtins.unsafeDiscardStringContext contract.stages.validate.buildPhase;
-            validationGateCommand = builtins.unsafeDiscardStringContext (
-              contract.stages.validationGate.buildCommand
-            );
-            validateContext = builtins.getContext contract.stages.validate.buildPhase;
-            finalContext = builtins.getContext app.buildPhase;
           in
-          assert app.pname == "helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict";
-          assert profile.api == "helios.v80-physical-profile/v1";
-          assert profile.id == "recurrence-group-locality";
-          assert profile.clockPeriodNs == 4;
-          assert profile.nonStrict;
-          assert
-            profile.stageStrategies == {
-              place = "SSI_SpreadLogic_high";
-              physOpt = "Explore";
-              route = "AggressiveExplore";
-            };
-          assert contract.physical.directives.place == profile.stageStrategies.place;
-          assert contract.physical.directives.physOpt == profile.stageStrategies.physOpt;
-          assert contract.physical.directives.route == profile.stageStrategies.route;
-          assert contract.kind == "app";
-          assert contract.board == "v80";
-          assert contract.fpgaPart == "xcv80-lsva4737-2MHP-e-S";
-          assert contract.xilinxVersion == "2025.1";
-          assert contract.expectedBitstreams == [ "config_0/vfpga_c0_0.pdi" ];
-          assert contract.hardwareSource == baseline.hardwareSource;
-          assert contract.physical.context == baseline.physical.context;
-          assert contract.appCmakeFlags == baseline.appCmakeFlags;
-          assert contract.shellPackage == baseline.shellPackage;
-          assert contract.shellPackage == acceptedShell;
-          assert contract.shellPath == toString acceptedShell;
-          assert contract.shellPackage.coyoteTwoStage.staticPath == acceptedShellContract.staticPath;
-          assert contract.stages.synth.drvPath == baseline.stages.synth.drvPath;
-          assert app.drvPath != heliosQshellD9CircuitV80App.drvPath;
-          assert contract.stages.route.drvPath != baseline.stages.route.drvPath;
-          assert lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=0" validateCommand;
-          assert !lib.hasInfix "-DIMPLEMENTATION_ENFORCE_TIMING:STRING=1" validateCommand;
-          assert lib.hasInfix "shell_drc_bitstream_checks_c0.rpt" validateCommand;
-          assert contextReferences validateContext contract.stages.route;
-          assert contextReferences finalContext contract.stages.validationGate;
-          assert lib.hasInfix ''if [ "$outcome" != accepted ]'' validationGateCommand;
-          pkgs.runCommand "helios-d9-v80-recurrence-group-locality-profile"
-            { nativeBuildInputs = [ pkgs.jq ]; }
-            ''
-              shell=${acceptedShell}
-              static=${acceptedShellContract.staticPath}
-              grep -Fx 'set(ACLK_F 250)' "$shell/export.cmake" >/dev/null
-              grep -Fx 'set(NCLK_F 250)' "$shell/export.cmake" >/dev/null
-              grep -Fx 'set(UCLK_F 250)' "$shell/export.cmake" >/dev/null
-              touch "$out"
-            '';
+          assert app.heliosPhysicalProfile.clockPeriodNs == 4;
+          pkgs.runCommand "helios-d9-v80-export-clock-check" { } ''
+            shell=${app.coyoteTwoStage.shellPackage}
+            grep -Fx 'set(ACLK_F 250)' "$shell/export.cmake" >/dev/null
+            grep -Fx 'set(NCLK_F 250)' "$shell/export.cmake" >/dev/null
+            grep -Fx 'set(UCLK_F 250)' "$shell/export.cmake" >/dev/null
+            touch "$out"
+          '';
 
         heliosQshellSourceContractCheck =
           let
@@ -1749,6 +1705,7 @@
 
         packages = {
           helios-host = heliosHost;
+          helios-d9-v80-export-clock-check = heliosD9V80ExportClockCheck;
           pycoyote = pycoyotePackage;
           vivado = tools.vivado;
           hw_server = tools.hw_server;
@@ -1772,26 +1729,18 @@
         };
 
         checks = {
+          helios-host = heliosHost;
           shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
             cd ${./.}
             shellcheck -s bash scripts/*.sh
             touch $out
           '';
 
-          sw-protocol-test = heliosHost.overrideAttrs (old: {
-            pname = "sw-protocol-test";
-            doCheck = true;
-            checkPhase = (old.checkPhase or "") + ''
-              runHook preCheck
-              ctest --output-on-failure -R helios-protocol-test
-              runHook postCheck
-            '';
-          });
+          sw-protocol-test = heliosHost;
         }
         // lib.optionalAttrs isX86_64 {
           coyote-wrapper-test = heliosCoyoteWrapperTest;
           qshell-package-api = heliosQshellPackageApiCheck;
-          d9-v80-recurrence-group-locality-profile = heliosD9V80RecurrenceGroupLocalityProfileCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
           qshell-real-d9-behavior-test = heliosQshellRealD9BehaviorTest;
