@@ -10,11 +10,11 @@ with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
     fixture = root / "response.bin"
     capture = root / "capture.bin"
-    # Legacy native correction schema, reset pass-through identity, complete d9 geometry.
+    # QSH2 correction record, reset pass-through identity, corrected d9 geometry.
     header = struct.pack("<IBBHHH9I", 0x32485351, 2, 2, 1, 48, 0,
-                         210, 0, 0, 0x10002, 0, 0, 0, 0, 0)
+                         228, 0, 0, 0x10002, 0, 0, 0, 0, 0)
     assert len(header) == 48
-    wire = header + bytes([1, 0, 15]) + bytes(207)
+    wire = header + bytes([1, 0, 15]) + bytes(225)
     fixture.write_bytes(wire)
     env = dict(os.environ, MOCK_RX_FILE=str(fixture))
     args = [sys.argv[1], "--qshell", "--distance", "9", "--noise-model", "circuit",
@@ -27,8 +27,8 @@ with tempfile.TemporaryDirectory() as directory:
     result = run()
     assert capture.read_bytes() == wire
     assert "TX bytes: 95" in result.stdout
-    assert "rx_descriptor_bytes=258" in result.stderr
-    assert "correction_bytes=207" in result.stdout
+    assert "rx_descriptor_bytes=276" in result.stderr
+    assert "correction_bytes=225" in result.stdout
     # A buffered write can fail only on close; it must not report capture success.
     output_index = args.index("--output-file") + 1
     args[output_index] = "/dev/full"
@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert "Failed to write output file: /dev/full" in result.stderr
     args[output_index] = str(capture)
     run(["--rx-window", "320"], good=False)
-    run(["--rx-window", "258"])
+    run(["--rx-window", "276"])
     # Route zero is not universal: nonzero expected identity must reject it.
     run(["--route-version", "1"], good=False)
     broken = bytearray(wire)
@@ -56,10 +56,13 @@ with tempfile.TemporaryDirectory() as directory:
     # Preserve standalone and distance/model selection, including zero tails.
     for distance, model, measurement_bytes, native_bytes in [
         (3, "circuit", 3, 9), (3, "phenom", 3, 9),
-        (9, "circuit", 45, 210),
+        (5, "circuit", 10, 38), (5, "phenom", 10, 28),
+        (9, "circuit", 45, 228),
+        (13, "circuit", 143, 731), (15, "circuit", 210, 1143),
     ]:
-        for qshell in (False, True):
-            native = bytes([1, 0, 15]) + bytes(native_bytes - 3)
+        for qshell in ((False,) if native_bytes + 48 > 1024 else (False, True)):
+            native_payload_bytes = native_bytes - 3
+            native = bytes([1, 0, 15]) + bytes(native_payload_bytes)
             wire = native
             if qshell:
                 wire = struct.pack("<IBBHHH9I", 0x32485351, 2, 2, 1, 48, 0,
@@ -70,4 +73,20 @@ with tempfile.TemporaryDirectory() as directory:
                     "--output-file", str(capture)] + (["--qshell"] if qshell else [])
             run()
             assert capture.read_bytes() == wire
+# d15 circuit exceeds the QSH2 per-record payload capacity and must reject
+# before posting a receive descriptor.
+args = [sys.argv[1], "--qshell", "--distance", "15", "--noise-model", "circuit",
+        "--input-hex", "00" * 210]
+result = subprocess.run(args, env=env, capture_output=True, text=True)
+assert result.returncode != 0
+assert "exceeds QSH2 record payload capacity" in result.stderr
+
+# Reject unrepresentable receive windows before transport construction.
+result = subprocess.run(
+    [sys.argv[1], "--distance", "65535", "--noise-model", "circuit", "--input-hex", "00"],
+    env=env, capture_output=True, text=True,
+)
+assert result.returncode != 0
+assert "exceeds the receive window range" in result.stderr
+
 print("production host CLI exact geometry, schemas, route identity and raw diagnostics PASS")

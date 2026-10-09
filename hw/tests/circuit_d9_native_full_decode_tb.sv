@@ -11,7 +11,7 @@ module circuit_d9_native_full_decode_tb;
     localparam int UD_ERROR_COUNT_PER_ROUND = GRID_WIDTH_X * GRID_WIDTH_Z;
     localparam int DIAG_NS_ERROR_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND - GRID_WIDTH_Z;
     localparam int DIAG_EW_ERROR_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND - (GRID_WIDTH_Z + 1);
-    localparam int DIAG_HOOK_ERROR_COUNT_PER_ROUND = GRID_WIDTH_U - 1;
+    localparam int DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_X - 2) * (GRID_WIDTH_Z - 1);
     localparam int CORRECTION_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND +
         EW_ERROR_COUNT_PER_ROUND + UD_ERROR_COUNT_PER_ROUND +
         DIAG_NS_ERROR_COUNT_PER_ROUND + DIAG_EW_ERROR_COUNT_PER_ROUND +
@@ -189,8 +189,8 @@ module circuit_d9_native_full_decode_tb;
     endtask
 
     initial begin
-        if (BYTES_PER_ROUND != 5 || CORRECTION_BYTES != 23 ||
-            INPUT_BYTES != 47 || OUTPUT_BYTES != 210)
+        if (BYTES_PER_ROUND != 5 || CORRECTION_BYTES != 25 ||
+            INPUT_BYTES != 47 || OUTPUT_BYTES != 228)
             $fatal(1, "native d9 public payload geometry changed: in=%0d out=%0d corr_bytes=%0d",
                    INPUT_BYTES, OUTPUT_BYTES, CORRECTION_BYTES);
 

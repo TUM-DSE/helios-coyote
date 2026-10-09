@@ -34,7 +34,7 @@ endinterface
 
 // Deterministic native-Helios stub. A six-byte request receives the historical
 // eight-byte d3 fixture. A 145-byte request receives a 70-byte, two-beat sparse
-// response. A 156-byte request receives the maximum 653-byte circuit-level d13
+// response. A 156-byte request receives the maximum 731-byte circuit-level d13
 // response so the circuit package's complete response envelope is exercised.
 module helios_coyote_wrapper #(
     parameter int GRID_WIDTH_X = 4,
@@ -98,7 +98,7 @@ module helios_coyote_wrapper #(
                 end
             end else if (axis_out.tvalid && axis_out.tready) begin
                 if ((response_mode == 1 && response_offset == 0) ||
-                    (response_mode == 2 && response_offset < 640)) begin
+                    (response_mode == 2 && response_offset < 704)) begin
                     response_offset <= response_offset + 64;
                 end else begin
                     response_valid <= 1'b0;
@@ -130,12 +130,12 @@ module helios_coyote_wrapper #(
             axis_out.tkeep = 64'h0000_0000_0000_003f;
         end else begin
             for (int lane = 0; lane < 64; lane++) begin
-                if (response_offset + lane < 653) begin
+                if (response_offset + lane < 731) begin
                     axis_out.tdata[lane*8 +: 8] = response_offset + lane;
                     axis_out.tkeep[lane] = 1'b1;
                 end
             end
-            axis_out.tlast = response_offset >= 640;
+            axis_out.tlast = response_offset >= 704;
         end
 
         dbg_rx_byte_valid = axis_in.tvalid;
@@ -365,8 +365,8 @@ module tb;
         assert (!dut.header_valid);
 
 `ifdef HELIOS_NOISE_MODEL_CIRCUIT
-        // Circuit-level d13 has 396 correction bits per round. Including the
-        // three status bytes, its maximum response is 653 bytes and must fit
+        // Circuit-level d13 has 444 correction bits per round. Including the
+        // three status bytes, its maximum response is 731 bytes and must fit
         // without truncation or native-side deadlock.
         axis_out.tready = 1'b0;
         make_header(156);
@@ -389,23 +389,23 @@ module tb;
             set_input_byte(lane, 144 + lane);
         send_input(axis_in.tdata, 64'h0000_0000_0000_0fff, 1'b1, 6'h3b);
 
-        for (int beat = 0; beat < 11; beat++) begin
+        for (int beat = 0; beat < 13; beat++) begin
             wait (axis_out.tvalid);
             assert (axis_out.tid == 6'h3b);
-            assert (axis_out.tlast == (beat == 10));
-            if (beat < 10) begin
+            assert (axis_out.tlast == (beat == 12));
+            if (beat < 12) begin
                 assert (axis_out.tkeep == '1);
             end else begin
-                assert (axis_out.tkeep == 64'h1fff_ffff_ffff_ffff);
+                assert (axis_out.tkeep == 64'h0000_0000_0000_07ff);
             end
             if (beat == 0) begin
-                assert (axis_out.tdata[127:96] == 32'd653);
+                assert (axis_out.tdata[127:96] == 32'd731);
                 assert (axis_out.tdata[223:192] == 32'h0001_0002);
                 for (int lane = 0; lane < 16; lane++)
                     assert (axis_out.tdata[(48 + lane)*8 +: 8] == lane[7:0]);
             end else begin
                 for (int lane = 0; lane < 64; lane++) begin
-                    if (16 + (beat - 1) * 64 + lane < 653)
+                    if (16 + (beat - 1) * 64 + lane < 731)
                         assert (axis_out.tdata[lane*8 +: 8] ==
                             ((16 + (beat - 1) * 64 + lane) & 8'hff));
                 end

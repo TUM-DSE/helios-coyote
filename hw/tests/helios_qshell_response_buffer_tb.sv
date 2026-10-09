@@ -39,7 +39,7 @@ package helios_qshell_response_buffer_values;
             1: response_bytes = 65;
             2: response_bytes = 69;
             3: response_bytes = 66;
-            4: response_bytes = 654;
+            4: response_bytes = 732;
             default: response_bytes = 64;
         endcase
     endfunction
@@ -554,7 +554,7 @@ module helios_qshell_response_buffer_tb;
         assert (!axis_out.tvalid);
         assert (axis_in.tready);
         $display(
-            "helios_qshell_response_buffer_tb: PASS exact=64/65/69 malformed=66 over-bound=654"
+            "helios_qshell_response_buffer_tb: PASS exact=64/65/69 malformed=66 over-bound=732"
         );
         $finish;
     end

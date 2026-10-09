@@ -389,7 +389,6 @@
         heliosQshellD3CircuitV80App = mkHeliosQshellV80App 3 "circuit";
         heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
-        heliosQshellD15CircuitV80App = mkHeliosQshellV80App 15 "circuit";
 
         heliosD9CircuitV80RecurrenceGroupLocalityApp =
           let
@@ -513,9 +512,6 @@
         heliosQshellD13CircuitU280IntegratedPackages =
           mkHeliosQshellU280IntegratedPackages 13 "circuit"
             { };
-        heliosQshellD15CircuitU280IntegratedPackages =
-          mkHeliosQshellU280IntegratedPackages 15 "circuit"
-            { };
         heliosQshellD3U280Integrated =
           heliosQshellD3U280IntegratedPackages.helios-d3-phenom-qshell-u280-integrated;
         heliosQshellD9U280Integrated =
@@ -538,8 +534,6 @@
           heliosQshellD9CircuitU280IntegratedStrictPackages.helios-d9-circuit-qshell-u280-integrated-strict-static;
         heliosQshellD13CircuitU280Integrated =
           heliosQshellD13CircuitU280IntegratedPackages.helios-d13-circuit-qshell-u280-integrated;
-        heliosQshellD15CircuitU280Integrated =
-          heliosQshellD15CircuitU280IntegratedPackages.helios-d15-circuit-qshell-u280-integrated;
 
         heliosCircuitPackageMatrix = [
           {
@@ -563,13 +557,6 @@
             qshellU280 = heliosQshellD13CircuitU280Integrated;
             qshellV80 = heliosQshellD13CircuitV80App;
           }
-          {
-            distance = 15;
-            standaloneU280 = heliosVariantHwPackages.helios-d15-circuit-u280;
-            standaloneV80 = heliosVariantHwPackages.helios-d15-circuit-v80;
-            qshellU280 = heliosQshellD15CircuitU280Integrated;
-            qshellV80 = heliosQshellD15CircuitV80App;
-          }
         ];
 
         heliosQshellHwPackages = lib.optionalAttrs isX86_64 {
@@ -581,7 +568,6 @@
           helios-d9-circuit-qshell-u280-integrated = heliosQshellD9CircuitU280Integrated;
           helios-d9-circuit-qshell-u280-integrated-strict = heliosQshellD9CircuitU280IntegratedStrict;
           helios-d13-circuit-qshell-u280-integrated = heliosQshellD13CircuitU280Integrated;
-          helios-d15-circuit-qshell-u280-integrated = heliosQshellD15CircuitU280Integrated;
           helios-qshell-u280-integrated = heliosQshellD3U280Integrated;
 
           helios-d3-phenom-qshell-v80-app = heliosQshellD3V80App;
@@ -594,7 +580,6 @@
           helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict =
             heliosD9CircuitV80RecurrenceGroupLocalityApp;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
-          helios-d15-circuit-qshell-v80-app = heliosQshellD15CircuitV80App;
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-v80-app = heliosQshellD3V80App;
@@ -699,7 +684,6 @@
           assert
             heliosQshellHwPackages.helios-d9-circuit-qshell-u280-integrated-strict.drvPath
             == heliosQshellD9CircuitU280IntegratedStrict.drvPath;
-          assert builtins.length heliosCircuitPackageMatrix == 4;
           assert lib.all (
             entry:
             let
@@ -750,7 +734,7 @@
             cat > "$out/contract" <<'EOF'
             QShell QSH2 U280 source-built static + resident service + Helios aggregate route -> full image
             QShell QSH2 V80 shell -> Helios d3 phenom BUILD_APP
-            QShell QSH2 circuit d3/d9/d13/d15 -> U280 aggregate and V80 BUILD_APP packages
+            QShell QSH2 circuit d3/d9/d13 -> U280 aggregate and V80 BUILD_APP packages; d15 exceeds the record capacity
             EOF
           '';
 
@@ -1093,6 +1077,21 @@
               cp distance-9.json distance-9.log maximum.json maximum.log "$out/"
             '';
 
+        heliosCircuitCorrectionSerializationTest =
+          let
+            circuitSource = mkHeliosHwSource 9 "circuit";
+          in
+          pkgs.runCommand "helios-circuit-correction-serialization-test"
+            {
+              nativeBuildInputs = [ pkgs.verilator pkgs.stdenv.cc pkgs.python3 ];
+            }
+            ''
+              helios_root=${circuitSource}/src/hdl/helios
+              verilator --binary --timing -Wno-fatal --top-module circuit_correction_serialization_tb --Mdir build-correction-serialization -I$helios_root/design/stage_controller -I$helios_root/design/generics $helios_root/design/stage_controller/control_node_single_FPGA.v $helios_root/design/channels/serdes.sv $helios_root/design/generics/fifo_fwft.v ${./hw/tests/circuit_correction_serialization_tb.sv}
+              timeout 30s ./build-correction-serialization/Vcircuit_correction_serialization_tb
+              touch $out
+            '';
+
         heliosCircuitDiagonalGraphElaborationTest =
           let
             circuitD3Source = mkHeliosHwSource 3 "circuit";
@@ -1277,11 +1276,14 @@
                 ${./.}/hw/tests/controller_root_convergence_tb.sv
               timeout 30s ./build-controller-convergence/Vcontroller_root_convergence_tb
 
+              # This is a functional gate, not a simulator-speed benchmark.
+              # Avoid optimizing the large generated C++ model on every rebuild.
               verilator \
                 --binary \
                 --timing \
                 --assert \
                 --build-jobs 8 \
+                -CFLAGS "-O0" \
                 -Wno-fatal \
                 --top-module circuit_d9_native_full_decode_tb \
                 --Mdir build-circuit-d9-native \
@@ -1747,6 +1749,7 @@
           qshell-real-d9-behavior-test = heliosQshellRealD9BehaviorTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;
           qshell-request-capture-structure-test = heliosQshellRequestCaptureStructureTest;
+          circuit-correction-serialization-test = heliosCircuitCorrectionSerializationTest;
           circuit-diagonal-graph-elaboration-test = heliosCircuitDiagonalGraphElaborationTest;
           qshell-circuit-d3-controller-structure-test = heliosQshellCircuitD3ControllerStructureTest;
           root-pipeline-test = heliosRootPipelineTest;

@@ -17,7 +17,8 @@ module controller_status_reduction_tb #(
         ((GRID_WIDTH_X - 1) * GRID_WIDTH_Z) - GRID_WIDTH_Z;
   localparam integer DIAG_EW_ERROR_COUNT_PER_ROUND =
         ((GRID_WIDTH_X - 1) * GRID_WIDTH_Z) - (GRID_WIDTH_Z + 1);
-  localparam integer DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_U > 3) ? GRID_WIDTH_U - 1 : 0;
+  localparam integer DIAG_HOOK_ERROR_COUNT_PER_ROUND =
+        (GRID_WIDTH_X - 2) * (GRID_WIDTH_Z - 1);
   localparam integer CORRECTION_COUNT_PER_ROUND =
         NS_ERROR_COUNT_PER_ROUND + EW_ERROR_COUNT_PER_ROUND +
         UD_ERROR_COUNT_PER_ROUND + DIAG_NS_ERROR_COUNT_PER_ROUND +

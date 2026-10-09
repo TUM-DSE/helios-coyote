@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -12,42 +13,6 @@
 #include <helios/helios_protocol.h>
 #include <helios/helios_qshell_protocol.h>
 #include <helios/helios_transport_coyote.h>
-
-namespace {
-
-std::size_t helios_response_bytes_for_distance(int distance, const std::string& noise_model) {
-    if (distance < 3 || (distance % 2) == 0) {
-        throw std::runtime_error("distance must be an odd integer >= 3");
-    }
-    if (noise_model != "phenom" && noise_model != "circuit") {
-        throw std::runtime_error("noise-model must be either 'phenom' or 'circuit'");
-    }
-
-    const int grid_width_x = distance + 1;
-    const int grid_width_z = (distance - 1) / 2;
-    const int grid_width_u = distance;
-
-    const int ns_error_count_per_round = (grid_width_x - 1) * grid_width_z;
-    const int ew_error_count_per_round = (grid_width_x - 1) * grid_width_z + 1;
-    const int ud_error_count_per_round = grid_width_x * grid_width_z;
-
-    int correction_bits_per_round =
-        ns_error_count_per_round + ew_error_count_per_round + ud_error_count_per_round;
-
-    if (noise_model == "circuit") {
-        const int diag_ns_error_count_per_round = ((grid_width_x - 1) * grid_width_z) - grid_width_z;
-        const int diag_ew_error_count_per_round = ((grid_width_x - 1) * grid_width_z) - (grid_width_z + 1);
-        const int diag_hook_error_count_per_round = (grid_width_u > 3) ? grid_width_u - 1 : 0;
-        correction_bits_per_round +=
-            diag_ns_error_count_per_round + diag_ew_error_count_per_round + diag_hook_error_count_per_round;
-    }
-
-    const int correction_bytes_per_round = (correction_bits_per_round + 7) / 8;
-
-    return 3 + static_cast<std::size_t>(grid_width_u) * correction_bytes_per_round;
-}
-
-} // namespace
 
 int main(int argc, char* argv[]) try {
     namespace po = boost::program_options;
@@ -111,9 +76,19 @@ int main(int argc, char* argv[]) try {
         throw std::runtime_error("QShell flags must fit in 16 bits");
     }
 
-    const auto native_response_bytes = helios_response_bytes_for_distance(distance, noise_model);
-    const auto expected_response_bytes = native_response_bytes +
-        (qshell_record ? helios::qshell::record_header_bytes : 0);
+    if (noise_model != "phenom" && noise_model != "circuit") {
+        throw std::runtime_error("noise-model must be either 'phenom' or 'circuit'");
+    }
+    const auto native_response_bytes =
+        helios::native_response_bytes_for_distance(distance, noise_model == "circuit");
+    const auto framing_bytes = qshell_record ? helios::qshell::record_header_bytes : 0;
+    if (native_response_bytes > static_cast<std::size_t>(std::numeric_limits<int>::max()) - framing_bytes) {
+        throw std::runtime_error("Selected response exceeds the receive window range");
+    }
+    const auto expected_response_bytes = native_response_bytes + framing_bytes;
+    if (qshell_record && native_response_bytes > helios::qshell::record_payload_capacity) {
+        throw std::runtime_error("Selected response exceeds QSH2 record payload capacity");
+    }
     if (rx_window == 0) {
         rx_window = static_cast<int>(expected_response_bytes);
     } else if (rx_window < 0) {

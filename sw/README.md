@@ -77,7 +77,7 @@ zero-filled.
   - byte 1: cycle count high
   - byte 2: cycle count low
   - remaining bytes: correction payload
-- The expected correction payload size is selected by `--distance` and `--noise-model`; this must match the programmed bitstream.
+- The expected correction payload size is selected by `--distance` and `--noise-model`; this must match the programmed bitstream. Circuit-noise correction layout uses the exact diagonal-hook geometry `(X-2)*(Z-1)`, changing response sizes at distances 7 and above (distances 3 and 5 remain unchanged). Native responses have no negotiated length/version field: the host posts a receive descriptor before decoding, so mismatched old host/new image pairs are not guaranteed to fail safely and may complete short or hang. Rebuild and deploy the matching host and bitstream together; old and corrected native artifacts are not interchangeable. The host's post-completion exact-length check detects completed truncated/oversized responses but cannot prevent a DMA mismatch. QSH2 carries a declared payload length and rejects invalid lengths after completion; its 1024-byte total record limit leaves 976 payload bytes, which does not cover d15 circuit's 1143-byte native payload (including its 3-byte header), so d15 circuit is not supported through this QSH2 record profile. The unsupported d15 circuit QSH2 hardware targets are not exported; standalone/native d15 targets remain available.
 
 See `.plans/protocol-host-helios.md` for AXIS lane-order and framing details.
 

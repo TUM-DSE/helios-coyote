@@ -91,7 +91,7 @@ module helios_coyote_wrapper #(
         GRID_WIDTH_X * GRID_WIDTH_Z +
         (GRID_WIDTH_X - 2) * GRID_WIDTH_Z +
         ((GRID_WIDTH_X - 2) * GRID_WIDTH_Z - 1) +
-        (GRID_WIDTH_U > 3 ? GRID_WIDTH_U - 1 : 0);
+        (GRID_WIDTH_X - 2) * (GRID_WIDTH_Z - 1);
     localparam int CORRECTION_BYTES_PER_ROUND =
         (CORRECTION_BITS_PER_ROUND + 7) / 8;
     localparam int RESPONSE_BYTES =
@@ -215,7 +215,7 @@ module helios_qshell_registered_boundaries_tb #(
         GRID_WIDTH_X * GRID_WIDTH_Z +
         (GRID_WIDTH_X - 2) * GRID_WIDTH_Z +
         ((GRID_WIDTH_X - 2) * GRID_WIDTH_Z - 1) +
-        (GRID_WIDTH_U > 3 ? GRID_WIDTH_U - 1 : 0);
+        (GRID_WIDTH_X - 2) * (GRID_WIDTH_Z - 1);
     localparam int CORRECTION_BYTES_PER_ROUND =
         (CORRECTION_BITS_PER_ROUND + 7) / 8;
     localparam int RESPONSE_BYTES =
@@ -618,7 +618,7 @@ module helios_qshell_registered_boundaries_tb #(
     initial begin
         assert (CODE_DISTANCE == 9 || CODE_DISTANCE == 13);
         assert (REQUEST_BYTES == (CODE_DISTANCE == 9 ? 52 : 156));
-        assert (RESPONSE_BYTES == (CODE_DISTANCE == 9 ? 210 : 653));
+        assert (RESPONSE_BYTES == (CODE_DISTANCE == 9 ? 228 : 731));
 
         axis_in.tdata = '0;
         axis_in.tkeep = '0;

@@ -1,4 +1,5 @@
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -6,6 +7,24 @@
 #include <helios/helios_qshell_protocol.h>
 
 int main() {
+  const int distances[] = {3, 5, 7, 9, 11, 13, 15};
+  const std::size_t phenom[] = {9, 28, 66, 138, 245, 406, 618};
+  const std::size_t circuit_bytes[] = {9, 38, 108, 228, 432, 731, 1143};
+  for (std::size_t i = 0; i < sizeof(distances) / sizeof(distances[0]); ++i) {
+    if (helios::native_response_bytes_for_distance(distances[i], false) != phenom[i] ||
+        helios::native_response_bytes_for_distance(distances[i], true) != circuit_bytes[i]) {
+      std::cerr << "native response sizing failed at distance " << distances[i] << "\n";
+      return 1;
+    }
+  }
+  for (const int invalid_distance : {2, 4, 0, std::numeric_limits<int>::max()}) {
+    try {
+      (void)helios::native_response_bytes_for_distance(invalid_distance, true);
+      std::cerr << "invalid distance accepted\n";
+      return 1;
+    } catch (const std::runtime_error&) {
+    }
+  }
   helios::HeliosDecodeRequest req;
   req.include_start_decoding = true;
   req.measurement_bytes = {0xaa, 0x55, 0x12};

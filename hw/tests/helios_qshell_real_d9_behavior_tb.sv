@@ -51,7 +51,8 @@ module helios_qshell_real_d9_behavior_tb;
     localparam int UD_ERROR_COUNT_PER_ROUND = GRID_WIDTH_X * GRID_WIDTH_Z;
     localparam int DIAG_NS_ERROR_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND - GRID_WIDTH_Z;
     localparam int DIAG_EW_ERROR_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND - (GRID_WIDTH_Z + 1);
-    localparam int DIAG_HOOK_ERROR_COUNT_PER_ROUND = GRID_WIDTH_U - 1;
+    localparam int DIAG_HOOK_ERROR_COUNT_PER_ROUND =
+        (GRID_WIDTH_X - 2) * (GRID_WIDTH_Z - 1);
     localparam int CORRECTION_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND +
         EW_ERROR_COUNT_PER_ROUND + UD_ERROR_COUNT_PER_ROUND +
         DIAG_NS_ERROR_COUNT_PER_ROUND + DIAG_EW_ERROR_COUNT_PER_ROUND +
@@ -405,8 +406,8 @@ module helios_qshell_real_d9_behavior_tb;
     endtask
 
     initial begin
-        if (NATIVE_REQUEST_BYTES != 47 || NATIVE_RESPONSE_BYTES != 210 ||
-            QSH_RESPONSE_BYTES != 258)
+        if (NATIVE_REQUEST_BYTES != 47 || NATIVE_RESPONSE_BYTES != 228 ||
+            QSH_RESPONSE_BYTES != 276)
             $fatal(1, "QShell d9 behavioral geometry changed req=%0d resp=%0d qsh=%0d",
                    NATIVE_REQUEST_BYTES, NATIVE_RESPONSE_BYTES, QSH_RESPONSE_BYTES);
 
