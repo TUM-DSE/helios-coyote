@@ -201,6 +201,7 @@ module helios_qshell_response_buffer_tb;
     import helios_qshell_response_buffer_values::*;
 
     `include "qshell_abi_generated.svh"
+    `include "helios_schema.svh"
 
     localparam int GRID_WIDTH_X = 14;
     localparam int GRID_WIDTH_Z = 6;
@@ -297,7 +298,7 @@ module helios_qshell_response_buffer_tb;
             header[QSHELL_ROUND_ID_LSB +: QSHELL_ROUND_ID_W] =
                 32'h2200_0000 + record_index;
             header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
-                QSHELL_SCHEMA_HELIOS_PHENOM_SYNDROME;
+                HELIOS_SCHEMA_PHENOM_SYNDROME;
             header[
                 QSHELL_SOURCE_ENDPOINT_ID_LSB +:
                     QSHELL_SOURCE_ENDPOINT_ID_W
@@ -330,7 +331,7 @@ module helios_qshell_response_buffer_tb;
             header[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] =
                 32'(response_bytes(record_index));
             header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
-                QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION;
+                HELIOS_SCHEMA_SPARSE_CORRECTION;
             header[
                 QSHELL_SOURCE_ENDPOINT_ID_LSB +:
                     QSHELL_SOURCE_ENDPOINT_ID_W

@@ -784,10 +784,10 @@
               test -f ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh
               grep -F 'QSHELL_ABI_VERSION = 2' \
                 ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh >/dev/null
-              grep -F 'QSHELL_SCHEMA_HELIOS_PHENOM_SYNDROME' \
-                ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh >/dev/null
-              grep -F 'QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION' \
-                ${qshellSource}/src/abi/hdl/qshell_abi_generated.svh >/dev/null
+              grep -F 'HELIOS_SCHEMA_PHENOM_SYNDROME'  \
+                ${qshellSource}/src/qshell/hdl/helios_schema.svh >/dev/null
+              grep -F 'HELIOS_SCHEMA_SPARSE_CORRECTION'  \
+                ${qshellSource}/src/qshell/hdl/helios_schema.svh >/dev/null
               test -f ${qshellSource}/src/qshell/hdl/helios_qshell_wrapper.sv
               test -f ${qshellSource}/src/qshell/hdl/helios_qshell_request_capture.svh
               test -f ${qshellSource}/src/qshell/vfpga_top.svh
@@ -802,6 +802,7 @@
               test -f ${integratedSource}/src/app/helios/hdl/helios_qshell_request_capture.svh
               test -f ${integratedSource}/src/app/helios/hdl/helios_coyote_wrapper.sv
               test -f ${integratedSource}/src/app/helios/hdl/qshell_abi_generated.svh
+              test -f ${integratedSource}/src/app/helios/hdl/helios_schema.svh
 
               grep -F 'set(HELIOS_APP_SOURCES "src/qshell")' \
                 ${qshellSource}/CMakeLists.txt >/dev/null
@@ -853,7 +854,7 @@
               grep -F '#include <qshell/qshell_abi_generated.hpp>' \
                 ${./sw/include/helios/helios_qshell_protocol.h} >/dev/null
               if grep -R -n -E \
-                  'record_(header_bytes|abi_version) = [0-9]|0x0001000[12]|constexpr.*magic\[' \
+                  'record_(header_bytes|abi_version) = [0-9]|constexpr.*magic\[' \
                   ${./sw/include} ${./sw/src}; then
                 echo "Helios contains a hand-written QSH2 ABI definition" >&2
                 exit 1

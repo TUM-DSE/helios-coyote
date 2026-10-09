@@ -175,6 +175,7 @@ module helios_qshell_request_capture_tb;
     import helios_qshell_request_capture_values::*;
 
     `include "qshell_abi_generated.svh"
+    `include "helios_schema.svh"
 
     localparam int GRID_WIDTH_X = 14;
     localparam int GRID_WIDTH_Z = 6;
@@ -261,8 +262,8 @@ module helios_qshell_request_capture_tb;
                 32'h1000_0000 + 32'(tid);
             header[QSHELL_ROUND_ID_LSB +: QSHELL_ROUND_ID_W] =
                 32'h2000_0000 + 32'(tid);
-            header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
-                QSHELL_SCHEMA_HELIOS_PHENOM_SYNDROME;
+            // Fixed wire value: independent of the adapter's schema definition.
+            header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] = 32'h0001_0001;
             header[
                 QSHELL_SOURCE_ENDPOINT_ID_LSB +:
                     QSHELL_SOURCE_ENDPOINT_ID_W
@@ -293,8 +294,7 @@ module helios_qshell_request_capture_tb;
             header[QSHELL_RECORD_CLASS_LSB +: QSHELL_RECORD_CLASS_W] =
                 QSHELL_CLASS_CORRECTION;
             header[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] = 32'd3;
-            header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
-                QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION;
+            header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] = 32'h0001_0002;
             header[
                 QSHELL_SOURCE_ENDPOINT_ID_LSB +:
                     QSHELL_SOURCE_ENDPOINT_ID_W

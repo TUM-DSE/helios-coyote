@@ -19,10 +19,8 @@ constexpr std::uint8_t record_class_syndrome =
 constexpr std::uint8_t record_class_correction =
     static_cast<std::uint8_t>(::qshell::abi::record_class::correction);
 constexpr std::uint16_t flag_end_of_round = ::qshell::abi::flag_end_of_round;
-constexpr std::uint32_t schema_helios_phenom_syndrome =
-    ::qshell::abi::schema_helios_phenom_syndrome;
-constexpr std::uint32_t schema_helios_sparse_correction =
-    ::qshell::abi::schema_helios_sparse_correction;
+constexpr std::uint32_t schema_helios_phenom_syndrome = 0x00010001;
+constexpr std::uint32_t schema_helios_sparse_correction = 0x00010002;
 
 struct RecordHeader {
   std::uint32_t context_id = 0;

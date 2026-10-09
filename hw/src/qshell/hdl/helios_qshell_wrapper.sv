@@ -31,6 +31,7 @@ module helios_qshell_wrapper #(
 );
 
 `include "qshell_abi_generated.svh"
+`include "helios_schema.svh"
 
 localparam int AXIS_DATA_W = $bits(axis_in.tdata);
 localparam int AXIS_KEEP_W = $bits(axis_in.tkeep);
@@ -192,7 +193,7 @@ function automatic logic first_beat_valid(
             data[QSHELL_RESERVED_LSB +: QSHELL_RESERVED_W] == 0 &&
             payload_bytes >= 2 && payload_bytes <= MAX_REQUEST_BYTES &&
             data[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] ==
-                QSHELL_SCHEMA_HELIOS_PHENOM_SYNDROME &&
+                HELIOS_SCHEMA_PHENOM_SYNDROME &&
             keep == keep_for_bytes(occupied_bytes) &&
             last == (occupied_bytes <= AXIS_KEEP_W);
     end
@@ -276,7 +277,7 @@ always_comb begin
     correction_header[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] =
         QSHELL_PAYLOAD_BYTES_W'(response_count);
     correction_header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
-        QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION;
+        HELIOS_SCHEMA_SPARSE_CORRECTION;
     correction_header[
         QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W
     ] = request_header[

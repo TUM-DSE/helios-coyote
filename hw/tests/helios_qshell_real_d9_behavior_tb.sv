@@ -36,6 +36,7 @@ endinterface
 
 module helios_qshell_real_d9_behavior_tb;
     `include "qshell_abi_generated.svh"
+    `include "helios_schema.svh"
 
     localparam int GRID_WIDTH_X = 10;
     localparam int GRID_WIDTH_Z = 4;
@@ -212,7 +213,7 @@ module helios_qshell_real_d9_behavior_tb;
             beat[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] = QSHELL_FLAG_END_OF_ROUND;
             beat[QSHELL_HEADER_BYTES_LSB +: QSHELL_HEADER_BYTES_W] = QSHELL_HEADER_BYTES[15:0];
             beat[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] = payload_count;
-            beat[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] = QSHELL_SCHEMA_HELIOS_PHENOM_SYNDROME;
+            beat[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] = HELIOS_SCHEMA_PHENOM_SYNDROME;
             beat[QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W] = source_endpoint;
             beat[QSHELL_DESTINATION_ENDPOINT_ID_LSB +: QSHELL_DESTINATION_ENDPOINT_ID_W] = destination_endpoint;
         end
@@ -355,7 +356,7 @@ module helios_qshell_real_d9_behavior_tb;
                 $fatal(1, "%s response header size changed", label);
             if (read_u32(12) != NATIVE_RESPONSE_BYTES)
                 $fatal(1, "%s response payload byte count changed: %0d", label, read_u32(12));
-            if (read_u32(24) != QSHELL_SCHEMA_HELIOS_SPARSE_CORRECTION)
+            if (read_u32(24) != HELIOS_SCHEMA_SPARSE_CORRECTION)
                 $fatal(1, "%s response schema is not sparse correction", label);
             if (read_u32(28) != destination_endpoint || read_u32(32) != source_endpoint)
                 $fatal(1, "%s response endpoints were not atomically swapped", label);
