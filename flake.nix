@@ -581,6 +581,10 @@
           helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict =
             heliosD9CircuitV80RecurrenceGroupLocalityApp;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
+          helios-d3-circuit-coyote-hw-source = mkHeliosHwSource 3 "circuit";
+          helios-d5-circuit-coyote-hw-source = mkHeliosHwSource 5 "circuit";
+          helios-d7-circuit-coyote-hw-source = mkHeliosHwSource 7 "circuit";
+          helios-d9-circuit-coyote-hw-source = mkHeliosHwSource 9 "circuit";
           helios-d13-circuit-coyote-hw-source = mkHeliosHwSource 13 "circuit";
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
