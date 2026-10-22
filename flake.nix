@@ -176,6 +176,7 @@
             EOF
           '';
 
+
         mkHeliosQshellHwSource =
           d: noiseModel:
           let
@@ -580,6 +581,7 @@
           helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict =
             heliosD9CircuitV80RecurrenceGroupLocalityApp;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
+          helios-d13-circuit-coyote-hw-source = mkHeliosHwSource 13 "circuit";
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-v80-app = heliosQshellD3V80App;
