@@ -271,13 +271,22 @@
               cat > prepare-runtime.tcl <<EOF
               set_param general.maxThreads 8
               open_project "$build_dir/sim/helios-coyote.xpr"
-              set_property xsim.elaborate.xelab.more_options {-mt 8} [get_filesets sim_1]
-              set_property xsim.simulate.log_all_signals false [get_filesets sim_1]
+              set_property -dict [list xsim.elaborate.mt_level 8 xsim.simulate.log_all_signals false] [get_filesets sim_1]
               launch_simulation -simset sim_1 -mode behavioral -scripts_only
               close_project
               exit
               EOF
               vivado -mode batch -source prepare-runtime.tcl
+              python - "$build_dir/sim" <<'PY'
+              import pathlib,re,sys
+              scripts=list(pathlib.Path(sys.argv[1]).rglob('elaborate.sh'))
+              assert scripts, 'missing elaboration scripts'
+              for path in scripts:
+                  commands=[line for line in path.read_text().splitlines() if line.startswith('xelab ')]
+                  assert commands, path
+                  for command in commands:
+                      assert re.findall(r'--?mt\s+(\S+)',command)==['8'], (path,command)
+              PY
             ''
           ];
           expectedPaths = [ "sim/helios-coyote.xpr" ];
