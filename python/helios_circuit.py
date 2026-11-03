@@ -94,7 +94,7 @@ class Geometry:
         edges = {}
         for k in range(self.rounds):
             for cidx,c in enumerate(self.channels()):
-                ends = tuple(sorted((i,j,k+t) for i,j,t in (c.a,c.b) if (i,j,t) is not None)) if c.b else ((c.a[0],c.a[1],k),)
+                ends = tuple(sorted((i,j,k+t) for i,j,t in (c.a,c.b))) if c.b else ((c.a[0],c.a[1],k),)
                 if any(t >= self.rounds for _,_,t in ends): continue
                 key=(ends,c.observable)
                 if key in edges: raise ValueError("duplicate masked edge")
@@ -129,17 +129,41 @@ def detector_pu(plaquette, time, distance=15):
     return i,j,time
 
 
+def unpack_response(response, geometry):
+    """Parse either circuit framing, including the original 1143-byte d15 ABI.
+
+    The serializer emits MSB-first and pads the final byte on the LOW side.
+    This function does not assert original-graph compatibility with NVIDIA.
+    """
+    g=geometry
+    if len(response)!=g.response_bytes: raise ValueError("wrong circuit response length")
+    padding=g.correction_round_bytes*8-g.correction_bits
+    planes=[]
+    for k in range(g.rounds):
+        begin=3+k*g.correction_round_bytes
+        value=int.from_bytes(response[begin:begin+g.correction_round_bytes],"big")
+        if value & ((1<<padding)-1): raise ValueError("nonzero serializer padding")
+        planes.append(value>>padding)
+    return {"iterations_mod256":response[0],
+            "cycles_mod65536":int.from_bytes(response[1:3],"big"),"correction_planes":planes}
+
+
 class CircuitCodec:
     def __init__(self, mapping):
         if mapping["schema"] != "helios-nvidia-detector-map/1": raise ValueError("unknown map schema")
         self.mapping=mapping
         self.geometry=Geometry(mapping["distance"])
+        self.channels=tuple(self.geometry.channels())
         if mapping["graph_sha256"] != self.geometry.manifest()["graph_sha256"]:
             raise ValueError("mapping graph mismatch")
 
     @classmethod
     def from_file(cls,path):
         with open(path) as f: return cls(json.load(f))
+
+    def validate_circuit_text(self,text):
+        if hashlib.sha256(text.encode()).hexdigest()!=self.mapping["circuit_text_sha256"]:
+            raise ValueError("circuit does not match record-parity proof")
 
     def encode(self,detectors):
         if len(detectors)!=len(self.mapping["detectors"]): raise ValueError("full detector width required")
@@ -157,19 +181,15 @@ class CircuitCodec:
 
     def parse(self,response):
         g=self.geometry
-        if len(response)!=g.response_bytes: raise ValueError("wrong circuit response length")
-        values=[]
-        padding=g.correction_round_bytes*8-g.correction_bits
-        for k in range(g.rounds):
-            begin=3+k*g.correction_round_bytes
-            value=int.from_bytes(response[begin:begin+g.correction_round_bytes],"big")
-            if value & ((1<<padding)-1): raise ValueError("nonzero serializer padding")
-            values.append(value>>padding)
+        parsed=unpack_response(response,g)
+        values=parsed["correction_planes"]
         prediction=0
         boundary=set()
         for k,value in enumerate(values):
-            for ci,c in enumerate(g.channels()):
-                if not (value>>ci)&1: continue
+            while value:
+                low_bit=value & -value
+                c=self.channels[low_bit.bit_length()-1]
+                value ^= low_bit
                 if c.b and k+c.b[2]>=g.rounds: raise ValueError("inactive terminal channel correction")
                 prediction ^= c.observable
                 for endpoint in (c.a,c.b):
@@ -178,6 +198,4 @@ class CircuitCodec:
                     v=(i,j,k+t)
                     if v in boundary: boundary.remove(v)
                     else: boundary.add(v)
-        return {"prediction":prediction,"iterations_mod256":response[0],
-                "cycles_mod65536":int.from_bytes(response[1:3],"big"),
-                "correction_planes":values,"correction_boundary":sorted(boundary)}
+        return {**parsed,"prediction":prediction,"correction_boundary":sorted(boundary)}

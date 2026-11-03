@@ -195,33 +195,92 @@
           pkgs.runCommand "helios-nvidia-xv-circuit-hw-src-d${toString d}"
             { nativeBuildInputs = [ pkgs.python3 ]; }
             ''
-              cp -r ${mkHeliosHwSource d "circuit"} "$out"
-              chmod -R u+w "$out"
-              export PYTHONPATH=${./python}
-              python ${./scripts/generate_nvidia_graph.py} --distance ${toString d} --out "$TMPDIR/graph"
-              cp "$TMPDIR/graph/single_FPGA_decoding_graph_dynamic_rsc.sv" "$out/src/hdl/helios/design/wrappers/"
-              cp "$TMPDIR/graph/graph-manifest.json" "$out/"
-              for file in "$out/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v" \
-                          "$out/src/hdl/helios/design/wrappers/Helios_single_FPGA_core.v"; do
-                substituteInPlace "$file" --replace-fail \
-                  '(GRID_WIDTH_X-2) * (GRID_WIDTH_Z-1)' '(GRID_WIDTH_X-2) * GRID_WIDTH_Z'
-              done
+                cp -r ${mkHeliosHwSource d "circuit"} "$out"
+                chmod -R u+w "$out"
+                export PYTHONPATH=${./python}
+                python ${./scripts/generate_nvidia_graph.py} --distance ${toString d} --out "$TMPDIR/graph"
+                cp "$TMPDIR/graph/single_FPGA_decoding_graph_dynamic_rsc.sv" "$out/src/hdl/helios/design/wrappers/"
+                cp "$TMPDIR/graph/graph-manifest.json" "$out/"
+                for file in "$out/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v" \
+                            "$out/src/hdl/helios/design/wrappers/Helios_single_FPGA_core.v"; do
+                  substituteInPlace "$file" --replace-fail \
+                    '(GRID_WIDTH_X-2) * (GRID_WIDTH_Z-1)' '(GRID_WIDTH_X-2) * GRID_WIDTH_Z'
+                done
+                python - "$out" ${./hw/tests/circuit_service_observer.svh} <<'PY'
+              import pathlib,sys
+              root=pathlib.Path(sys.argv[1])
+              wrapper=root/'src/hdl/helios/helios_coyote_wrapper.sv'
+              observer=pathlib.Path(sys.argv[2]).read_text()
+              text=wrapper.read_text()
+              assert text.count('endmodule')==1
+              wrapper.write_text(text.replace('endmodule',observer+'\nendmodule'))
+              PY
               (cd "$out"; find src -type f -print0 | sort -z | xargs -0 sha256sum) > "$out/source-sha256.txt"
             '';
 
         nvidiaXvHwSource = mkHeliosNvidiaXvHwSource 15;
-        nvidiaXvPackages = coyoteNix.lib.mkCoyoteBoardPackages {
-          inherit pkgs coyoteRoot;
-          tools = simulationTools;
-          hwSource = nvidiaXvHwSource;
-          xilinxShareRoot = simulationDoctor.xilinxShareRoot;
-          xilinxShell = simulationDoctor.xilinxShell;
-          pnamePrefix = "helios-d15-nvidia-xv-circuit";
-          projectName = "helios-coyote";
-          boards.v80 = {
-            xilinxVersion = "2025.1";
-            simXilinxVersion = "2025.1";
-          };
+        mkNvidiaStage =
+          extra:
+          import "${coyoteNix}/lib/mkCoyoteHwStagePackage.nix" (
+            {
+              inherit pkgs coyoteRoot;
+              tools = simulationTools;
+              hwSource = nvidiaXvHwSource;
+              xilinxShareRoot = simulationDoctor.xilinxShareRoot;
+              xilinxShell = simulationDoctor.xilinxShell;
+              platform = "v80";
+              coyotePlatform = "versal";
+              xilinxVersion = "2025.1";
+              cores = 8;
+              cmakeFlags = [
+                "-DCOMP_CORES=8"
+                "-DSIM_CLOCK_PERIOD=4ns"
+              ];
+            }
+            // extra
+          );
+        nvidiaXvRuntime = mkNvidiaStage {
+          pname = "helios-d15-nvidia-xv-circuit-v80-sim";
+          buildCommands = [
+            "make sim"
+            ''
+              cat > prepare-runtime.tcl <<EOF
+              set_param general.maxThreads 8
+              open_project "$build_dir/sim/helios-coyote.xpr"
+              set_property xsim.elaborate.xelab.more_options {-mt 8} [get_filesets sim_1]
+              set_property xsim.simulate.log_all_signals false [get_filesets sim_1]
+              launch_simulation -simset sim_1 -mode behavioral -scripts_only
+              close_project
+              exit
+              EOF
+              vivado -mode batch -source prepare-runtime.tcl
+            ''
+          ];
+          expectedPaths = [ "sim/helios-coyote.xpr" ];
+          extraInstallPhase = ''
+            bash ${coyoteNix}/nix/tools/prepare-xdb-sim-runtime.sh "$build_dir/sim" "$out/project/sim" 2025.1 helios-coyote.xpr
+            mkdir -p "$out/helios"
+            cp ${nvidiaXvHwSource}/{graph-manifest.json,source-sha256.txt} "$out/helios/"
+            cp "$build_dir/CMakeCache.txt" "$out/helios/"
+          '';
+        };
+        nvidiaXvSynthesis = mkNvidiaStage {
+          pname = "helios-d15-nvidia-xv-circuit-v80-user-synth";
+          buildCommands = [
+            "make project"
+            "vivado -mode batch -source synth_user.tcl"
+            "vivado -mode batch -source ${./scripts/report_user_resources.tcl} -tclargs checkpoints/config_0/user_synthed_c0_0.dcp reports/helios"
+          ];
+          expectedPaths = [
+            "checkpoints/config_0/user_synthed_c0_0.dcp"
+            "reports/helios/user_utilization.rpt"
+          ];
+          extraInstallPhase = ''
+            cp -r "$build_dir/checkpoints" "$build_dir/reports" "$out/"
+            mkdir -p "$out/helios"
+            cp ${nvidiaXvHwSource}/{graph-manifest.json,source-sha256.txt} "$out/helios/"
+            cp "$build_dir/CMakeCache.txt" "$out/helios/"
+          '';
         };
 
         mkHeliosQshellHwSource =
@@ -635,7 +694,8 @@
           helios-d13-circuit-coyote-hw-source = mkHeliosHwSource 13 "circuit";
           helios-d15-circuit-coyote-hw-source = mkHeliosHwSource 15 "circuit";
           helios-d15-nvidia-xv-circuit-hw-source = nvidiaXvHwSource;
-          helios-d15-nvidia-xv-circuit-v80-sim = nvidiaXvPackages.helios-d15-nvidia-xv-circuit-v80-sim;
+          helios-d15-nvidia-xv-circuit-v80-sim = nvidiaXvRuntime;
+          helios-d15-nvidia-xv-circuit-v80-user-synth = nvidiaXvSynthesis;
           circuit-codec = pkgs.runCommand "helios-circuit-codec" { } ''
             mkdir -p "$out/lib"
             cp ${./python/helios_circuit.py} "$out/lib/helios_circuit.py"
@@ -1825,6 +1885,13 @@
           qshell-real-d9-behavior-test = heliosQshellRealD9BehaviorTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;
           qshell-request-capture-structure-test = heliosQshellRequestCaptureStructureTest;
+          circuit-codec =
+            pkgs.runCommand "helios-circuit-codec-test" { nativeBuildInputs = [ pkgs.python3 ]; }
+              ''
+                export PYTHONPATH=${./python}
+                python -m unittest discover -s ${./python} -p 'test_*.py' -v
+                touch "$out"
+              '';
           circuit-correction-serialization-test = heliosCircuitCorrectionSerializationTest;
           circuit-diagonal-graph-elaboration-test = heliosCircuitDiagonalGraphElaborationTest;
           qshell-circuit-d3-controller-structure-test = heliosQshellCircuitD3ControllerStructureTest;
