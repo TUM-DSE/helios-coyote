@@ -44,6 +44,32 @@ producer is unproven; reconstruction using NVIDIA b116 is **ASSUMED**. Nominal
 p comes from the filename; NVIDIA `from_single_p` is not SI1000. Reuse only the
 existing raw traces/residuals/cached Ising outputs. No inference is performed.
 
+## Native directed qualification
+
+The immutable `7fcf055a78dc6f0a8e612a6e2053f5ed3b78ac41` runtime was
+compiled/elaborated with Xilinx2025.1 (`xelab --mt 8`) and exercised in one
+fresh persistent XDB session. Five directed cases passed exact prediction,
+complete correction-boundary equality, native32bit/wire16bit equality and
+per-request service-counter checks:
+
+| Stored-DEM case | Prediction | Kernel cycles | Core-byte service cycles | AXIS service cycles |
+|---|---:|---:|---:|---:|
+| empty |0|15|1438|1530|
+|1870, mask0 boundary |0|36|1459|1551|
+|7, mask1 boundary |1|36|1459|1551|
+|117, diagonalNS pair |0|24|1447|1539|
+|11, schedule-specific hook pair |0|24|1447|1539|
+
+The realized package declares `CLK_PERIOD=4ns` and `SIM_CLOCK_PERIOD=4ns`.
+These are simulated-cycle observations, not physical-frequency qualification.
+All observed low16 overflow flags were0; the independent64bit core service
+interval was below2^32, excluding an internal32bit counter wrap in these cases.
+The owned session closed normally without force. A previous30s wall-limited
+attempt ended before even the empty-case service interval had elapsed; the
+successful retry used120s completion wall budget without any RTL change.
+Broader directed/corpus validation and USER synthesis evidence remain separate
+gates; these five cases are not a LER estimate.
+
 ## Public host API
 
 The flake exports `circuit-codec`, containing `lib/helios_circuit.py`, a
