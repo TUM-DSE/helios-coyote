@@ -1924,6 +1924,22 @@
 
         checks = {
           circuit-counter-wrap = inputs.self.packages.${system}.circuit-counter-wrap;
+          circuit-service-observer =
+            pkgs.runCommand "helios-circuit-service-observer-test"
+              {
+                nativeBuildInputs = [
+                  pkgs.verilator
+                  pkgs.gcc
+                  pkgs.gnumake
+                  pkgs.python3
+                ];
+              }
+              ''
+                verilator --binary --timing --build-jobs 8 -Wno-fatal --top-module circuit_service_observer_tb \
+                  -I${./hw/tests} ${./hw/tests/circuit_service_observer_tb.sv}
+                timeout 30s ./obj_dir/Vcircuit_service_observer_tb | tee "$out"
+                grep -q SERVICE_OBSERVER_PASS "$out"
+              '';
           circuit-serializer-framing =
             pkgs.runCommand "helios-circuit-serializer-framing-test"
               {
