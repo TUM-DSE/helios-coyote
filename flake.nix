@@ -30,7 +30,12 @@
     qshell-coyote-nix.follows = "qshell/coyote-nix";
     pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
     doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git?ref=master";
-    xdb.url = "github:taugoust/xdb";
+    xdb.url = "github:taugoust/xdb/f37d98b36403ac57a8817e36785d9b9a7ae03467";
+    simulation-doctor.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git?rev=3d4ecf3e15195f1a669c2222ff39d33379fe0b63";
+    simulation-tools = {
+      url = "git+ssh://git@github.com/TUM-DSE/coyote-nix.git?rev=d82969341b524e7cda2e774d5fac7b1cd785e1bb";
+      flake = false;
+    };
   };
 
   outputs =
@@ -72,6 +77,15 @@
           doctorClusterXilinx.inputs.doctor-cluster-config.inputs.nixpkgs.legacyPackages.${system};
         xilinxShareRoot = doctor.xilinxShareRoot;
         driverKernels = doctor.driverKernels;
+        simulationDoctor = inputs.simulation-doctor.lib.mkXilinxContext { inherit pkgs system; };
+        simulationTools = import "${inputs.simulation-tools}/lib/mkTools.nix" {
+          inherit pkgs coyoteRoot;
+          xilinxShareRoot = simulationDoctor.xilinxShareRoot;
+        };
+        circuitPython = pkgs.python3.withPackages (ps: [
+          ps.numpy
+          ps.stim
+        ]);
 
         tools = coyoteNix.lib.mkTools {
           inherit pkgs coyoteRoot xilinxShareRoot;
@@ -176,6 +190,39 @@
             EOF
           '';
 
+        mkHeliosNvidiaXvHwSource =
+          d:
+          pkgs.runCommand "helios-nvidia-xv-circuit-hw-src-d${toString d}"
+            { nativeBuildInputs = [ pkgs.python3 ]; }
+            ''
+              cp -r ${mkHeliosHwSource d "circuit"} "$out"
+              chmod -R u+w "$out"
+              export PYTHONPATH=${./python}
+              python ${./scripts/generate_nvidia_graph.py} --distance ${toString d} --out "$TMPDIR/graph"
+              cp "$TMPDIR/graph/single_FPGA_decoding_graph_dynamic_rsc.sv" "$out/src/hdl/helios/design/wrappers/"
+              cp "$TMPDIR/graph/graph-manifest.json" "$out/"
+              for file in "$out/src/hdl/helios/design/stage_controller/control_node_single_FPGA.v" \
+                          "$out/src/hdl/helios/design/wrappers/Helios_single_FPGA_core.v"; do
+                substituteInPlace "$file" --replace-fail \
+                  '(GRID_WIDTH_X-2) * (GRID_WIDTH_Z-1)' '(GRID_WIDTH_X-2) * GRID_WIDTH_Z'
+              done
+              (cd "$out"; find src -type f -print0 | sort -z | xargs -0 sha256sum) > "$out/source-sha256.txt"
+            '';
+
+        nvidiaXvHwSource = mkHeliosNvidiaXvHwSource 15;
+        nvidiaXvPackages = coyoteNix.lib.mkCoyoteBoardPackages {
+          inherit pkgs coyoteRoot;
+          tools = simulationTools;
+          hwSource = nvidiaXvHwSource;
+          xilinxShareRoot = simulationDoctor.xilinxShareRoot;
+          xilinxShell = simulationDoctor.xilinxShell;
+          pnamePrefix = "helios-d15-nvidia-xv-circuit";
+          projectName = "helios-coyote";
+          boards.v80 = {
+            xilinxVersion = "2025.1";
+            simXilinxVersion = "2025.1";
+          };
+        };
 
         mkHeliosQshellHwSource =
           d: noiseModel:
@@ -586,6 +633,13 @@
           helios-d7-circuit-coyote-hw-source = mkHeliosHwSource 7 "circuit";
           helios-d9-circuit-coyote-hw-source = mkHeliosHwSource 9 "circuit";
           helios-d13-circuit-coyote-hw-source = mkHeliosHwSource 13 "circuit";
+          helios-d15-circuit-coyote-hw-source = mkHeliosHwSource 15 "circuit";
+          helios-d15-nvidia-xv-circuit-hw-source = nvidiaXvHwSource;
+          helios-d15-nvidia-xv-circuit-v80-sim = nvidiaXvPackages.helios-d15-nvidia-xv-circuit-v80-sim;
+          circuit-codec = pkgs.runCommand "helios-circuit-codec" { } ''
+            mkdir -p "$out/lib"
+            cp ${./python/helios_circuit.py} "$out/lib/helios_circuit.py"
+          '';
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-v80-app = heliosQshellD3V80App;
@@ -1089,7 +1143,11 @@
           in
           pkgs.runCommand "helios-circuit-correction-serialization-test"
             {
-              nativeBuildInputs = [ pkgs.verilator pkgs.stdenv.cc pkgs.python3 ];
+              nativeBuildInputs = [
+                pkgs.verilator
+                pkgs.stdenv.cc
+                pkgs.python3
+              ];
             }
             ''
               helios_root=${circuitSource}/src/hdl/helios
@@ -1708,6 +1766,18 @@
           ultrascale = mkXilinxDevShell doctor.boards.u280;
 
           versal = mkXilinxDevShell doctor.boards.v80;
+          circuit = pkgs.mkShell {
+            packages = [
+              circuitPython
+              pkgs.verilator
+              pkgs.nixfmt-rfc-style
+              simulationTools.vivado
+              simulationDoctor.xilinxShell
+              xdb.packages.${system}.default
+            ];
+            COYOTE_NIX_XILINX_VERSION = "2025.1";
+            COYOTE_NIX_XILINX_SHELL = "${simulationDoctor.xilinxShell}/bin/xilinx-shell";
+          };
 
           xilinx = mkXilinxDevShell doctor.boards.u280;
         };
