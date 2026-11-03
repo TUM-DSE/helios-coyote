@@ -219,6 +219,30 @@
             '';
 
         nvidiaXvHwSource = mkHeliosNvidiaXvHwSource 15;
+        nvidiaRuntimeManifest = pkgs.writeText "helios-runtime-manifest.json" (
+          builtins.toJSON {
+            schema = "helios-circuit-runtime/1";
+            graphVariant = "nvidia-xv";
+            sourceRevision = inputs.self.rev or inputs.self.dirtyRev or "uncommitted";
+            coyoteRevision = coyote.rev;
+            coyoteNixRevision = coyoteNix.rev;
+            toolWrappersRevision = inputs.simulation-tools.rev;
+            doctorRevision = inputs.simulation-doctor.rev;
+            xdbRevision = xdb.rev;
+            xilinxVersion = "2025.1";
+            simClockPeriod = "4ns";
+            simClockHz = 250000000;
+            physicalClockClaim = false;
+            toolThreads = 8;
+            waves = false;
+            serviceBoundary = "first AXIS input tvalid&&tready through final AXIS output tvalid&&tready&&tlast; inclusive edges";
+            serviceObserver = "/tb_user/inst_DUT/inst_helios_host_link/sim_service_cycles";
+            kernelCounter = "32bit internal; wire low16 modulo65536; resets1 MEASUREMENT_LOADING; increments GROW/MERGE/PEELING";
+            overflowObserver = "/tb_user/inst_DUT/inst_helios_host_link/sim_kernel_low16_overflow";
+            instrumentationScope = "simulation-only observational registers guarded by SYNTHESIS; no UF datapath changes";
+            resourceScope = "USER synthesis only; static/shell excluded and not asserted zero; no P&R";
+          }
+        );
         mkNvidiaStage =
           extra:
           import "${coyoteNix}/lib/mkCoyoteHwStagePackage.nix" (
@@ -262,6 +286,7 @@
             mkdir -p "$out/helios"
             cp ${nvidiaXvHwSource}/{graph-manifest.json,source-sha256.txt} "$out/helios/"
             cp "$build_dir/CMakeCache.txt" "$out/helios/"
+            cp ${nvidiaRuntimeManifest} "$out/helios/runtime-manifest.json"
           '';
         };
         nvidiaXvSynthesis = mkNvidiaStage {
@@ -280,6 +305,7 @@
             mkdir -p "$out/helios"
             cp ${nvidiaXvHwSource}/{graph-manifest.json,source-sha256.txt} "$out/helios/"
             cp "$build_dir/CMakeCache.txt" "$out/helios/"
+            cp ${nvidiaRuntimeManifest} "$out/helios/runtime-manifest.json"
           '';
         };
 
@@ -696,6 +722,26 @@
           helios-d15-nvidia-xv-circuit-hw-source = nvidiaXvHwSource;
           helios-d15-nvidia-xv-circuit-v80-sim = nvidiaXvRuntime;
           helios-d15-nvidia-xv-circuit-v80-user-synth = nvidiaXvSynthesis;
+          circuit-counter-wrap =
+            pkgs.runCommand "helios-circuit-counter-wrap-test"
+              {
+                nativeBuildInputs = [
+                  pkgs.verilator
+                  pkgs.gcc
+                  pkgs.gnumake
+                  pkgs.python3
+                ];
+              }
+              ''
+                h=${nvidiaXvHwSource}/src/hdl/helios
+                verilator --binary --timing --build-jobs 8 -Wno-fatal --top-module circuit_counter_wrap_tb \
+                  -I$h/design/stage_controller -I$h/design/generics \
+                  $h/design/stage_controller/control_node_single_FPGA.v \
+                  $h/design/channels/serdes.sv $h/design/generics/fifo_fwft.v \
+                  ${./hw/tests/circuit_counter_wrap_tb.sv}
+                timeout 30s ./obj_dir/Vcircuit_counter_wrap_tb | tee "$out"
+                grep -q COUNTER_WRAP_PASS "$out"
+              '';
           circuit-codec = pkgs.runCommand "helios-circuit-codec" { } ''
             mkdir -p "$out/lib"
             cp ${./python/helios_circuit.py} "$out/lib/helios_circuit.py"
@@ -1868,6 +1914,7 @@
         };
 
         checks = {
+          circuit-counter-wrap = inputs.self.packages.${system}.circuit-counter-wrap;
           helios-host = heliosHost;
           shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
             cd ${./.}
