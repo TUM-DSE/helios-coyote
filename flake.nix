@@ -752,8 +752,9 @@
                 grep -q COUNTER_WRAP_PASS "$out"
               '';
           circuit-codec = pkgs.runCommand "helios-circuit-codec" { } ''
-            mkdir -p "$out/lib"
+            mkdir -p "$out/lib" "$out/share/helios"
             cp ${./python/helios_circuit.py} "$out/lib/helios_circuit.py"
+            cp ${./docs/circuit-nvidia-xv-qualified.json} "$out/share/helios/circuit-contract.json"
           '';
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
@@ -1998,6 +1999,17 @@
               ''
                 export PYTHONPATH=${./python}
                 python -m unittest discover -s ${./python} -p 'test_*.py' -v
+                python - ${./docs/circuit-nvidia-xv-qualified.json} ${./python/helios_circuit.py} <<'PY'
+                import hashlib,json,pathlib,sys
+                from helios_circuit import Geometry
+                contract=json.loads(pathlib.Path(sys.argv[1]).read_text())
+                geometry=json.loads(json.dumps(Geometry().manifest()))
+                assert contract['codec_module_sha256']==hashlib.sha256(pathlib.Path(sys.argv[2]).read_bytes()).hexdigest()
+                for key in ('abi','geometry','graph_sha256','request_bytes','response_bytes'):
+                    assert contract[key]==geometry[key], key
+                assert contract['channel_counts_NS_EW_UD_diagNS_diagEW_hook']==geometry['channel_counts']
+                assert contract['response_plane_bits']==geometry['correction_bits_per_round']
+                PY
                 touch "$out"
               '';
           circuit-correction-serialization-test = heliosCircuitCorrectionSerializationTest;

@@ -57,7 +57,7 @@ per-request service-counter checks:
 | empty |0|15|1438|1530|
 |1870, mask0 boundary |0|36|1459|1551|
 |7, mask1 boundary |1|36|1459|1551|
-|117, diagonalNS pair |0|24|1447|1539|
+|117, diagonalEW pair |0|24|1447|1539|
 |11, schedule-specific hook pair |0|24|1447|1539|
 
 The realized package declares `CLK_PERIOD=4ns` and `SIM_CLOCK_PERIOD=4ns`.
@@ -67,14 +67,32 @@ interval was below2^32, excluding an internal32bit counter wrap in these cases.
 The owned session closed normally without force. A previous30s wall-limited
 attempt ended before even the empty-case service interval had elapsed; the
 successful retry used120s completion wall budget without any RTL change.
-Broader directed/corpus validation and USER synthesis evidence remain separate
-gates; these five cases are not a LER estimate.
+A subsequent fresh53-case session used pinned qerror
+`d28caaa1b3fb90b39b7c67c432b16566cf5135e6` with opt-in public10us
+simulation steps followed by completion queries, avoiding the legacy10ns
+poll-loop overhead. All53 raw requests/responses passed independent replay
+through `scripts/audit_circuit_evidence.py`:26 fixture categories,6 mask1
+cases, all six correction-channel families, and corrections in rounds0,1,13,14
+(including final temporal closure). Kernel counts were15 for5 cases,24 for36,
+and36 for12; all native32bit/wire16bit counts matched with zero low16
+overflows. The five overlapping cases had **identical kernel, core-byte and
+AXIS event counters** to the earlier fine-polling run. Normal owned close was
+confirmed. Coarse-step idle overshoot is not a decoder latency measurement.
+
+Full53 evidence SHA256:
+`585fcc34b47725370484b75d15c9b2126ad2199c161b2f25e62f12e3f9605e6f`.
+Raw replay audit SHA256:
+`5aea9ba41d0b673124e46aa45c1745ca42ac4676cd810152c8c09692e668c06c`.
+These are directed stored-DEM mechanism checks, not a corpus LER estimate.
+Full-corpus replay and USER synthesis evidence remain separate pending gates.
 
 ## Public host API
 
 The flake exports `circuit-codec`, containing `lib/helios_circuit.py`, a
-standalone Python module with no third-party runtime dependencies. Consumers
-must pin the Helios revision together with their matching compiled runtime.
+standalone Python module with no third-party runtime dependencies, and
+`share/helios/circuit-contract.json` with source/graph/codec/mapping hashes and
+the qualified directed gate. Consumers must pin the Helios revision together
+with their matching compiled runtime.
 
 ```python
 from helios_circuit import CircuitCodec, Geometry, ORIGINAL_ABI, unpack_response
@@ -127,14 +145,19 @@ nix build .#checks.x86_64-linux.circuit-codec --cores 8 --max-jobs 1
 nix develop .#circuit --command python scripts/prove_nvidia_mapping.py \
   --bundle /absolute/path/to/d15_e1.00e-03_n10000-residuals.npz \
   --generator /absolute/path/to/b116-memory_circuit.py --out .build/nvidia-mapping
+scratch=/scratch/$USER/helios-d15
+mkdir -p "$scratch"
 nix build .#helios-d15-nvidia-xv-circuit-v80-sim \
-  --out-link .build/nvidia-runtime --cores 8 --max-jobs 1
+  --out-link "$scratch/runtime" --cores 8 --max-jobs 1
 nix build .#helios-d15-nvidia-xv-circuit-v80-user-synth \
-  --out-link .build/nvidia-user-synth --cores 8 --max-jobs 1
+  --out-link "$scratch/user-synth" --cores 8 --max-jobs 1
 ```
 
-Long builds should use the coordinator's durable background-job facility and
-immutable `git+file://...?...rev=COMMIT` input when source edits continue.
+Keep every new native workspace, mass command log, cache and waveform/trace
+under local scratch, never an NFS worktree. Only compact results, manifests and
+pointers belong in the worktree. Long builds should use the coordinator's
+durable background-job facility and immutable
+`git+file://...?...rev=COMMIT` input when source edits continue.
 The synthesis target builds the real Coyote USER application checkpoint and
 reports, not placement/routing/images. `reports/helios/user_utilization.rpt`
 distinguishes total LUTs, LUT logic, LUT memory and registers; the hierarchical
@@ -143,7 +166,10 @@ are outside that checkpoint, **not zero**. There is no post-route or
 physical-frequency claim.
 
 Each runtime exports `helios/{graph-manifest.json,source-sha256.txt,runtime-manifest.json,CMakeCache.txt}`.
-Vivado and xelab are bounded to8threads; waves are disabled. The realized
+Vivado and xelab are bounded to8threads; no waveform logging is requested.
+XSim can still create a large static-debug-metadata WDB even with no event
+logging; keep it on scratch. XSim2025.1 does not expose a
+`close_wave_database` Tcl command. The realized
 simulation `SIM_CLOCK_PERIOD=4ns` is250MHz, not the V80 hardware profile's clock.
 Confirm the generated package constants/cache when collecting results.
 
