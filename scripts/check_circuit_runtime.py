@@ -27,6 +27,25 @@ def observe(transport,path,output):
     return dict(zip(names,values))
 
 
+def snapshot_failure(transport,path,output):
+    """Read this still-owned poisoned session without advancing/resetting it."""
+    names=("sim_clock_cycle","sim_service_start","sim_core_start","sim_response_bytes",
+           "sim_service_active","sim_core_active","helios_dbg_stage",
+           "helios_core/controller/cycle_counter","helios_core/controller/measurement_rounds",
+           "helios_core/busy","helios_core/odd_clusters","helios_core/status_valid",
+           "helios_core/status_stage","helios_input_valid","helios_input_ready",
+           "helios_output_valid","helios_output_ready")
+    script="list "+" ".join(f"[list {name} [get_value -radix unsigned {path}/{name}]]" for name in names)
+    argv=[transport.config.executable,"sim","tcl",script,"--session",transport.config.session]
+    try:
+        result=subprocess.run(argv,cwd=transport.config.root,env=transport.env,capture_output=True,
+                              text=True,timeout=transport.config.command_timeout_s,check=False)
+        output.write_text(json.dumps({"argv":argv,"returncode":result.returncode,
+                                     "stdout":result.stdout,"stderr":result.stderr},indent=2))
+    except Exception as error:
+        output.write_text(json.dumps({"argv":argv,"error":str(error)},indent=2))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--config",type=Path,required=True)
@@ -54,7 +73,12 @@ def main():
                 bits=[0]*len(codec.mapping["detectors"])
                 for did in case["detector_ids"]: bits[did]^=1
                 packet=codec.encode(bits)
-                response=transport.exchange(packet,codec.geometry.response_bytes)
+                try:
+                    response=transport.exchange(packet,codec.geometry.response_bytes)
+                except Exception:
+                    evidence["failed_case"]=case["id"]
+                    snapshot_failure(transport,args.observer,args.out/f"{index:03d}.failure-observer.json")
+                    raise
                 (args.out/f"{index:03d}.request.bin").write_bytes(packet)
                 (args.out/f"{index:03d}.response.bin").write_bytes(response)
                 parsed=codec.validate_response(response,bits)
@@ -68,6 +92,9 @@ def main():
                 assert parsed["cycles_mod65536"]==status["sim_kernel_cycles"]%65536
                 assert status["sim_kernel_low16_overflow"]==int(status["sim_kernel_cycles"]>=65536)
                 assert status["sim_service_cycles"]>=status["sim_core_service_cycles"]>=status["sim_kernel_cycles"]
+                # The counter starts after core service begins: this independent
+                # 64bit interval excludes a possible internal32bit wrap.
+                assert status["sim_core_service_cycles"]<2**32
                 print(case["id"],parsed["prediction"],status,flush=True)
             evidence["passed"]=True
     finally:
