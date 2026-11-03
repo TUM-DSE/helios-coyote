@@ -1924,6 +1924,26 @@
 
         checks = {
           circuit-counter-wrap = inputs.self.packages.${system}.circuit-counter-wrap;
+          circuit-pair-channels =
+            pkgs.runCommand "helios-circuit-pair-channels-test"
+              {
+                nativeBuildInputs = [
+                  pkgs.verilator
+                  pkgs.gcc
+                  pkgs.gnumake
+                  pkgs.python3
+                ];
+              }
+              ''
+                h=${nvidiaXvHwSource}/src/hdl/helios
+                verilator --binary --timing --build-jobs 8 -Wno-fatal --top-module circuit_pair_channels_tb \
+                  -I$h/design/pe -I$h/design/channels -I$h/design/generics \
+                  $h/design/generics/tree_compare_solver.sv \
+                  $h/design/pe/processing_unit_single_FPGA_v2.v \
+                  $h/design/channels/neighbor_link_internal_v2.v ${./hw/tests/circuit_pair_channels_tb.sv}
+                timeout 30s ./obj_dir/Vcircuit_pair_channels_tb | tee "$out"
+                grep -q CIRCUIT_PAIR_CHANNELS_PASS "$out"
+              '';
           circuit-service-observer =
             pkgs.runCommand "helios-circuit-service-observer-test"
               {
