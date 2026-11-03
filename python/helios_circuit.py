@@ -179,6 +179,18 @@ class CircuitCodec:
             planes[k] |= 1<<(i*g.z+j)
         return b"\x01\x02"+b"".join(p.to_bytes(g.input_round_bytes,"little") for p in planes)
 
+    def expected_boundary(self,detectors):
+        # Reuse the request validator: full width, binary inputs and zero isolates.
+        self.encode(detectors)
+        return sorted(tuple(row["pu"]) for bit,row in zip(detectors,self.mapping["detectors"])
+                      if bit and row["pu"] is not None)
+
+    def validate_response(self,response,detectors):
+        parsed=self.parse(response)
+        if parsed["correction_boundary"]!=self.expected_boundary(detectors):
+            raise ValueError("correction boundary does not match relevant input X syndrome")
+        return parsed
+
     def parse(self,response):
         g=self.geometry
         parsed=unpack_response(response,g)

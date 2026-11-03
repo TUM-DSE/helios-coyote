@@ -56,12 +56,16 @@ codec = CircuitCodec.from_file("detector-map.json")
 codec.validate_circuit_text(circuit_text)  # exact textual SHA256 binding
 packet = codec.encode(full_3360_binary_detector_vector)
 response = transport.exchange(packet, codec.geometry.response_bytes)
-result = codec.parse(response)
+result = codec.validate_response(response, full_3360_binary_detector_vector)
 residual_prediction = result["prediction"]
 # qerror owns final_prediction = residual_prediction XOR cached_predecoder_obs
 ```
 
-`parse` also exposes correction planes, their detector boundary, iteration
+`validate_response` rejects any correction whose detector boundary differs
+from the relevant input syndrome, even if its logical bit appears plausible.
+`expected_boundary(detectors)` exposes that expected boundary. `parse` alone
+is framing/projection only; replay consumers must use `validate_response`.
+Both expose correction planes, their detector boundary, iteration
 modulo256 and native kernel cycles modulo65536. A transport owns the persistent
 session; the codec neither opens hardware nor launches another controller.
 
@@ -78,6 +82,8 @@ kernel cycles. Each of15 correction planes is serialized MSB first; original
 planes occupy77bytes exactly. `unpack_response(response,Geometry(15,ORIGINAL_ABI))`
 parses actual original diagonal framing but makes **no** NVIDIA mapping claim.
 The legacy618-byte NS/EW/UD parser is incompatible with both ABIs.
+The compiled `circuit-serializer-framing` check exercises the actual RTL
+serializer at widths602 and616, including highest/lowest bits and low padding.
 
 Adapted requests are212bytes: `01 02` followed by15 planes of14bytes, little
 endian (bit `i*7+j`); planes arrive increasing k and shift into the systolic

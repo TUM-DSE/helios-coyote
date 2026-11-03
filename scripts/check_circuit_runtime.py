@@ -57,12 +57,10 @@ def main():
                 response=transport.exchange(packet,codec.geometry.response_bytes)
                 (args.out/f"{index:03d}.request.bin").write_bytes(packet)
                 (args.out/f"{index:03d}.response.bin").write_bytes(response)
-                parsed=codec.parse(response)
-                expected_boundary=sorted(tuple(row["pu"]) for bit,row in zip(bits,codec.mapping["detectors"]) if bit and row["pu"] is not None)
+                parsed=codec.validate_response(response,bits)
                 record={"id":case["id"],"expected":case["expected_residual_observable"],**parsed,
                         "exchange":transport.last_exchange}
                 records.append(record)
-                assert parsed["correction_boundary"]==expected_boundary,(case["id"],"correction syndrome mismatch")
                 assert parsed["prediction"]==case["expected_residual_observable"],(case["id"],"prediction mismatch")
                 status=observe(transport,args.observer,args.out/f"{index:03d}.observer.json")
                 record["observer"]=status

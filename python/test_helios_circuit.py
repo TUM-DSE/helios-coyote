@@ -40,6 +40,15 @@ class CircuitCodecTest(unittest.TestCase):
         with self.assertRaises(ValueError): self.codec.encode([1])
         with self.assertRaises(ValueError): self.codec.encode([2,0,0])
 
+    def test_response_must_correct_input_boundary(self):
+        empty=self.response([0]*15)
+        self.assertEqual(self.codec.validate_response(empty,[0,1,0])["prediction"],0)
+        self.assertEqual(self.codec.expected_boundary([1,0,0]),[(0,0,0)])
+        with self.assertRaises(ValueError): self.codec.validate_response(empty,[1,0,0])
+        ci=next(i for i,c in enumerate(self.codec.channels) if c.a==(0,0,0) and c.b is None)
+        values=[0]*15;values[0]=1<<ci
+        self.assertEqual(self.codec.validate_response(self.response(values),[1,1,0])["prediction"],1)
+
     def test_every_active_correction_channel(self):
         for (ends,mask),(k,ci) in self.g.graph().items():
             values=[0]*15;values[k]=1<<ci

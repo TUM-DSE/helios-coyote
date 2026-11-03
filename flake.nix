@@ -1915,6 +1915,22 @@
 
         checks = {
           circuit-counter-wrap = inputs.self.packages.${system}.circuit-counter-wrap;
+          circuit-serializer-framing =
+            pkgs.runCommand "helios-circuit-serializer-framing-test"
+              {
+                nativeBuildInputs = [
+                  pkgs.verilator
+                  pkgs.gcc
+                  pkgs.gnumake
+                  pkgs.python3
+                ];
+              }
+              ''
+                verilator --binary --timing --build-jobs 8 -Wno-fatal --top-module circuit_serializer_framing_tb \
+                  ${./hw/src/hdl/helios/design/channels/serdes.sv} ${./hw/tests/circuit_serializer_framing_tb.sv}
+                timeout 30s ./obj_dir/Vcircuit_serializer_framing_tb | tee "$out"
+                grep -q CIRCUIT_SERIALIZER_FRAMING_PASS "$out"
+              '';
           helios-host = heliosHost;
           shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
             cd ${./.}
