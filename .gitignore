@@ -9,6 +9,10 @@ compile_commands.json
 # Nix outputs
 result
 
+# Python bytecode
+__pycache__/
+*.pyc
+
 # Misc
 .pi
 .plans
