@@ -84,14 +84,55 @@ Full53 evidence SHA256:
 Raw replay audit SHA256:
 `5aea9ba41d0b673124e46aa45c1745ca42ac4676cd810152c8c09692e668c06c`.
 These are directed stored-DEM mechanism checks, not a corpus LER estimate.
-Full-corpus replay and USER synthesis evidence remain separate pending gates.
+An additional original-residual pilot replayed supplied shot IDs0,1,17,7975.
+All four raw responses passed complete correction-boundary and counter checks.
+Residual predictions `[0,0,1,0]` XOR cached predecoder bits `[1,0,1,1]` once
+produce `[1,0,0,1]`, matching those rows' original truth. In particular an empty
+corrector response must not force final observable0: shot0 has predecoder bit1.
+Kernel counts were15/15/70/36 and AXIS service1530/1530/1585/1551. This remains
+a four-row budget/mapping pilot, not an all-shot LER estimate. Full-corpus
+replay remains pending with the qerror owner.
+
+## Exact USER synthesis resources
+
+The same immutable7fc source/graph was synthesized with Vivado2025.1
+Build6140274 for `xcv80-lsva4737-2MHP-e-S`. Native report state is
+**Synthesized**; this is not placement, routing, floorplan-fit or physical
+clock qualification. Source inventory SHA256 matches the simulated package:
+`49e4f6d4d3a8c98934632ca6342da0bb9092effa08adc98d0c68fd76fab0d81e`.
+
+| Native hierarchy scope | Total LUTs | LUT logic | LUT memory | FF/registers |
+|---|---:|---:|---:|---:|
+| Full USER checkpoint (`design_user_wrapper_0`) |573849|572935|914|258845|
+| Application including debug ILA |569969|569055|914|249192|
+| Helios core including native packet controller |565893|565541|352|240397|
+| UF decoding graph alone |542842|542842|0|239573|
+| Debug ILA alone |4061|3499|562|7614|
+
+LUT memory includes352 LUTRAMs and562 SRLs at full USER scope; there are zero
+latches. The native black-box section is empty and the hierarchy includes the
+resolved ILA/AXIS IPs. The additional3880 LUTs/9653 FFs between full USER and
+application are **Coyote USER-side wrapper** overhead, not shell resources.
+Shell/static are outside this checkpoint, separately unmeasured, not zero.
+Do not compare a graph-only number to another decoder's full application total.
+
+The raw utilization/hierarchy reports and233MiB checkpoint remain in the
+synthesis package. Checkpoint SHA256:
+`e9099e8d3bf03d2a446b99f256717dc4a0e5032d194678e7457fa969505949c7`.
+`circuit-nvidia-xv-resources.json` records exact hierarchy paths, native metric
+categories and report/config/source hashes. A read-only checkpoint audit
+confirmed1680 processing units, zero unresolved black boxes and zero
+simulation-observer cells in synthesis. Its result SHA256 is
+`77afbe32503af817d4f462503c7e6f1521a45737f0a05feb8b76deda10da8469`.
+No implementation commands were run.
 
 ## Public host API
 
 The flake exports `circuit-codec`, containing `lib/helios_circuit.py`, a
 standalone Python module with no third-party runtime dependencies, and
-`share/helios/circuit-contract.json` with source/graph/codec/mapping hashes and
-the qualified directed gate. Consumers must pin the Helios revision together
+`share/helios/circuit-contract.json` with source/graph/codec/mapping hashes,
+the qualified directed/original-row pilot gates, and sibling
+`circuit-nvidia-xv-resources.json` for exact USER synthesis scope. Consumers must pin the Helios revision together
 with their matching compiled runtime.
 
 ```python
@@ -112,6 +153,9 @@ is framing/projection only; replay consumers must use `validate_response`.
 Both expose correction planes, their detector boundary, iteration
 modulo256 and native kernel cycles modulo65536. A transport owns the persistent
 session; the codec neither opens hardware nor launches another controller.
+Qualification is strictly one outstanding request. Concatenated/pipelined
+multi-request streams are not qualified: correction serialization can outlive
+algorithm IDLE, and the controller does not credit its finite response FIFO.
 
 ABIs are explicit, not inferred from packet lengths:
 

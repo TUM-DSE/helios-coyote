@@ -82,6 +82,7 @@ def summarize(package,out):
     graph=package/"helios/graph-manifest.json"
     source=package/"helios/source-sha256.txt"
     scope=package/"reports/helios/scope.txt"
+    cache=package/"helios/CMakeCache.txt"
     metrics=parse_report(report.read_text())
     hierarchy_metrics=parse_hierarchy(hierarchy.read_text())
     assert all(metrics[key]==hierarchy_metrics[0][key] for key in ("total_lut","lut_logic","lut_memory","ff"))
@@ -93,7 +94,7 @@ def summarize(package,out):
             "shell_resources":"excluded; not zero and not estimated",
             "physical_claim":"synthesis only; no placement, routing or physical frequency evidence",
             "artifact_sha256":{str(p.relative_to(package)):digest(p) for p in
-                               (report,hierarchy,checkpoint,runtime,graph,source,scope)}}
+                               (report,hierarchy,checkpoint,runtime,graph,source,scope,cache)}}
     out.write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result["metrics"],indent=2))
 

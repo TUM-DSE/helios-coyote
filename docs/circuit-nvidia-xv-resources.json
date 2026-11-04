@@ -1,0 +1,47 @@
+{
+  "schema": "helios-circuit-qualified-resources/1",
+  "phase": "synthesis only; no placement, routing, floorplan-fit, Fmax or deployed-image claim",
+  "source_revision": "7fcf055a78dc6f0a8e612a6e2053f5ed3b78ac41",
+  "variant": "NVIDIA-XV schedule adaptation; uniform weight2 X marginal",
+  "geometry": [16, 7, 15],
+  "graph_sha256": "4a0ab00f6ab895818d8464c1601d0e4c9ca8dc11ac35cf63a0fb979cd1a1682c",
+  "rtl_source_inventory_sha256": "49e4f6d4d3a8c98934632ca6342da0bb9092effa08adc98d0c68fd76fab0d81e",
+  "tool": "Vivado2025.1 Build6140274",
+  "part": "xcv80-lsva4737-2MHP-e-S",
+  "netlist_top": "design_user_wrapper_0",
+  "unresolved_black_boxes": [],
+  "resolved_ip_scope": "ILA and AXIS IPs are present in native utilization hierarchy; not implicitly counted as zero",
+  "metrics": {"total_lut": 573849, "lut_logic": 572935, "lut_memory": 914, "ff": 258845, "registers": 258845, "latches": 0},
+  "scopes": [
+    {"name":"full USER checkpoint, including Coyote USER-side wrapper","path":"design_user_wrapper_0","total_lut":573849,"lut_logic":572935,"lut_memory":914,"ff":258845,"ramb36":30,"ramb18":4},
+    {"name":"application including debug ILA","path":"design_user_wrapper_0/inst_user_c0_0","total_lut":569969,"lut_logic":569055,"lut_memory":914,"ff":249192,"ramb36":14,"ramb18":2},
+    {"name":"debug ILA","path":"design_user_wrapper_0/inst_user_c0_0/inst_ila_perf_host","total_lut":4061,"lut_logic":3499,"lut_memory":562,"ff":7614,"ramb36":14,"ramb18":2},
+    {"name":"Helios host link, excluding ILA","path":"design_user_wrapper_0/inst_user_c0_0/inst_helios_host_link","total_lut":565908,"lut_logic":565556,"lut_memory":352,"ff":241578,"ramb36":0,"ramb18":0},
+    {"name":"Helios core including native packet controller","path":"design_user_wrapper_0/inst_user_c0_0/inst_helios_host_link/helios_core","total_lut":565893,"lut_logic":565541,"lut_memory":352,"ff":240397,"ramb36":0,"ramb18":0},
+    {"name":"native packet controller","path":"design_user_wrapper_0/inst_user_c0_0/inst_helios_host_link/helios_core/controller","total_lut":23051,"lut_logic":22699,"lut_memory":352,"ff":824,"ramb36":0,"ramb18":0},
+    {"name":"UF decoding graph only","path":"design_user_wrapper_0/inst_user_c0_0/inst_helios_host_link/helios_core/decoding_graph_rsc","total_lut":542842,"lut_logic":542842,"lut_memory":0,"ff":239573,"ramb36":0,"ramb18":0}
+  ],
+  "user_wrapper_overhead_excluding_application": {"total_lut":3880,"lut_logic":3880,"lut_memory":0,"ff":9653,"qualification":"USER-side overhead, NOT shell/static"},
+  "shell_static": {"scope":"separate and outside this checkpoint","resources":"not measured here; not zero or estimated"},
+  "native_checkpoint_audit": {
+    "passed": true,
+    "processing_units": 1680,
+    "unresolved_black_boxes": 0,
+    "simulation_observer_cells": 0,
+    "phase": "read-only synthesized checkpoint inspection, no implementation commands",
+    "script_revision": "8d053ecf9b0d69c604f64f481de4b835328bdf23",
+    "script_sha256": "1ba0f7441b4926a3df4b1ce807845d58a0ed884ea8f2352edc35df07e10a3cb7",
+    "result_sha256": "77afbe32503af817d4f462503c7e6f1521a45737f0a05feb8b76deda10da8469",
+    "native_log_sha256": "9f925d99d2550efa4a9a1e3dcfa38d46eb03a643ae24e9f653fea8521533c6ec"
+  },
+  "artifact_sha256": {
+    "reports/helios/user_utilization.rpt":"7217ca2650764af4cb4a5c69384d6ee2131c1c300f64b2f0bb8b061990bced19",
+    "reports/helios/user_hierarchy.rpt":"4cd01b2f315cc56ea20500e4ebcc58136a7e0b8934b7d70dae521874341bb812",
+    "checkpoints/config_0/user_synthed_c0_0.dcp":"e9099e8d3bf03d2a446b99f256717dc4a0e5032d194678e7457fa969505949c7",
+    "helios/runtime-manifest.json":"b972d9604bc98db477ad87f3bff1d7e5447e310664a25e607fd0fe9bd13e6607",
+    "helios/graph-manifest.json":"a32058b70b5c8bd9ac13a6349fcdaf4dc19907f80c1d8cbc059c6c2e55ffcb0e",
+    "helios/source-sha256.txt":"49e4f6d4d3a8c98934632ca6342da0bb9092effa08adc98d0c68fd76fab0d81e",
+    "helios/CMakeCache.txt":"13ea4ffaf7032e4e4985f6431ca02bdf558a6b7bc7c2f284b9e59fb31774b0a7",
+    "reports/helios/scope.txt":"52ac31969b7cf5df4c18f34c699a7ff898b2c35f3e2f3863a53edb7471c9cc44"
+  }
+}

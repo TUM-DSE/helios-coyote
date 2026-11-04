@@ -755,6 +755,7 @@
             mkdir -p "$out/lib" "$out/share/helios"
             cp ${./python/helios_circuit.py} "$out/lib/helios_circuit.py"
             cp ${./docs/circuit-nvidia-xv-qualified.json} "$out/share/helios/circuit-contract.json"
+            cp ${./docs/circuit-nvidia-xv-resources.json} "$out/share/helios/circuit-nvidia-xv-resources.json"
           '';
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
@@ -1999,7 +2000,7 @@
               ''
                 export PYTHONPATH=${./python}
                 python -m unittest discover -s ${./python} -p 'test_*.py' -v
-                python - ${./docs/circuit-nvidia-xv-qualified.json} ${./python/helios_circuit.py} <<'PY'
+                python - ${./docs/circuit-nvidia-xv-qualified.json} ${./python/helios_circuit.py} ${./docs/circuit-nvidia-xv-resources.json} <<'PY'
                 import hashlib,json,pathlib,sys
                 from helios_circuit import Geometry
                 contract=json.loads(pathlib.Path(sys.argv[1]).read_text())
@@ -2009,6 +2010,17 @@
                     assert contract[key]==geometry[key], key
                 assert contract['channel_counts_NS_EW_UD_diagNS_diagEW_hook']==geometry['channel_counts']
                 assert contract['response_plane_bits']==geometry['correction_bits_per_round']
+                resource_path=pathlib.Path(sys.argv[3])
+                assert contract['user_synthesis_resources_sha256']==hashlib.sha256(resource_path.read_bytes()).hexdigest()
+                resources=json.loads(resource_path.read_text())
+                assert resources['graph_sha256']==geometry['graph_sha256']
+                assert resources['rtl_source_inventory_sha256']==contract['rtl_source_inventory_sha256']
+                metrics=resources['metrics']
+                assert metrics['total_lut']==metrics['lut_logic']+metrics['lut_memory']
+                assert metrics['registers']==metrics['ff']+metrics['latches']
+                audit=resources['native_checkpoint_audit']
+                assert audit['passed'] and audit['processing_units']==16*7*15
+                assert audit['unresolved_black_boxes']==audit['simulation_observer_cells']==0
                 PY
                 touch "$out"
               '';

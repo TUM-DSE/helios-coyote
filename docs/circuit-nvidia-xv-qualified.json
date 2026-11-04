@@ -57,8 +57,30 @@
     "owned_session_closed_normally": true,
     "scope": "directed stored-DEM mechanisms, not a full-corpus LER estimate"
   },
+  "original_residual_pilot": {
+    "passed": true,
+    "pilot_only": true,
+    "selected_original_shot_ids": [0, 1, 17, 7975],
+    "residual_predictions": [0, 0, 1, 0],
+    "cached_predecoder_observables": [1, 0, 1, 1],
+    "final_predictions_XOR_once": [1, 0, 0, 1],
+    "original_truth": [1, 0, 0, 1],
+    "kernel_cycles": [15, 15, 70, 36],
+    "core_service_cycles": [1438, 1438, 1493, 1459],
+    "axis_service_cycles": [1530, 1530, 1585, 1551],
+    "all_correction_boundaries_equal_input": true,
+    "observed_low16_overflows": 0,
+    "native_jsonl_sha256": "03d43babf79123d1a366efe77b61e1df525fa5d7a36bbc4f28d676faee3062b4",
+    "run_json_sha256": "ae439fee396f29b7d86948842b58496fad3a7946e60be3c1899536ca8b33e14a",
+    "raw_audit_sha256": "44c2bf594d43f1d45c1f07383bddf5bcf09a9915bffe13702af81d5db36bff15",
+    "qerror_source_revision": "049958318b4c9eeeab83df721e0b1f1dc15abfbc",
+    "scope": "original residual-row budget/mapping pilot only, not all-shot LER"
+  },
+  "qualification_inflight_requests": 1,
   "corpus_status": "pending qerror lead",
-  "user_synthesis_status": "pending exact-source USER synthesis",
+  "user_synthesis_status": "passed exact-source USER synthesis and read-only checkpoint audit",
+  "user_synthesis_resources": "circuit-nvidia-xv-resources.json",
+  "user_synthesis_resources_sha256": "bda15eb07fdc4e13b5d02ddbc6558c18cc600b47d4405f311d63f516f68614b8",
   "shell_resource_scope": "separate; excluded from USER, not zero or estimated",
   "fixture_caveat": "Historical original generator unproven; b116 reconstruction ASSUMED; nominal p from filename; from_single_p is not SI1000; existing traces and cached Ising only, no inference"
 }
