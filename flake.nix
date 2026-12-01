@@ -11,17 +11,10 @@
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    deployment-coyote = {
-      url = "github:taugoust/Coyote/develop";
-      flake = false;
-    };
-    deployment-coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/master";
-      inputs.coyote.follows = "deployment-coyote";
-      inputs.coyoteDriver.follows = "deployment-coyote";
-      inputs.flake-utils.follows = "flake-utils";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Host software, drivers and deployment tools use the same Coyote and
+    # coyote-nix as the QShell shell the applications are built against.
+    deployment-coyote.follows = "qshell/coyote";
+    deployment-coyote-nix.follows = "qshell/coyote-nix";
     qshell = {
       url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=chore/coyote-master-toolchain";
       inputs.flake-utils.follows = "flake-utils";
