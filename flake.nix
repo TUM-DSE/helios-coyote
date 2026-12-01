@@ -808,7 +808,7 @@
 
               rtl = Path(sys.argv[1]).read_text()
               synthesis_rtl = rtl.split("`ifndef SYNTHESIS", 1)[0]
-              response_fsm = synthesis_rtl.split("case (state)", 1)[1]
+              response_fsm = synthesis_rtl.split("case (state)", 1)[1].split("endcase", 1)[0]
               forbidden = (
                   "helios_axis_out.t",
                   "count_keep(",
@@ -889,6 +889,7 @@
             ''
               mkdir -p build
               verilator \
+                -DHELIOS_NATIVE_BYTE_IO \
                 --binary \
                 --timing \
                 --assert \
@@ -902,6 +903,7 @@
 
               mkdir -p build-circuit
               verilator \
+                -DHELIOS_NATIVE_BYTE_IO \
                 --binary \
                 --timing \
                 --assert \
@@ -915,6 +917,7 @@
 
               mkdir -p build-registered-d9
               verilator \
+                -DHELIOS_NATIVE_BYTE_IO \
                 --binary \
                 --timing \
                 --assert \
@@ -930,6 +933,7 @@
 
               mkdir -p build-registered-d13
               verilator \
+                -DHELIOS_NATIVE_BYTE_IO \
                 --binary \
                 --timing \
                 --assert \
@@ -945,6 +949,7 @@
 
               mkdir -p build-response-buffer
               verilator \
+                -DHELIOS_NATIVE_BYTE_IO \
                 --binary \
                 --timing \
                 --assert \
@@ -1019,6 +1024,7 @@
             ''
               mkdir -p build
               verilator \
+                -DHELIOS_NATIVE_BYTE_IO \
                 --binary \
                 --timing \
                 --assert \

@@ -5,7 +5,7 @@
 
 import lynxTypes::*;
 
-// QSH2 envelope adapter for a phenomenological Helios application. Complete
+// QSH2 envelope adapter for a Helios application. Complete
 // QSH2 requests are buffered and validated before their payload is exposed to
 // Helios. Native responses are buffered until their exact sparse payload size
 // is known, then emitted as a correctly framed multi-beat correction record.
@@ -590,6 +590,48 @@ always_ff @(posedge aclk) begin
     end
 end
 
+`ifndef HELIOS_NATIVE_BYTE_IO
+`ifdef HELIOS_NOISE_MODEL_CIRCUIT
+`define HELIOS_NATIVE_WIDE_IO
+`endif
+`endif
+
+`ifdef HELIOS_NATIVE_WIDE_IO
+// Circuit-noise Helios takes whole native beats and loads one round per cycle;
+// its native byte format is unchanged. HELIOS_NATIVE_BYTE_IO selects the
+// byte-serial native interface instead.
+logic helios_reset;
+always_ff @(posedge aclk) helios_reset <= ~aresetn;
+
+helios_native_wide_core #(
+    .GRID_WIDTH_X(GRID_WIDTH_X),
+    .GRID_WIDTH_Z(GRID_WIDTH_Z),
+    .GRID_WIDTH_U(GRID_WIDTH_U),
+    .MAX_WEIGHT(MAX_WEIGHT),
+    .DATA_W(AXIS_DATA_W)
+) inst_helios_native (
+    .clk(aclk),
+    .reset(helios_reset),
+    .s_tdata(helios_axis_in.tdata),
+    .s_tkeep(helios_axis_in.tkeep),
+    .s_tlast(helios_axis_in.tlast),
+    .s_tvalid(helios_axis_in.tvalid),
+    .s_tready(helios_axis_in.tready),
+    .m_tdata(helios_axis_out.tdata),
+    .m_tkeep(helios_axis_out.tkeep),
+    .m_tlast(helios_axis_out.tlast),
+    .m_tvalid(helios_axis_out.tvalid),
+    .m_tready(helios_axis_out.tready),
+    .stage(dbg_stage)
+);
+assign helios_axis_out.tid = '0;
+assign dbg_rx_byte_valid = 1'b0;
+assign dbg_rx_byte_ready = 1'b0;
+assign dbg_tx_byte_valid = 1'b0;
+assign dbg_tx_byte_ready = 1'b0;
+assign dbg_rx_byte = '0;
+assign dbg_tx_byte = '0;
+`else
 helios_coyote_wrapper #(
     .GRID_WIDTH_X(GRID_WIDTH_X),
     .GRID_WIDTH_Z(GRID_WIDTH_Z),
@@ -609,6 +651,7 @@ helios_coyote_wrapper #(
     .dbg_tx_byte(dbg_tx_byte),
     .dbg_stage(dbg_stage)
 );
+`endif
 
 `ifndef SYNTHESIS
 initial begin
