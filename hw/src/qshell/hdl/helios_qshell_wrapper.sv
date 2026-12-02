@@ -5,10 +5,12 @@
 
 import lynxTypes::*;
 
-// QSH2 envelope adapter for a Helios application. Complete
-// QSH2 requests are buffered and validated before their payload is exposed to
-// Helios. Native responses are buffered until their exact sparse payload size
-// is known, then emitted as a correctly framed multi-beat correction record.
+// QSH2 envelope adapter for a Helios application. Word-wide circuit Helios
+// uses helios_qshell_streaming_adapter. For byte-serial Helios, complete QSH2
+// requests are buffered and validated before their payload is exposed to
+// Helios, and native responses are buffered until their exact sparse payload
+// size is known, then emitted as a correctly framed multi-beat correction
+// record.
 module helios_qshell_wrapper #(
     parameter int GRID_WIDTH_X = `HELIOS_GRID_WIDTH_X,
     parameter int GRID_WIDTH_Z = `HELIOS_GRID_WIDTH_Z,
@@ -33,6 +35,47 @@ module helios_qshell_wrapper #(
 `include "qshell_abi_generated.svh"
 `include "helios_schema.svh"
 
+`ifndef HELIOS_NATIVE_BYTE_IO
+`ifdef HELIOS_NOISE_MODEL_CIRCUIT
+`define HELIOS_NATIVE_WIDE_IO
+`endif
+`endif
+
+`ifdef HELIOS_NATIVE_WIDE_IO
+// Circuit-noise Helios takes whole native beats, so QSH2 framing streams
+// through it in both directions. HELIOS_NATIVE_BYTE_IO selects the
+// byte-serial native interface and the buffering adapter below instead.
+helios_qshell_streaming_adapter #(
+    .GRID_WIDTH_X(GRID_WIDTH_X),
+    .GRID_WIDTH_Z(GRID_WIDTH_Z),
+    .GRID_WIDTH_U(GRID_WIDTH_U),
+    .MAX_WEIGHT(MAX_WEIGHT),
+    .DATA_W($bits(axis_in.tdata)),
+    .ID_W($bits(axis_in.tid))
+) inst_streaming_adapter (
+    .aclk(aclk),
+    .aresetn(aresetn),
+    .in_tdata(axis_in.tdata),
+    .in_tkeep(axis_in.tkeep),
+    .in_tid(axis_in.tid),
+    .in_tlast(axis_in.tlast),
+    .in_tvalid(axis_in.tvalid),
+    .in_tready(axis_in.tready),
+    .out_tdata(axis_out.tdata),
+    .out_tkeep(axis_out.tkeep),
+    .out_tid(axis_out.tid),
+    .out_tlast(axis_out.tlast),
+    .out_tvalid(axis_out.tvalid),
+    .out_tready(axis_out.tready),
+    .stage(dbg_stage)
+);
+assign dbg_rx_byte_valid = 1'b0;
+assign dbg_rx_byte_ready = 1'b0;
+assign dbg_tx_byte_valid = 1'b0;
+assign dbg_tx_byte_ready = 1'b0;
+assign dbg_rx_byte = '0;
+assign dbg_tx_byte = '0;
+`else
 localparam int AXIS_DATA_W = $bits(axis_in.tdata);
 localparam int AXIS_KEEP_W = $bits(axis_in.tkeep);
 localparam int HEADER_BITS = QSHELL_HEADER_BYTES * 8;
@@ -590,48 +633,6 @@ always_ff @(posedge aclk) begin
     end
 end
 
-`ifndef HELIOS_NATIVE_BYTE_IO
-`ifdef HELIOS_NOISE_MODEL_CIRCUIT
-`define HELIOS_NATIVE_WIDE_IO
-`endif
-`endif
-
-`ifdef HELIOS_NATIVE_WIDE_IO
-// Circuit-noise Helios takes whole native beats and loads one round per cycle;
-// its native byte format is unchanged. HELIOS_NATIVE_BYTE_IO selects the
-// byte-serial native interface instead.
-logic helios_reset;
-always_ff @(posedge aclk) helios_reset <= ~aresetn;
-
-helios_native_wide_core #(
-    .GRID_WIDTH_X(GRID_WIDTH_X),
-    .GRID_WIDTH_Z(GRID_WIDTH_Z),
-    .GRID_WIDTH_U(GRID_WIDTH_U),
-    .MAX_WEIGHT(MAX_WEIGHT),
-    .DATA_W(AXIS_DATA_W)
-) inst_helios_native (
-    .clk(aclk),
-    .reset(helios_reset),
-    .s_tdata(helios_axis_in.tdata),
-    .s_tkeep(helios_axis_in.tkeep),
-    .s_tlast(helios_axis_in.tlast),
-    .s_tvalid(helios_axis_in.tvalid),
-    .s_tready(helios_axis_in.tready),
-    .m_tdata(helios_axis_out.tdata),
-    .m_tkeep(helios_axis_out.tkeep),
-    .m_tlast(helios_axis_out.tlast),
-    .m_tvalid(helios_axis_out.tvalid),
-    .m_tready(helios_axis_out.tready),
-    .stage(dbg_stage)
-);
-assign helios_axis_out.tid = '0;
-assign dbg_rx_byte_valid = 1'b0;
-assign dbg_rx_byte_ready = 1'b0;
-assign dbg_tx_byte_valid = 1'b0;
-assign dbg_tx_byte_ready = 1'b0;
-assign dbg_rx_byte = '0;
-assign dbg_tx_byte = '0;
-`else
 helios_coyote_wrapper #(
     .GRID_WIDTH_X(GRID_WIDTH_X),
     .GRID_WIDTH_Z(GRID_WIDTH_Z),
@@ -651,7 +652,6 @@ helios_coyote_wrapper #(
     .dbg_tx_byte(dbg_tx_byte),
     .dbg_stage(dbg_stage)
 );
-`endif
 
 `ifndef SYNTHESIS
 initial begin
@@ -677,6 +677,8 @@ always_ff @(posedge aclk) begin
             else $error("Native response shape metadata was not atomic");
     end
 end
+`endif
+
 `endif
 
 endmodule

@@ -1,0 +1,288 @@
+`timescale 1ns / 1ps
+
+// QSH2 framing for word-wide Helios, streamed in both directions.
+//
+// Request: the header of the first beat is checked as it arrives. Each later
+// beat is joined with the 16 payload bytes held from the previous one and
+// passed to Helios one cycle after it arrives, so Helios starts as soon as
+// the last request beat is in. A record whose header is not a complete Helios
+// syndrome request is dropped whole, without a response.
+//
+// Response: Helios lays its response out behind a header-sized gap and
+// releases each beat as soon as the round corrections it carries exist. The
+// adapter fills the header into the first beat and forwards every beat
+// through one register, so the correction record leaves while Helios is still
+// reading out later rounds.
+module helios_qshell_streaming_adapter #(
+    parameter int GRID_WIDTH_X = 4,
+    parameter int GRID_WIDTH_Z = 1,
+    parameter int GRID_WIDTH_U = 3,
+    parameter int MAX_WEIGHT = 2,
+    parameter int DATA_W = 512,
+    parameter int ID_W = 6
+) (
+    input  logic                aclk,
+    input  logic                aresetn,
+
+    input  logic [DATA_W-1:0]   in_tdata,
+    input  logic [DATA_W/8-1:0] in_tkeep,
+    input  logic [ID_W-1:0]     in_tid,
+    input  logic                in_tlast,
+    input  logic                in_tvalid,
+    output logic                in_tready,
+
+    output logic [DATA_W-1:0]   out_tdata,
+    output logic [DATA_W/8-1:0] out_tkeep,
+    output logic [ID_W-1:0]     out_tid,
+    output logic                out_tlast,
+    output logic                out_tvalid,
+    input  logic                out_tready,
+
+    output logic [2:0]          stage
+);
+
+`include "qshell_abi_generated.svh"
+`include "helios_schema.svh"
+
+localparam int KEEP_W = DATA_W / 8;
+localparam int HEADER_BITS = QSHELL_HEADER_BYTES * 8;
+localparam int CARRY_BYTES = KEEP_W - QSHELL_HEADER_BYTES;
+localparam int CARRY_BITS = CARRY_BYTES * 8;
+
+localparam int REQUEST_BYTES =
+    2 + GRID_WIDTH_U * ((GRID_WIDTH_X * GRID_WIDTH_Z + 7) / 8);
+localparam int CORRECTION_BITS_PER_ROUND =
+    (GRID_WIDTH_X - 1) * GRID_WIDTH_Z +
+    ((GRID_WIDTH_X - 1) * GRID_WIDTH_Z + 1) +
+    GRID_WIDTH_X * GRID_WIDTH_Z +
+    (GRID_WIDTH_X - 2) * GRID_WIDTH_Z +
+    (GRID_WIDTH_X - 2) * GRID_WIDTH_Z - 1 +
+    (GRID_WIDTH_X - 2) * (GRID_WIDTH_Z - 1);
+localparam int RESPONSE_BYTES =
+    3 + GRID_WIDTH_U * ((CORRECTION_BITS_PER_ROUND + 7) / 8);
+
+function automatic logic [KEEP_W-1:0] keep_for_bytes(input int bytes);
+    logic [KEEP_W-1:0] keep;
+    begin
+        keep = '0;
+        for (int lane = 0; lane < KEEP_W; lane++)
+            keep[lane] = lane < bytes;
+        keep_for_bytes = keep;
+    end
+endfunction
+
+// A first beat opens a Helios syndrome request of exactly the native size.
+function automatic logic request_header_valid(
+    input logic [DATA_W-1:0] data,
+    input logic [KEEP_W-1:0] keep,
+    input logic last
+);
+    int occupied_bytes;
+    begin
+        occupied_bytes = QSHELL_HEADER_BYTES + REQUEST_BYTES;
+        request_header_valid =
+            data[QSHELL_MAGIC_LSB +: QSHELL_MAGIC_W] == QSHELL_MAGIC &&
+            data[QSHELL_ABI_VERSION_LSB +: QSHELL_ABI_VERSION_W] ==
+                QSHELL_ABI_VERSION[7:0] &&
+            data[QSHELL_RECORD_CLASS_LSB +: QSHELL_RECORD_CLASS_W] ==
+                QSHELL_CLASS_SYNDROME &&
+            data[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] ==
+                QSHELL_FLAG_END_OF_ROUND &&
+            data[QSHELL_HEADER_BYTES_LSB +: QSHELL_HEADER_BYTES_W] ==
+                QSHELL_HEADER_BYTES[15:0] &&
+            data[QSHELL_RESERVED_LSB +: QSHELL_RESERVED_W] == 0 &&
+            data[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] ==
+                QSHELL_PAYLOAD_BYTES_W'(REQUEST_BYTES) &&
+            data[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] ==
+                HELIOS_SCHEMA_PHENOM_SYNDROME &&
+            keep == keep_for_bytes(occupied_bytes) &&
+            last == (occupied_bytes <= KEEP_W);
+    end
+endfunction
+
+// ---------------------------------------------------------------- request
+logic expect_first;   // the next input beat opens a record
+logic dropping;       // the rest of the current record is discarded
+logic [CARRY_BITS-1:0] carry_data;   // payload bytes held from the last beat
+logic [CARRY_BYTES-1:0] carry_keep;
+logic tail_pending;   // held payload bytes still form a final native beat
+logic [HEADER_BITS-1:0] request_header;
+logic [ID_W-1:0] request_tid;
+
+logic native_valid;
+logic [DATA_W-1:0] native_data;
+logic [KEEP_W-1:0] native_keep;
+logic native_last;
+logic native_ready;
+
+wire input_fire = in_tvalid && in_tready;
+wire native_fire = native_valid && native_ready;
+assign in_tready = !native_valid && !tail_pending;
+
+always_ff @(posedge aclk) begin
+    if (!aresetn) begin
+        expect_first <= 1'b1;
+        dropping <= 1'b0;
+        tail_pending <= 1'b0;
+        native_valid <= 1'b0;
+        native_last <= 1'b0;
+        carry_keep <= '0;
+    end else begin
+        if (native_fire)
+            native_valid <= 1'b0;
+
+        if (tail_pending && (!native_valid || native_fire)) begin
+            native_data <= DATA_W'(carry_data);
+            native_keep <= KEEP_W'(carry_keep);
+            native_last <= 1'b1;
+            native_valid <= 1'b1;
+            tail_pending <= 1'b0;
+        end
+
+        if (input_fire) begin
+            if (expect_first) begin
+                if (!request_header_valid(in_tdata, in_tkeep, in_tlast)) begin
+                    dropping <= !in_tlast;
+                    expect_first <= in_tlast;
+                end else begin
+                    request_header <= in_tdata[HEADER_BITS-1:0];
+                    request_tid <= in_tid;
+                    carry_data <= in_tdata[DATA_W-1 -: CARRY_BITS];
+                    carry_keep <= in_tkeep[KEEP_W-1 -: CARRY_BYTES];
+                    if (in_tlast) begin
+                        native_data <= DATA_W'(in_tdata[DATA_W-1 -: CARRY_BITS]);
+                        native_keep <= KEEP_W'(in_tkeep[KEEP_W-1 -: CARRY_BYTES]);
+                        native_last <= 1'b1;
+                        native_valid <= 1'b1;
+                    end else begin
+                        expect_first <= 1'b0;
+                    end
+                end
+            end else if (dropping) begin
+                if (in_tlast) begin
+                    dropping <= 1'b0;
+                    expect_first <= 1'b1;
+                end
+            end else begin
+                native_data <= {in_tdata[HEADER_BITS-1:0], carry_data};
+                native_keep <= {in_tkeep[QSHELL_HEADER_BYTES-1:0], carry_keep};
+                native_valid <= 1'b1;
+                carry_data <= in_tdata[DATA_W-1 -: CARRY_BITS];
+                carry_keep <= in_tkeep[KEEP_W-1 -: CARRY_BYTES];
+                if (in_tlast) begin
+                    expect_first <= 1'b1;
+                    native_last <= in_tkeep[QSHELL_HEADER_BYTES] == 1'b0;
+                    tail_pending <= in_tkeep[QSHELL_HEADER_BYTES];
+                end else begin
+                    native_last <= 1'b0;
+                end
+            end
+        end
+    end
+end
+
+// ---------------------------------------------------------------- decoder
+logic [DATA_W-1:0] helios_tdata;
+logic [KEEP_W-1:0] helios_tkeep;
+logic helios_tlast;
+logic helios_tvalid;
+logic helios_tready;
+
+logic helios_reset;
+always_ff @(posedge aclk) helios_reset <= ~aresetn;
+
+helios_native_wide_core #(
+    .GRID_WIDTH_X(GRID_WIDTH_X),
+    .GRID_WIDTH_Z(GRID_WIDTH_Z),
+    .GRID_WIDTH_U(GRID_WIDTH_U),
+    .MAX_WEIGHT(MAX_WEIGHT),
+    .DATA_W(DATA_W),
+    .RESPONSE_OFFSET_BYTES(QSHELL_HEADER_BYTES)
+) inst_helios_native (
+    .clk(aclk),
+    .reset(helios_reset),
+    .s_tdata(native_data),
+    .s_tkeep(native_keep),
+    .s_tlast(native_last),
+    .s_tvalid(native_valid),
+    .s_tready(native_ready),
+    .m_tdata(helios_tdata),
+    .m_tkeep(helios_tkeep),
+    .m_tlast(helios_tlast),
+    .m_tvalid(helios_tvalid),
+    .m_tready(helios_tready),
+    .stage(stage)
+);
+
+// --------------------------------------------------------------- response
+// The header of the record Helios is answering. It is latched when the last
+// native request beat is accepted; Helios accepts no further request until
+// its response has left.
+logic [HEADER_BITS-1:0] answered_header;
+logic [ID_W-1:0] answered_tid;
+logic response_first_beat;
+logic [HEADER_BITS-1:0] correction_header;
+
+always_ff @(posedge aclk) begin
+    if (native_fire && native_last) begin
+        answered_header <= request_header;
+        answered_tid <= request_tid;
+    end
+end
+
+always_comb begin
+    correction_header = answered_header;
+    correction_header[QSHELL_RECORD_CLASS_LSB +: QSHELL_RECORD_CLASS_W] =
+        QSHELL_CLASS_CORRECTION;
+    correction_header[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] =
+        answered_header[QSHELL_FLAGS_LSB +: QSHELL_FLAGS_W] &
+        QSHELL_FLAG_END_OF_ROUND;
+    correction_header[QSHELL_PAYLOAD_BYTES_LSB +: QSHELL_PAYLOAD_BYTES_W] =
+        QSHELL_PAYLOAD_BYTES_W'(RESPONSE_BYTES);
+    correction_header[QSHELL_SCHEMA_ID_LSB +: QSHELL_SCHEMA_ID_W] =
+        HELIOS_SCHEMA_SPARSE_CORRECTION;
+    correction_header[
+        QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W
+    ] = answered_header[
+        QSHELL_DESTINATION_ENDPOINT_ID_LSB +: QSHELL_DESTINATION_ENDPOINT_ID_W
+    ];
+    correction_header[
+        QSHELL_DESTINATION_ENDPOINT_ID_LSB +: QSHELL_DESTINATION_ENDPOINT_ID_W
+    ] = answered_header[
+        QSHELL_SOURCE_ENDPOINT_ID_LSB +: QSHELL_SOURCE_ENDPOINT_ID_W
+    ];
+    correction_header[QSHELL_RECORD_SEQUENCE_LSB +: QSHELL_RECORD_SEQUENCE_W] = '0;
+end
+
+assign helios_tready = !out_tvalid || out_tready;
+wire helios_fire = helios_tvalid && helios_tready;
+
+always_ff @(posedge aclk) begin
+    if (!aresetn) begin
+        out_tvalid <= 1'b0;
+        out_tlast <= 1'b0;
+        response_first_beat <= 1'b1;
+    end else begin
+        if (out_tvalid && out_tready)
+            out_tvalid <= 1'b0;
+        if (helios_fire) begin
+            out_tdata <= response_first_beat ?
+                {helios_tdata[DATA_W-1:HEADER_BITS], correction_header} :
+                helios_tdata;
+            out_tkeep <= helios_tkeep;
+            out_tlast <= helios_tlast;
+            out_tid <= answered_tid;
+            out_tvalid <= 1'b1;
+            response_first_beat <= helios_tlast;
+        end
+    end
+end
+
+`ifndef SYNTHESIS
+initial begin
+    assert (DATA_W == QSHELL_BEAT_BYTES * 8);
+    assert (CARRY_BYTES > 0);
+end
+`endif
+
+endmodule

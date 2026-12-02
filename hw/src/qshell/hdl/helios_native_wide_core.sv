@@ -7,9 +7,13 @@
 // word per round; iteration count, 16-bit cycle count, then each round's
 // correction serialized most significant byte first). Only the transport is
 // wider: a request arrives as whole stream beats and is loaded one round per
-// cycle, and the response leaves as whole stream beats as soon as the last
-// round's correction is captured. The decoding stages, their sequencing and the
-// cycle counter are unchanged, so corrections and cycle counts are identical.
+// cycle, and each response beat leaves as soon as every round correction it
+// carries is captured. The decoding stages, their sequencing and the cycle
+// counter are unchanged, so corrections and cycle counts are identical.
+//
+// RESPONSE_OFFSET_BYTES leaves that many zero bytes ahead of the response in
+// its first beat, so an enclosing record format can place its header there
+// and forward the beats without realigning them.
 //
 // A request whose length or leading bytes differ from the complete
 // START/MEASUREMENT_DATA_HEADER form is dropped without a response.
@@ -19,7 +23,8 @@ module helios_native_wide_core #(
     parameter int GRID_WIDTH_U = 3,
     parameter int MAX_WEIGHT = 2,
     parameter int DATA_W = 512,
-    parameter int MAXIMUM_DELAY = 3
+    parameter int MAXIMUM_DELAY = 3,
+    parameter int RESPONSE_OFFSET_BYTES = 0
 ) (
     input  logic                clk,
     input  logic                reset,
@@ -65,8 +70,10 @@ localparam int REQUEST_BYTES = 2 + GRID_WIDTH_U * BYTES_PER_ROUND;
 localparam int REQUEST_BEATS = (REQUEST_BYTES + KEEP_W - 1) / KEEP_W;
 localparam int REQUEST_LAST_BYTES = REQUEST_BYTES - (REQUEST_BEATS - 1) * KEEP_W;
 localparam int RESPONSE_BYTES = 3 + GRID_WIDTH_U * CORRECTION_BYTES_PER_ROUND;
-localparam int RESPONSE_BEATS = (RESPONSE_BYTES + KEEP_W - 1) / KEEP_W;
-localparam int RESPONSE_LAST_BYTES = RESPONSE_BYTES - (RESPONSE_BEATS - 1) * KEEP_W;
+localparam int RESPONSE_SPAN_BYTES = RESPONSE_OFFSET_BYTES + RESPONSE_BYTES;
+localparam int RESPONSE_BEATS = (RESPONSE_SPAN_BYTES + KEEP_W - 1) / KEEP_W;
+localparam int RESPONSE_LAST_BYTES =
+    RESPONSE_SPAN_BYTES - (RESPONSE_BEATS - 1) * KEEP_W;
 localparam int ROUND_W = GRID_WIDTH_U <= 1 ? 1 : $clog2(GRID_WIDTH_U + 1);
 localparam int REQUEST_BEAT_W = $clog2(REQUEST_BEATS + 1);
 localparam int RESPONSE_BEAT_W = $clog2(RESPONSE_BEATS + 1);
@@ -216,6 +223,7 @@ end
 
 // Correction capture, one round per RESULT_VALID cycle in round order.
 logic [CORRECTION_PADDED_BITS-1:0] round_correction [GRID_WIDTH_U];
+logic [ROUND_W-1:0] rounds_captured; // round corrections of this response held
 
 always_ff @(posedge clk) begin
     if (reset) begin
@@ -226,7 +234,10 @@ always_ff @(posedge clk) begin
         measurement_rounds <= '0;
         measurement_start <= 1'b0;
         response_pending <= 1'b0;
+        rounds_captured <= '0;
     end else begin
+        if (request_accepted)
+            rounds_captured <= '0;
         if (response_done)
             response_pending <= 1'b0;
         case (global_stage)
@@ -314,6 +325,7 @@ always_ff @(posedge clk) begin
             end
 
             STAGE_RESULT_VALID: begin
+                rounds_captured <= measurement_rounds + 1'b1;
                 round_correction[measurement_rounds] <=
                     CORRECTION_PADDED_BITS'(correction) <<
                         (CORRECTION_PADDED_BITS - CORRECTION_COUNT_PER_ROUND);
@@ -334,27 +346,48 @@ assign round_words = request_bytes[16 +: GRID_WIDTH_U*ALIGNED_PU_PER_ROUND];
 
 // ---------------------------------------------------------------- response
 
+localparam int R0 = RESPONSE_OFFSET_BYTES;
+
 always_comb begin
     response_bytes = '0;
-    response_bytes[7:0] = iteration_counter;
-    response_bytes[15:8] = cycle_counter[15:8];
-    response_bytes[23:16] = cycle_counter[7:0];
+    response_bytes[R0*8 +: 8] = iteration_counter;
+    response_bytes[(R0 + 1)*8 +: 8] = cycle_counter[15:8];
+    response_bytes[(R0 + 2)*8 +: 8] = cycle_counter[7:0];
     for (int r = 0; r < GRID_WIDTH_U; r++)
         for (int b = 0; b < CORRECTION_BYTES_PER_ROUND; b++)
-            response_bytes[(3 + r*CORRECTION_BYTES_PER_ROUND + b)*8 +: 8] =
+            response_bytes[(R0 + 3 + r*CORRECTION_BYTES_PER_ROUND + b)*8 +: 8] =
                 round_correction[r][CORRECTION_PADDED_BITS - 8*b - 1 -: 8];
 end
 
-wire last_round_captured = global_stage == STAGE_RESULT_VALID &&
-                           32'(measurement_rounds) >= GRID_WIDTH_U - 1;
+// Round corrections a response beat needs: the rounds up to the one holding
+// its last byte. Iteration and cycle counts are final once results are valid.
+function automatic int rounds_needed(input int beat);
+    int last_byte;
+    begin
+        last_byte = (beat + 1) * KEEP_W - 1;
+        if (last_byte > RESPONSE_SPAN_BYTES - 1)
+            last_byte = RESPONSE_SPAN_BYTES - 1;
+        last_byte = last_byte - R0 - 3;
+        rounds_needed = last_byte < 0 ? 0 :
+            last_byte / CORRECTION_BYTES_PER_ROUND + 1;
+    end
+endfunction
+
+logic beat_ready [RESPONSE_BEATS];
+always_comb
+    for (int b = 0; b < RESPONSE_BEATS; b++)
+        beat_ready[b] = 32'(rounds_captured) >= rounds_needed(b);
+
 wire response_fire = m_tvalid && m_tready;
 assign response_done = response_fire && m_tlast;
 
+// A response streams from the first RESULT_VALID cycle until its last beat.
 always_ff @(posedge clk) begin
     if (reset) begin
         response_valid <= 1'b0;
         response_beat <= '0;
-    end else if (last_round_captured) begin
+    end else if (global_stage == STAGE_RESULT_VALID &&
+                 measurement_rounds == '0) begin
         response_valid <= 1'b1;
         response_beat <= '0;
     end else if (response_fire) begin
@@ -368,7 +401,7 @@ always_ff @(posedge clk) begin
 end
 
 always_comb begin
-    m_tvalid = response_valid;
+    m_tvalid = response_valid && beat_ready[response_beat];
     m_tdata = response_bytes[32'(response_beat)*DATA_W +: DATA_W];
     m_tlast = 32'(response_beat) == RESPONSE_BEATS - 1;
     m_tkeep = m_tlast ? keep_for_bytes(RESPONSE_LAST_BYTES) : '1;
