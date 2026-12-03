@@ -16,7 +16,7 @@
     deployment-coyote.follows = "qshell/coyote";
     deployment-coyote-nix.follows = "qshell/coyote-nix";
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=fix/direct-ownership-lookup";
+      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=perf/fast-path-latency";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";

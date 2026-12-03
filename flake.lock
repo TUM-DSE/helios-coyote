@@ -2478,16 +2478,16 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1796161631,
-        "narHash": "sha256-JBXpjvdeVX13HxE11ZJLHF7eWOVFUOHmE7t3bHntoAA=",
-        "ref": "fix/direct-ownership-lookup",
-        "rev": "d4ee55ee48380b064d7435db62cd216b282a00ab",
-        "revCount": 183,
+        "lastModified": 1796301297,
+        "narHash": "sha256-FbDXtxx+msT2DsrWtk7WmnTbmAnryNejjfS00tpOVNQ=",
+        "ref": "perf/fast-path-latency",
+        "rev": "0b5c69f782d5546291d30315fc7d68329df3ac41",
+        "revCount": 184,
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       },
       "original": {
-        "ref": "fix/direct-ownership-lookup",
+        "ref": "perf/fast-path-latency",
         "type": "git",
         "url": "ssh://git@github.com/TUM-DSE/QShell.git"
       }
