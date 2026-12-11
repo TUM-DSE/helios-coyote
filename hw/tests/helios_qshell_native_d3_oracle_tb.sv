@@ -50,6 +50,7 @@ module helios_qshell_native_d3_oracle_tb;
     logic stalled_last;
     logic [511:0] request_record;
     logic [511:0] response_record;
+    logic [511:0] reset_reference_record;
     integer input_index;
     integer response_count;
     integer input_limit;
@@ -266,12 +267,16 @@ module helios_qshell_native_d3_oracle_tb;
         repeat (4) @(posedge aclk);
         for (input_index = 0; input_index < input_limit; input_index++)
             send_one(input_index, 1'b1);
+        send_one(12'hA5B, 1'b0);
+        reset_reference_record = response_record;
         reset_during_transaction();
         repeat (20000) begin
             @(posedge aclk);
             if (axis_out.tvalid) $fatal(1, "reset leaked an aborted response");
         end
         send_one(12'hA5B, 1'b0);
+        if (response_record !== reset_reference_record)
+            $fatal(1, "reset recovery changed the complete correction record");
         $display("D3_RESET_RECOVERY_PASS syndrome=0xa5b response_bytes=%0d", RESPONSE_BYTES);
         if (total_stall_cycles == 0) $fatal(1, "egress backpressure was not exercised");
         $fclose(output_fd);
