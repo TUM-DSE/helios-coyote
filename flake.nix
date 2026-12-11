@@ -56,7 +56,7 @@
         qshellCoyoteNix = inputs.qshell-coyote-nix;
         qshellLib = qshell.lib.${system};
         qshellU280Shell = qshellLib.shellPackages.u280;
-        qshellRevision = qshell.rev;
+        qshellRevision = qshell.rev or qshell.narHash or "unknown-source-hash";
         qshellCoyoteRevision = qshellCoyoteRoot.rev;
         qshellCoyoteNixRevision = qshellCoyoteNix.rev;
         coyoteNixRevision = coyoteNix.rev;
@@ -1092,6 +1092,87 @@
               touch "$out"
             '';
 
+        heliosQshellNativeApplicationTest =
+          let
+            applicationSource = mkHeliosQshellHwSource 3 "circuit";
+          in
+          pkgs.runCommand "helios-qshell-native-application"
+            {
+              nativeBuildInputs = [
+                pkgs.gnumake
+                pkgs.python3
+                pkgs.stdenv.cc
+                pkgs.verilator
+              ];
+            }
+            ''
+              set -euo pipefail
+              helios_root=${applicationSource}/src/qshell/hdl
+              abi_root=${applicationSource}/src/abi/hdl
+              sources=(
+                "$helios_root/design/channels/neighbor_link_internal_v2.v"
+                "$helios_root/design/generics/plane_status_reducer.sv"
+                "$helios_root/design/generics/tree_compare_solver.sv"
+                "$helios_root/design/generics/fifo_fwft.v"
+                "$helios_root/design/channels/serdes.sv"
+                "$helios_root/design/pe/processing_unit_single_FPGA_v2.v"
+                "$helios_root/design/stage_controller/control_node_single_FPGA.v"
+                "$helios_root/design/wrappers/single_FPGA_decoding_graph_dynamic_rsc.sv"
+                "$helios_root/design/wrappers/Helios_single_FPGA_core.v"
+                "$helios_root/helios_coyote_wrapper.sv"
+                "$helios_root/helios_native_wide_core.sv"
+                "$helios_root/helios_qshell_streaming_adapter.sv"
+                ${./hw/tests/helios_qshell_native_d3_oracle_tb.sv}
+              )
+              common_args=(
+                --binary --timing --assert --build-jobs 8 -Wno-fatal
+                --top-module helios_qshell_native_d3_oracle_tb
+                -I"$abi_root" -I"$helios_root"
+                -I"$helios_root/design/channels"
+                -I"$helios_root/design/generics"
+                -I"$helios_root/design/pe"
+                -I"$helios_root/design/stage_controller"
+                -I"$helios_root/design/wrappers"
+              )
+              mkdir -p build/native build/serial "$out/oracle-fixtures"
+              verilator "''${common_args[@]}" --Mdir build/native "''${sources[@]}"
+              timeout 30s build/native/Vhelios_qshell_native_d3_oracle_tb \
+                +count=8 +output=build/native-smoke.tsv
+              timeout 900s build/native/Vhelios_qshell_native_d3_oracle_tb \
+                +output="$out/oracle-fixtures/native-wide.tsv"
+              verilator -DHELIOS_NATIVE_BYTE_IO "''${common_args[@]}" \
+                --Mdir build/serial "''${sources[@]}"
+              timeout 1800s build/serial/Vhelios_qshell_native_d3_oracle_tb \
+                +output="$out/oracle-fixtures/byte-serial.tsv"
+              python3 ${./scripts/compare_d3_native_oracle.py} \
+                "$out/oracle-fixtures/native-wide.tsv" \
+                "$out/oracle-fixtures/byte-serial.tsv" \
+                "$out/oracle-fixtures/comparison.txt"
+              cp ${applicationSource}/src/qshell/hdl/helios_config.svh \
+                "$out/oracle-fixtures/helios_config.svh"
+              cp ${applicationSource}/src/abi/hdl/qshell_abi_generated.svh \
+                "$out/oracle-fixtures/qshell_abi_generated.svh"
+              {
+                echo 'native application fixture: helios_qshell_wrapper (d3 circuit)'
+                echo 'Helios source state is identified by the following generated-source manifest and local test/flake hashes'
+                echo 'QShell pinned source revision or path-source NAR hash: ${qshellRevision}'
+                echo 'geometry: GRID_WIDTH_X=4 GRID_WIDTH_Z=1 GRID_WIDTH_U=3; 12 syndrome bits'
+                echo 'wire protocol: one-beat QSH2 ABI-2; request keep=53 low lanes/TLAST=1, response keep=57 low lanes/TLAST=1'
+                echo 'payload sizes: request=5 native bytes, response=9 bytes'
+                echo 'native payload: START_DECODING_MSG=0x01, MEASUREMENT_DATA_HEADER=0x02, 3 little-endian 4-PU rounds'
+                echo 'response layout: iteration byte, big-endian 16-bit decoder cycle counter, three 2-byte corrections'
+                echo 'QSH2 response record_sequence is zeroed by the application adapter; endpoint IDs are swapped'
+                echo 'commands: Verilator --binary --timing --assert; 4096 exhaustive patterns per frontend'
+                verilator --version
+                python3 --version
+                echo 'generated source tree SHA256 manifest follows'
+                find "$helios_root" "$abi_root" -type f -print0 | sort -z | xargs -0 sha256sum
+                sha256sum ${./hw/tests/helios_qshell_native_d3_oracle_tb.sv} ${./scripts/compare_d3_native_oracle.py} ${./flake.nix}
+              } > "$out/oracle-fixtures/provenance.txt"
+              sha256sum "$out"/oracle-fixtures/* > "$out/oracle-fixtures/SHA256SUMS"
+              touch "$out"
+            '';
+
         heliosQshellRealD9BehaviorTest =
           let
             circuitD9QshellSource = mkHeliosQshellHwSource 9 "circuit";
@@ -1883,6 +1964,7 @@
           qshell-package-api = heliosQshellPackageApiCheck;
           qshell-source-contract = heliosQshellSourceContractCheck;
           qshell-wrapper-test = heliosQshellWrapperTest;
+          qshell-native-application = heliosQshellNativeApplicationTest;
           qshell-real-d9-behavior-test = heliosQshellRealD9BehaviorTest;
           qshell-request-capture-test = heliosQshellRequestCaptureTest;
           qshell-request-capture-structure-test = heliosQshellRequestCaptureStructureTest;

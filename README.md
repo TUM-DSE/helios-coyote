@@ -121,6 +121,23 @@ for the rebuttal workloads; its source-only target is
 and d=13 in region 2. Implement and qualify each complete configuration; this
 is not an independently validated target-only replacement workflow.
 
+The d3 native-wide QShell application oracle is an exhaustive, device-free
+check against the actual 4×1×3 circuit RTL wrapper. It compares all 4096
+12-bit syndrome patterns with the actual byte-serial application, exercises
+response backpressure and reset, and retains exact framed request/response
+fixtures plus source/tool/config hashes in the check output:
+
+```bash
+nix build -L .#checks.x86_64-linux.qshell-native-application
+```
+
+The native-wide response fixture is the replay reference for later hardware
+comparison; the byte-serial run is an independent correction/counter
+cross-check. Native and serial d3 cycle and iteration bytes are compared
+explicitly, not assumed equivalent. The application preserves QSH2 context and
+route identities, swaps correction endpoints, and emits response
+`record_sequence=0` per its existing adapter contract.
+
 The host runner can generate and decode this record format:
 
 ```bash
