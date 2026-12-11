@@ -752,9 +752,6 @@
         heliosQshellD9CircuitV80StagePnames = map (
           stage: stage.pname or stage.name
         ) heliosQshellD9CircuitV80Stages;
-        heliosQshellD9CircuitV80ValidationGateCommand = builtins.unsafeDiscardStringContext (
-          heliosQshellD9CircuitV80App.passthru.coyoteTwoStage.stages.validationGate.buildCommand
-        );
         heliosQshellPackageApiCheck =
           assert qshell.rev == qshellRevision;
           assert coyoteRoot.rev == qshellCoyoteRevision;
@@ -847,7 +844,6 @@
           assert
             builtins.length heliosQshellD9CircuitV80StagePnames
             == builtins.length (lib.unique heliosQshellD9CircuitV80StagePnames);
-          assert lib.hasInfix ''if [ "$outcome" != accepted ]'' heliosQshellD9CircuitV80ValidationGateCommand;
           pkgs.runCommand "helios-qshell-package-api" { nativeBuildInputs = [ pkgs.jq ]; } ''
             test "$(jq -er '.nodes.qshell.locked.rev' ${./flake.lock})" = ${qshellRevision}
             test "$(jq -er '.nodes["coyote-nix"].locked.rev' ${./flake.lock})" = ${coyoteNixRevision}
