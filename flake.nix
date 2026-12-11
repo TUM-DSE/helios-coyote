@@ -359,13 +359,17 @@
         # V80 retains the separately implemented application flow. U280 uses
         # the accepted aggregate imported-static flow below instead of nested
         # application reimplementation.
-        mkHeliosQshellV80App =
-          d: noiseModel:
-          let
-            dStr = toString d;
-          in
+        mkHeliosQshellV80AppForShell =
+          {
+            d,
+            noiseModel,
+            shellPackage ? qshellLib.shellPackages.v80,
+            strict ? false,
+            pnameSuffix ? "",
+          }:
           qshellLib.mkQshellAppPackage {
-            pname = "helios-d${dStr}-${noiseModel}-qshell-v80-app";
+            pname = "helios-d${toString d}-${noiseModel}-qshell-v80${pnameSuffix}-app";
+            inherit shellPackage strict;
             version = "0.1.0";
             hwSource = mkHeliosQshellHwSource d noiseModel;
             board = "v80";
@@ -376,6 +380,21 @@
               inherit noiseModel;
               qshellRecordAbi = 2;
             };
+          };
+
+        mkHeliosQshellV80App =
+          d: noiseModel:
+          mkHeliosQshellV80AppForShell {
+            inherit d noiseModel;
+          };
+        mkHeliosQshellV80PackedApp =
+          d:
+          mkHeliosQshellV80AppForShell {
+            inherit d;
+            noiseModel = "circuit";
+            shellPackage = qshellLib.shellPackages.v80-packed;
+            strict = true;
+            pnameSuffix = "-packed";
           };
 
         heliosQshellD3V80App = mkHeliosQshellV80App 3 "phenom";
@@ -480,7 +499,7 @@
               version = "0.1.0";
               board = "v80";
               hwSource = heliosQshellRegionHwSource;
-              shellPackage = qshellLib.shellPackages.v80-regions;
+              shellPackage = qshellLib.shellPackages.v80-regions-packed;
               strict = true;
               cmakeFlags =
                 qshellLib.regionConfigurations.v80.layout.cmakeFlags ++ heliosQshellRegionApplicationCmakeFlags;
@@ -692,6 +711,9 @@
           helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict =
             heliosD9CircuitV80RecurrenceGroupLocalityApp;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
+          helios-d3-circuit-qshell-v80-packed-app = mkHeliosQshellV80PackedApp 3;
+          helios-d9-circuit-qshell-v80-packed-app = mkHeliosQshellV80PackedApp 9;
+          helios-d13-circuit-qshell-v80-packed-app = mkHeliosQshellV80PackedApp 13;
           helios-mixed-qshell-v80-app = heliosQshellRegionConfiguration.heliosQshellRegionV80App;
           helios-mixed-qshell-v80-app-synth =
             heliosQshellRegionConfiguration.heliosQshellRegionV80App.passthru.coyoteTwoStage.stages.synth;

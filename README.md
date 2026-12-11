@@ -121,6 +121,14 @@ for the rebuttal workloads; its source-only target is
 and d=13 in region 2. Implement and qualify each complete configuration; this
 is not an independently validated target-only replacement workflow.
 
+Both mixed configurations use QShell's explicit packed-return parent and require
+`qshell mixed-replay --packed-return`. The matching strict single-region app
+outputs are `helios-d3-circuit-qshell-v80-packed-app`,
+`helios-d9-circuit-qshell-v80-packed-app`, and
+`helios-d13-circuit-qshell-v80-packed-app`, all against
+`qshell-v80-packed-shell`. Legacy app outputs retain their legacy parent.
+These are build configurations, not claims of routed or hardware qualification.
+
 The d3 native-wide QShell application oracle is an exhaustive, device-free
 check against the actual 4×1×3 circuit RTL wrapper. Each five-byte native
 request is `01 02 s0 s1 s2`, where the low nibbles of `s0..s2` carry syndrome
