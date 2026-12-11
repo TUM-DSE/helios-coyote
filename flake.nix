@@ -56,7 +56,7 @@
         qshellCoyoteNix = inputs.qshell-coyote-nix;
         qshellLib = qshell.lib.${system};
         qshellU280Shell = qshellLib.shellPackages.u280;
-        qshellRevision = qshell.rev or qshell.narHash or "unknown-source-hash";
+        qshellRevision = qshell.rev or qshell.narHash;
         qshellCoyoteRevision = qshellCoyoteRoot.rev;
         qshellCoyoteNixRevision = qshellCoyoteNix.rev;
         coyoteNixRevision = coyoteNix.rev;
@@ -1159,7 +1159,7 @@
                 echo 'geometry: GRID_WIDTH_X=4 GRID_WIDTH_Z=1 GRID_WIDTH_U=3; 12 syndrome bits'
                 echo 'wire protocol: one-beat QSH2 ABI-2; request keep=53 low lanes/TLAST=1, response keep=57 low lanes/TLAST=1'
                 echo 'payload sizes: request=5 native bytes, response=9 bytes'
-                echo 'native payload: START_DECODING_MSG=0x01, MEASUREMENT_DATA_HEADER=0x02, 3 little-endian 4-PU rounds'
+                echo 'native payload: 0x01, 0x02, then low nibbles syndrome[3:0], [7:4], [11:8] in rounds0..2; each high nibble is zero'
                 echo 'response layout: iteration byte, big-endian 16-bit decoder cycle counter, three 2-byte corrections'
                 echo 'QSH2 response record_sequence is zeroed by the application adapter; endpoint IDs are swapped'
                 echo 'commands: Verilator --binary --timing --assert; 4096 exhaustive patterns per frontend'

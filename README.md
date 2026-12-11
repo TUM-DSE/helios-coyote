@@ -122,10 +122,13 @@ and d=13 in region 2. Implement and qualify each complete configuration; this
 is not an independently validated target-only replacement workflow.
 
 The d3 native-wide QShell application oracle is an exhaustive, device-free
-check against the actual 4×1×3 circuit RTL wrapper. It compares all 4096
-12-bit syndrome patterns with the actual byte-serial application, exercises
-response backpressure and reset, and retains exact framed request/response
-fixtures plus source/tool/config hashes in the check output:
+check against the actual 4×1×3 circuit RTL wrapper. Each five-byte native
+request is `01 02 s0 s1 s2`, where the low nibbles of `s0..s2` carry syndrome
+bits `[3:0]`, `[7:4]`, `[11:8]` for separate rounds and each high nibble is
+zero. It compares all 4096 12-bit patterns with the actual byte-serial
+application, exercises response backpressure and reset recovery, and retains
+exact framed request/response fixtures plus source/tool/config hashes in the
+check output:
 
 ```bash
 nix build -L .#checks.x86_64-linux.qshell-native-application

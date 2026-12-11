@@ -42,14 +42,31 @@ def main() -> None:
     cycle_mismatches = []
     native_corrections = set()
     nonzero_corrections = 0
+    syndrome_round_tuples = set()
     for (idx, n), (serial_idx, s) in zip(native, serial, strict=True):
         if idx != serial_idx:
             raise SystemExit("fixture order mismatch")
         if n[:REQUEST_FRAME_BYTES] != s[:REQUEST_FRAME_BYTES]:
             raise SystemExit(f"paired QSH2 requests differ at syndrome {idx}")
-        expected = bytes((0x01, 0x02, idx & 0xFF, (idx >> 8) & 0x0F, 0x00))
-        if n[48:53] != expected:
+        native_payload = n[48:53]
+        expected = bytes((
+            0x01,
+            0x02,
+            idx & 0x0F,
+            (idx >> 4) & 0x0F,
+            (idx >> 8) & 0x0F,
+        ))
+        if native_payload != expected:
             raise SystemExit(f"request payload is not the expected syndrome at index {idx}")
+        rounds = tuple(value & 0x0F for value in native_payload[2:])
+        if any(value & 0xF0 for value in native_payload[2:]):
+            raise SystemExit(f"nonzero padding bits in syndrome rounds at index {idx}")
+        decoded_index = rounds[0] | (rounds[1] << 4) | (rounds[2] << 8)
+        if decoded_index != idx:
+            raise SystemExit(f"round tuple does not map bijectively to syndrome {idx}")
+        if rounds in syndrome_round_tuples:
+            raise SystemExit(f"duplicate 3-round syndrome tuple at index {idx}: {rounds}")
+        syndrome_round_tuples.add(rounds)
         nr = n[REQUEST_FRAME_BYTES:]
         sr = s[REQUEST_FRAME_BYTES:]
         if nr[:48] != sr[:48]:
@@ -67,11 +84,18 @@ def main() -> None:
             f"RTL divergence: correction mismatches={correction_mismatches[:8]}, "
             f"iteration mismatches={iteration_mismatches[:8]}"
         )
+    if len(syndrome_round_tuples) != COUNT:
+        raise SystemExit(f"expected {COUNT} unique 3-round 4-bit tuples, got {len(syndrome_round_tuples)}")
+    if syndrome_round_tuples != {
+        (index & 0x0F, (index >> 4) & 0x0F, (index >> 8) & 0x0F)
+        for index in range(COUNT)
+    }:
+        raise SystemExit("syndrome tuple set is not a bijection over 0..4095")
     if nonzero_corrections == 0 or len(native_corrections) < 2:
         raise SystemExit("vacuous correction set: expected nonzero and distinct outputs")
     report = [
         "d3 QSH2 application RTL comparison",
-        f"inputs={COUNT} request_bytes=5 native_response_bytes=9 serial_response_bytes=9",
+        f"inputs={COUNT} unique_3x4bit_round_tuples={len(syndrome_round_tuples)} request_bytes=5 native_response_bytes=9 serial_response_bytes=9",
         f"correction_payload_bytes=6 mismatches=0 nonzero={nonzero_corrections} distinct={len(native_corrections)}",
         f"iteration_byte_mismatches={len(iteration_mismatches)}",
         f"cycle_counter_byte_mismatches={len(cycle_mismatches)}",

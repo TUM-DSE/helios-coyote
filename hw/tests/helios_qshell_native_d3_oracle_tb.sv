@@ -105,7 +105,7 @@ module helios_qshell_native_d3_oracle_tb;
         .dbg_rx_byte(dbg_rx_byte), .dbg_tx_byte(dbg_tx_byte), .dbg_stage(dbg_stage)
     );
 
-    task automatic send_one(input integer syndrome);
+    task automatic send_one(input integer syndrome, input bit retain_fixture);
         integer sent;
         integer waited;
         integer lane;
@@ -127,9 +127,9 @@ module helios_qshell_native_d3_oracle_tb;
             request_record[QSHELL_RECORD_SEQUENCE_LSB +: QSHELL_RECORD_SEQUENCE_W] = 0;
             request_record[HEADER_BYTES*8 +: 8] = 8'h01;
             request_record[(HEADER_BYTES+1)*8 +: 8] = 8'h02;
-            request_record[(HEADER_BYTES+2)*8 +: 8] = syndrome[7:0];
-            request_record[(HEADER_BYTES+3)*8 +: 8] = syndrome[11:8];
-            request_record[(HEADER_BYTES+4)*8 +: 8] = 8'h00;
+            request_record[(HEADER_BYTES+2)*8 +: 8] = {4'h0, syndrome[3:0]};
+            request_record[(HEADER_BYTES+3)*8 +: 8] = {4'h0, syndrome[7:4]};
+            request_record[(HEADER_BYTES+4)*8 +: 8] = {4'h0, syndrome[11:8]};
 
             @(negedge aclk);
             axis_in.tdata = request_record;
@@ -202,17 +202,21 @@ module helios_qshell_native_d3_oracle_tb;
             total_stall_cycles = total_stall_cycles + stall_cycles;
             if (response_tid != syndrome[5:0])
                 $fatal(1, "transport identity changed syndrome=%0d tid=%0d", syndrome, response_tid);
-            $fwrite(output_fd, "%0d %0d %0d %0d %0d %016h 1 %016h %0d", syndrome, syndrome[5:0], response_tid, request_accept_cycle, response_accept_cycle, REQUEST_KEEP, response_keep, response_last);
-            for (b = 0; b < HEADER_BYTES + REQUEST_BYTES; b++)
-                $fwrite(output_fd, " %02x", request_record[b*8 +: 8]);
-            for (b = 0; b < HEADER_BYTES + RESPONSE_BYTES; b++)
-                $fwrite(output_fd, " %02x", response_record[b*8 +: 8]);
-            $fwrite(output_fd, "\n");
+            if (retain_fixture) begin
+                $fwrite(output_fd, "%0d %0d %0d %0d %0d %016h 1 %016h %0d", syndrome, syndrome[5:0], response_tid, request_accept_cycle, response_accept_cycle, REQUEST_KEEP, response_keep, response_last);
+                for (b = 0; b < HEADER_BYTES + REQUEST_BYTES; b++)
+                    $fwrite(output_fd, " %02x", request_record[b*8 +: 8]);
+                for (b = 0; b < HEADER_BYTES + RESPONSE_BYTES; b++)
+                    $fwrite(output_fd, " %02x", response_record[b*8 +: 8]);
+                $fwrite(output_fd, "\n");
+            end
             if ((syndrome + 1) % 512 == 0)
                 $display("D3_ORACLE_PROGRESS records=%0d stalled_cycles=%0d", syndrome + 1, total_stall_cycles);
         end
     endtask
 
+    // Abort a valid decode, prove no aborted response leaks, then check recovery
+    // with a fresh valid request after reset deassertion.
     task automatic reset_during_transaction;
         integer sent;
         begin
@@ -261,12 +265,14 @@ module helios_qshell_native_d3_oracle_tb;
         aresetn = 1'b1;
         repeat (4) @(posedge aclk);
         for (input_index = 0; input_index < input_limit; input_index++)
-            send_one(input_index);
+            send_one(input_index, 1'b1);
         reset_during_transaction();
         repeat (20000) begin
             @(posedge aclk);
             if (axis_out.tvalid) $fatal(1, "reset leaked an aborted response");
         end
+        send_one(12'hA5B, 1'b0);
+        $display("D3_RESET_RECOVERY_PASS syndrome=0xa5b response_bytes=%0d", RESPONSE_BYTES);
         if (total_stall_cycles == 0) $fatal(1, "egress backpressure was not exercised");
         $fclose(output_fd);
         $display("D3_NATIVE_ORACLE_PASS records=%0d output_bytes=%0d stalled_cycles=%0d", input_limit, RESPONSE_BYTES, total_stall_cycles);
