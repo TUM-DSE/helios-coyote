@@ -82,7 +82,44 @@ The application supports the d3 phenomenological decoder in one QSH2
 request/response beat. Its adapter validates and removes the 48-byte ABI-2
 header before the unchanged Helios wrapper, then emits a correction record with
 the exact response length, correction schema, swapped endpoints, and preserved
-route identity. Larger distances require a multi-beat record adapter.
+route identity. The circuit-noise path also has a multi-beat record adapter
+for larger distances.
+
+### Mixed-size V80 configuration
+
+`helios-mixed-qshell-v80-app` supplies one complete application configuration
+against the exact `qshell-v80-regions-shell` parent:
+
+| Physical region | Application |
+| --- | --- |
+| 0 | Helios d=3, circuit noise |
+| 1 | QShell loopback |
+| 2 | Helios d=13, circuit noise |
+
+Each region has a separate source directory and synthesis project, including
+its own distance-specific configuration header. Physical envelopes are declared
+by QShell through the generic Coyote region-layout API, not inferred from code
+distance or duplicated here. This configuration does not relocate partials or
+permit mixing images from unrelated parent shells.
+
+```bash
+# Source-only assembly; no FPGA tools or hardware access.
+nix build -L .#helios-mixed-qshell-hw-source
+# Strict implementation of every region against the locked parent shell.
+nix build -L .#helios-mixed-qshell-v80-app
+```
+
+Source assembly alone does not qualify fit, DFX compatibility, timing or runtime
+correctness. Hardware validation must retain exact image/source identities,
+compare each decoder's corrections with RTL simulation, and measure concurrent
+in-flight work at the common-clock slot boundaries. Such boundary traces do not
+directly observe internal decoder stages. The loopback is not a decoder.
+
+`helios-mixed-decoders-qshell-v80-app` instead installs Helios d=9 in region 1
+for the rebuttal workloads; its source-only target is
+`helios-mixed-decoders-qshell-hw-source`. Both variants retain d=3 in region 0
+and d=13 in region 2. Implement and qualify each complete configuration; this
+is not an independently validated target-only replacement workflow.
 
 The host runner can generate and decode this record format:
 

@@ -169,7 +169,6 @@
             EOF
           '';
 
-
         mkHeliosQshellHwSource =
           d: noiseModel:
           let
@@ -384,6 +383,125 @@
         heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
 
+        # Each application is synthesized in its own Coyote user project, so
+        # distance-specific module names and configuration headers stay isolated.
+        mkHeliosQshellRegionConfiguration =
+          middleDistance:
+          let
+            heliosQshellRegionApplications = [
+              {
+                source = mkHeliosQshellHwSource 3 "circuit";
+                sourceDirectories = [ "src/qshell" ];
+                application = {
+                  kind = "helios";
+                  codeDistance = 3;
+                  noiseModel = "circuit";
+                };
+              }
+              (
+                if middleDistance == null then
+                  {
+                    source = qshellLib.qshellShellHwSource;
+                    sourceDirectories = [
+                      "src/app/service"
+                      "src/abi"
+                    ];
+                    application = {
+                      kind = "loopback";
+                    };
+                  }
+                else
+                  {
+                    source = mkHeliosQshellHwSource middleDistance "circuit";
+                    sourceDirectories = [ "src/qshell" ];
+                    application = {
+                      kind = "helios";
+                      codeDistance = middleDistance;
+                      noiseModel = "circuit";
+                    };
+                  }
+              )
+              {
+                source = mkHeliosQshellHwSource 13 "circuit";
+                sourceDirectories = [ "src/qshell" ];
+                application = {
+                  kind = "helios";
+                  codeDistance = 13;
+                  noiseModel = "circuit";
+                };
+              }
+            ];
+            heliosQshellRegionBindings = lib.imap0 (region: entry: {
+              inherit region;
+              inherit (entry) source application;
+              sourceDirectories = lib.imap0 (
+                part: _: "src/app/region_${toString region}/source_${toString part}"
+              ) entry.sourceDirectories;
+            }) heliosQshellRegionApplications;
+            heliosQshellRegionApplicationCmakeFlags = [
+              "-DN_REGIONS:STRING=${toString (builtins.length heliosQshellRegionApplications)}"
+            ]
+            ++ map (
+              entry:
+              "-DQSHELL_APPLICATION_SOURCE_DIRS_${toString entry.region}:STRING=${lib.concatStringsSep " " entry.sourceDirectories}"
+            ) heliosQshellRegionBindings;
+            heliosQshellRegionHwSource =
+              pkgs.runCommand "helios-qshell-region-applications-hw-src"
+                {
+                  passthru = {
+                    applicationBindings = heliosQshellRegionBindings;
+                    cmakeFlags = heliosQshellRegionApplicationCmakeFlags;
+                  };
+                }
+                ''
+                  mkdir -p "$out"
+                  cp -r ${qshellLib.qshellShellHwSource}/. "$out/"
+                  chmod -R u+w "$out"
+                  ${lib.concatStringsSep "\n" (
+                    lib.imap0 (
+                      region: entry:
+                      lib.concatStringsSep "\n" (
+                        lib.imap0 (part: directory: ''
+                          destination="$out/src/app/region_${toString region}/source_${toString part}"
+                          mkdir -p "$destination"
+                          cp -r ${entry.source}/${directory}/. "$destination/"
+                          chmod -R u+w "$destination"
+                        '') entry.sourceDirectories
+                      )
+                    ) heliosQshellRegionApplications
+                  )}
+                '';
+            heliosQshellRegionV80App = qshellLib.mkQshellAppPackage {
+              pname =
+                if middleDistance == null then
+                  "helios-mixed-qshell-v80-app"
+                else
+                  "helios-mixed-decoders-qshell-v80-app";
+              version = "0.1.0";
+              board = "v80";
+              hwSource = heliosQshellRegionHwSource;
+              shellPackage = qshellLib.shellPackages.v80-regions;
+              strict = true;
+              cmakeFlags =
+                qshellLib.regionConfigurations.v80.layout.cmakeFlags ++ heliosQshellRegionApplicationCmakeFlags;
+              provenance = {
+                application = if middleDistance == null then "helios-and-loopback" else "helios-mixed-distances";
+                qshellRecordAbi = 2;
+                slots = qshellLib.regionConfigurations.v80.slotDescriptors;
+                applications = map (entry: {
+                  inherit (entry) region application sourceDirectories;
+                  source = toString entry.source;
+                }) heliosQshellRegionBindings;
+              };
+            };
+
+          in
+          {
+            inherit heliosQshellRegionHwSource heliosQshellRegionV80App;
+          };
+        heliosQshellRegionConfiguration = mkHeliosQshellRegionConfiguration null;
+        heliosQshellDecoderRegionConfiguration = mkHeliosQshellRegionConfiguration 9;
+
         heliosD9CircuitV80RecurrenceGroupLocalityApp =
           let
             publicationPname = "helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict";
@@ -574,6 +692,16 @@
           helios-d9-circuit-qshell-v80-app-recurrence-group-locality-nonstrict =
             heliosD9CircuitV80RecurrenceGroupLocalityApp;
           helios-d13-circuit-qshell-v80-app = heliosQshellD13CircuitV80App;
+          helios-mixed-qshell-v80-app = heliosQshellRegionConfiguration.heliosQshellRegionV80App;
+          helios-mixed-qshell-v80-app-synth =
+            heliosQshellRegionConfiguration.heliosQshellRegionV80App.passthru.coyoteTwoStage.stages.synth;
+          helios-mixed-qshell-hw-source = heliosQshellRegionConfiguration.heliosQshellRegionHwSource;
+          helios-mixed-decoders-qshell-v80-app =
+            heliosQshellDecoderRegionConfiguration.heliosQshellRegionV80App;
+          helios-mixed-decoders-qshell-v80-app-synth =
+            heliosQshellDecoderRegionConfiguration.heliosQshellRegionV80App.passthru.coyoteTwoStage.stages.synth;
+          helios-mixed-decoders-qshell-hw-source =
+            heliosQshellDecoderRegionConfiguration.heliosQshellRegionHwSource;
           helios-d3-circuit-coyote-hw-source = mkHeliosHwSource 3 "circuit";
           helios-d5-circuit-coyote-hw-source = mkHeliosHwSource 5 "circuit";
           helios-d7-circuit-coyote-hw-source = mkHeliosHwSource 7 "circuit";
@@ -1088,7 +1216,11 @@
           in
           pkgs.runCommand "helios-circuit-correction-serialization-test"
             {
-              nativeBuildInputs = [ pkgs.verilator pkgs.stdenv.cc pkgs.python3 ];
+              nativeBuildInputs = [
+                pkgs.verilator
+                pkgs.stdenv.cc
+                pkgs.python3
+              ];
             }
             ''
               helios_root=${circuitSource}/src/hdl/helios
