@@ -6,7 +6,7 @@
     flake-utils.url = "github:numtide/flake-utils";
     coyote.follows = "qshell/coyote";
     coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/master";
+      url = "github:TUM-DSE/coyote-nix/de7e2412923c96f4ad0c3a343f043a01cf1db2d9";
       inputs.coyote.follows = "coyote";
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -16,13 +16,13 @@
     deployment-coyote.follows = "qshell/coyote";
     deployment-coyote-nix.follows = "qshell/coyote-nix";
     qshell = {
-      url = "git+ssh://git@github.com/TUM-DSE/QShell.git?ref=perf/fast-path-latency";
+      url = "github:TUM-DSE/QShell/ab0819cd9c8dcad7cfe77e85db0f532a7e4f58b1";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
-    pycoyote.url = "git+ssh://git@github.com/TUM-DSE/pyCoyote.git?submodules=1";
-    doctor-cluster-xilinx.url = "git+ssh://git@github.com/TUM-DSE/doctor-cluster-xilinx.git?ref=master";
+    pycoyote.url = "github:TUM-DSE/pyCoyote/67f4b0312111a4097b028f1dbfbfa1b517517d4d";
+    doctor-cluster-xilinx.url = "github:TUM-DSE/doctor-cluster-xilinx/5999b44b68ecd6b2a9ef2039a59f120626ec2000";
     xdb.url = "github:taugoust/xdb";
   };
 
