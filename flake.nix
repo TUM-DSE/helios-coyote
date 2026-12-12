@@ -21,7 +21,12 @@
     };
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
-    pycoyote.url = "github:TUM-DSE/pyCoyote/67f4b0312111a4097b028f1dbfbfa1b517517d4d";
+    # Use the pinned package function with our explicit Coyote source, without
+    # the pyCoyote flake's automatic submodule checkout.
+    pycoyote = {
+      url = "github:TUM-DSE/pyCoyote/67f4b0312111a4097b028f1dbfbfa1b517517d4d";
+      flake = false;
+    };
     doctor-cluster-xilinx.url = "github:TUM-DSE/doctor-cluster-xilinx/5999b44b68ecd6b2a9ef2039a59f120626ec2000";
     xdb.url = "github:taugoust/xdb";
   };
@@ -76,7 +81,7 @@
           platforms = linuxSystems;
         };
         mkApp = coyoteNix.lib.mkApp;
-        pycoyotePackage = pycoyote.lib.mkPyCoyotePackage {
+        pycoyotePackage = (import (pycoyote + "/nix/mkPyCoyotePackage.nix")) {
           inherit pkgs coyoteRoot;
           pycoyoteSrc = pycoyote.outPath;
           python = pkgs.python312;
