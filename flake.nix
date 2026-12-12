@@ -27,7 +27,7 @@
       url = "github:TUM-DSE/pyCoyote/67f4b0312111a4097b028f1dbfbfa1b517517d4d";
       flake = false;
     };
-    doctor-cluster-xilinx.url = "github:TUM-DSE/doctor-cluster-xilinx/5999b44b68ecd6b2a9ef2039a59f120626ec2000";
+    doctor-cluster-xilinx.follows = "qshell/doctor-cluster-xilinx";
     xdb.url = "github:taugoust/xdb";
   };
 
