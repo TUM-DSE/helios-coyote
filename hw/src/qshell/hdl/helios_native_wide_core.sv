@@ -145,6 +145,12 @@ wire inner_beat_shape_ok =
 
 logic request_shape_ok; // every beat of the current request had the expected shape
 
+// Request payload is not reset; it is only read after request_ready, which
+// is reset, so the decoder reset stays off the payload enables.
+always_ff @(posedge clk)
+    if (request_fire && 32'(request_beat) < REQUEST_BEATS)
+        request_bytes[32'(request_beat)*DATA_W +: DATA_W] <= s_tdata;
+
 always_ff @(posedge clk) begin
     if (reset) begin
         request_beat <= '0;
@@ -152,8 +158,6 @@ always_ff @(posedge clk) begin
         request_shape_ok <= 1'b1;
     end else begin
         if (request_fire) begin
-            if (32'(request_beat) < REQUEST_BEATS)
-                request_bytes[32'(request_beat)*DATA_W +: DATA_W] <= s_tdata;
             if (s_tlast) begin
                 request_beat <= '0;
                 request_shape_ok <= 1'b1;
