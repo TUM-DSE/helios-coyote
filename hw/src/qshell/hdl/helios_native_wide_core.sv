@@ -234,10 +234,7 @@ always_ff @(posedge clk) begin
         measurement_rounds <= '0;
         measurement_start <= 1'b0;
         response_pending <= 1'b0;
-        rounds_captured <= '0;
     end else begin
-        if (request_accepted)
-            rounds_captured <= '0;
         if (response_done)
             response_pending <= 1'b0;
         case (global_stage)
@@ -325,10 +322,6 @@ always_ff @(posedge clk) begin
             end
 
             STAGE_RESULT_VALID: begin
-                rounds_captured <= measurement_rounds + 1'b1;
-                round_correction[measurement_rounds] <=
-                    CORRECTION_PADDED_BITS'(correction) <<
-                        (CORRECTION_PADDED_BITS - CORRECTION_COUNT_PER_ROUND);
                 measurement_rounds <= measurement_rounds + 1'b1;
                 if (32'(measurement_rounds) >= GRID_WIDTH_U - 1)
                     global_stage <= STAGE_IDLE;
@@ -339,6 +332,39 @@ always_ff @(posedge clk) begin
         endcase
     end
 end
+
+// The correction of each round is registered in its RESULT_VALID cycle and
+// written to its response slot one cycle later, so the decoding graph and the
+// stage register drive only the capture register. A response beat therefore
+// becomes ready one cycle after its last round leaves the decoder.
+logic capture_valid;
+logic [ROUND_W-1:0] capture_round;
+logic [CORRECTION_COUNT_PER_ROUND-1:0] capture_correction;
+
+always_ff @(posedge clk) begin
+    capture_correction <= correction;
+    capture_round <= measurement_rounds;
+    if (reset)
+        capture_valid <= 1'b0;
+    else
+        capture_valid <= global_stage == STAGE_RESULT_VALID;
+end
+
+always_ff @(posedge clk) begin
+    if (reset) begin
+        rounds_captured <= '0;
+    end else if (capture_valid) begin
+        rounds_captured <= capture_round + 1'b1;
+    end else if (request_accepted) begin
+        rounds_captured <= '0;
+    end
+end
+
+always_ff @(posedge clk)
+    if (capture_valid)
+        round_correction[capture_round] <=
+            CORRECTION_PADDED_BITS'(capture_correction) <<
+                (CORRECTION_PADDED_BITS - CORRECTION_COUNT_PER_ROUND);
 
 // Measurement words sit at fixed request offsets: round r occupies bytes
 // 2 + r*BYTES_PER_ROUND onward, least significant byte first.
@@ -386,8 +412,7 @@ always_ff @(posedge clk) begin
     if (reset) begin
         response_valid <= 1'b0;
         response_beat <= '0;
-    end else if (global_stage == STAGE_RESULT_VALID &&
-                 measurement_rounds == '0) begin
+    end else if (capture_valid && capture_round == '0) begin
         response_valid <= 1'b1;
         response_beat <= '0;
     end else if (response_fire) begin

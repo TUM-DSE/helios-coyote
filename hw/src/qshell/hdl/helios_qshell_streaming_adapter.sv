@@ -100,6 +100,65 @@ function automatic logic request_header_valid(
     end
 endfunction
 
+// ---------------------------------------------------------------- reset
+// The decoder spans the whole slot, so its reset is distributed through two
+// replicated register levels below one local copy (helios_reset releases
+// three cycles after aresetn). Input is held off until the decoder has left
+// reset, so no request beat reaches it while it is still in reset.
+(* DONT_TOUCH = "yes" *) logic reset_local = 1'b1;
+(* max_fanout = 16 *) logic reset_spread = 1'b1;
+(* max_fanout = 64 *) logic helios_reset = 1'b1;
+(* DONT_TOUCH = "yes" *) logic helios_held = 1'b1;
+
+always_ff @(posedge aclk) begin
+    reset_local <= ~aresetn;
+    reset_spread <= reset_local;
+    helios_reset <= reset_spread;
+    helios_held <= reset_spread;
+end
+
+// ------------------------------------------------------------ input stage
+// Two-entry registered input: in_tready is a register and the request
+// logic below sees registered beats (one cycle per request).
+logic [DATA_W-1:0] rx_tdata, rx_skid_tdata;
+logic [KEEP_W-1:0] rx_tkeep, rx_skid_tkeep;
+logic [ID_W-1:0] rx_tid, rx_skid_tid;
+logic rx_tlast, rx_skid_tlast;
+logic rx_tvalid, rx_skid_valid;
+logic rx_tready;
+
+assign in_tready = !rx_skid_valid;
+
+always_ff @(posedge aclk) begin
+    if (!aresetn) begin
+        rx_tvalid <= 1'b0;
+        rx_skid_valid <= 1'b0;
+    end else begin
+        if (rx_tready || !rx_tvalid) begin
+            if (rx_skid_valid) begin
+                rx_tdata <= rx_skid_tdata;
+                rx_tkeep <= rx_skid_tkeep;
+                rx_tid <= rx_skid_tid;
+                rx_tlast <= rx_skid_tlast;
+                rx_tvalid <= 1'b1;
+                rx_skid_valid <= 1'b0;
+            end else begin
+                rx_tdata <= in_tdata;
+                rx_tkeep <= in_tkeep;
+                rx_tid <= in_tid;
+                rx_tlast <= in_tlast;
+                rx_tvalid <= in_tvalid;
+            end
+        end else if (in_tvalid && !rx_skid_valid) begin
+            rx_skid_tdata <= in_tdata;
+            rx_skid_tkeep <= in_tkeep;
+            rx_skid_tid <= in_tid;
+            rx_skid_tlast <= in_tlast;
+            rx_skid_valid <= 1'b1;
+        end
+    end
+end
+
 // ---------------------------------------------------------------- request
 logic expect_first;   // the next input beat opens a record
 logic dropping;       // the rest of the current record is discarded
@@ -115,9 +174,9 @@ logic [KEEP_W-1:0] native_keep;
 logic native_last;
 logic native_ready;
 
-wire input_fire = in_tvalid && in_tready;
+wire input_fire = rx_tvalid && rx_tready;
 wire native_fire = native_valid && native_ready;
-assign in_tready = !native_valid && !tail_pending;
+assign rx_tready = !native_valid && !tail_pending && !helios_held;
 
 always_ff @(posedge aclk) begin
     if (!aresetn) begin
@@ -141,17 +200,17 @@ always_ff @(posedge aclk) begin
 
         if (input_fire) begin
             if (expect_first) begin
-                if (!request_header_valid(in_tdata, in_tkeep, in_tlast)) begin
-                    dropping <= !in_tlast;
-                    expect_first <= in_tlast;
+                if (!request_header_valid(rx_tdata, rx_tkeep, rx_tlast)) begin
+                    dropping <= !rx_tlast;
+                    expect_first <= rx_tlast;
                 end else begin
-                    request_header <= in_tdata[HEADER_BITS-1:0];
-                    request_tid <= in_tid;
-                    carry_data <= in_tdata[DATA_W-1 -: CARRY_BITS];
-                    carry_keep <= in_tkeep[KEEP_W-1 -: CARRY_BYTES];
-                    if (in_tlast) begin
-                        native_data <= DATA_W'(in_tdata[DATA_W-1 -: CARRY_BITS]);
-                        native_keep <= KEEP_W'(in_tkeep[KEEP_W-1 -: CARRY_BYTES]);
+                    request_header <= rx_tdata[HEADER_BITS-1:0];
+                    request_tid <= rx_tid;
+                    carry_data <= rx_tdata[DATA_W-1 -: CARRY_BITS];
+                    carry_keep <= rx_tkeep[KEEP_W-1 -: CARRY_BYTES];
+                    if (rx_tlast) begin
+                        native_data <= DATA_W'(rx_tdata[DATA_W-1 -: CARRY_BITS]);
+                        native_keep <= KEEP_W'(rx_tkeep[KEEP_W-1 -: CARRY_BYTES]);
                         native_last <= 1'b1;
                         native_valid <= 1'b1;
                     end else begin
@@ -159,20 +218,20 @@ always_ff @(posedge aclk) begin
                     end
                 end
             end else if (dropping) begin
-                if (in_tlast) begin
+                if (rx_tlast) begin
                     dropping <= 1'b0;
                     expect_first <= 1'b1;
                 end
             end else begin
-                native_data <= {in_tdata[HEADER_BITS-1:0], carry_data};
-                native_keep <= {in_tkeep[QSHELL_HEADER_BYTES-1:0], carry_keep};
+                native_data <= {rx_tdata[HEADER_BITS-1:0], carry_data};
+                native_keep <= {rx_tkeep[QSHELL_HEADER_BYTES-1:0], carry_keep};
                 native_valid <= 1'b1;
-                carry_data <= in_tdata[DATA_W-1 -: CARRY_BITS];
-                carry_keep <= in_tkeep[KEEP_W-1 -: CARRY_BYTES];
-                if (in_tlast) begin
+                carry_data <= rx_tdata[DATA_W-1 -: CARRY_BITS];
+                carry_keep <= rx_tkeep[KEEP_W-1 -: CARRY_BYTES];
+                if (rx_tlast) begin
                     expect_first <= 1'b1;
-                    native_last <= in_tkeep[QSHELL_HEADER_BYTES] == 1'b0;
-                    tail_pending <= in_tkeep[QSHELL_HEADER_BYTES];
+                    native_last <= rx_tkeep[QSHELL_HEADER_BYTES] == 1'b0;
+                    tail_pending <= rx_tkeep[QSHELL_HEADER_BYTES];
                 end else begin
                     native_last <= 1'b0;
                 end
@@ -188,8 +247,6 @@ logic helios_tlast;
 logic helios_tvalid;
 logic helios_tready;
 
-logic helios_reset;
-always_ff @(posedge aclk) helios_reset <= ~aresetn;
 
 helios_native_wide_core #(
     .GRID_WIDTH_X(GRID_WIDTH_X),
@@ -223,8 +280,17 @@ logic [ID_W-1:0] answered_tid;
 logic response_first_beat;
 logic [HEADER_BITS-1:0] correction_header;
 
+// Latched one cycle after the last native beat is accepted: the request
+// stage cannot open a new record before then (native_valid holds its ready
+// low), and Helios cannot answer within one cycle.
+logic answered_capture;
+
 always_ff @(posedge aclk) begin
-    if (native_fire && native_last) begin
+    if (!aresetn)
+        answered_capture <= 1'b0;
+    else
+        answered_capture <= native_fire && native_last;
+    if (answered_capture) begin
         answered_header <= request_header;
         answered_tid <= request_tid;
     end
