@@ -106,8 +106,8 @@ endfunction
 // three cycles after aresetn). Input is held off until the decoder has left
 // reset, so no request beat reaches it while it is still in reset.
 (* DONT_TOUCH = "yes" *) logic reset_local = 1'b1;
-(* max_fanout = 16 *) logic reset_spread = 1'b1;
-(* max_fanout = 64 *) logic helios_reset = 1'b1;
+logic reset_spread = 1'b1;
+logic helios_reset = 1'b1;
 (* DONT_TOUCH = "yes" *) logic helios_held = 1'b1;
 
 always_ff @(posedge aclk) begin
