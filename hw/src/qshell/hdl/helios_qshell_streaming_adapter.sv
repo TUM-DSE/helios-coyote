@@ -103,11 +103,13 @@ endfunction
 // ---------------------------------------------------------------- reset
 // The decoder spans the whole slot, so its reset is distributed through two
 // replicated register levels below one local copy (helios_reset releases
-// three cycles after aresetn). Input is held off until the decoder has left
+// three cycles after aresetn). The decoder level is limited to about a
+// thousand loads per copy, which keeps the number of distinct reset nets
+// (control sets) small; the level above fans out to those copies. Input is held off until the decoder has left
 // reset, so no request beat reaches it while it is still in reset.
 (* DONT_TOUCH = "yes" *) logic reset_local = 1'b1;
-logic reset_spread = 1'b1;
-logic helios_reset = 1'b1;
+(* max_fanout = 8 *) logic reset_spread = 1'b1;
+(* max_fanout = 1024 *) logic helios_reset = 1'b1;
 (* DONT_TOUCH = "yes" *) logic helios_held = 1'b1;
 
 always_ff @(posedge aclk) begin
