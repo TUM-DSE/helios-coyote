@@ -16,7 +16,7 @@
     deployment-coyote.follows = "qshell/coyote";
     deployment-coyote-nix.follows = "qshell/coyote-nix";
     qshell = {
-      url = "github:TUM-DSE/QShell/ae91eb0dd49fa4c56ee8a847d4a85ab1dd3440f4";
+      url = "github:TUM-DSE/QShell/14a42961d187ab6739870d1a54bf5ad2da6f99d6";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";

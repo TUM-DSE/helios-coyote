@@ -110,17 +110,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797077363,
-        "narHash": "sha256-0U+zXTPNaqpsZ1/P6/TzpGdz3/fSPJg+1qTN5NL8ivk=",
+        "lastModified": 1797865163,
+        "narHash": "sha256-5vFYM2nyN4YxfUpZsnpl7mctL3xI8N/fYtXkbNvwVUM=",
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "de7e2412923c96f4ad0c3a343f043a01cf1db2d9",
+        "rev": "f23bdca9c5e7ab024d6d391a78176fa1248bcef7",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote-nix",
-        "rev": "de7e2412923c96f4ad0c3a343f043a01cf1db2d9",
+        "rev": "f23bdca9c5e7ab024d6d391a78176fa1248bcef7",
         "type": "github"
       }
     },
@@ -212,17 +212,17 @@
     "coyote_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1797077314,
-        "narHash": "sha256-XpCECoQeeX6VjX18GDmVPF1dvAzjir6jkKB0zPTPfZM=",
+        "lastModified": 1797709816,
+        "narHash": "sha256-R1zlWtOx9lV8OoGTnMivqVLgSQDxUTMAIOeTNPMKphg=",
         "owner": "TUM-DSE",
         "repo": "coyote",
-        "rev": "55aebaaa6ec0f3f5298bc6a1aa3a1ee164963bc2",
+        "rev": "df3a6d2f4184f702cd883e500e26a6d1afd6a6fe",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "coyote",
-        "rev": "55aebaaa6ec0f3f5298bc6a1aa3a1ee164963bc2",
+        "rev": "df3a6d2f4184f702cd883e500e26a6d1afd6a6fe",
         "type": "github"
       }
     },
@@ -1835,17 +1835,17 @@
         "xdb": "xdb"
       },
       "locked": {
-        "lastModified": 1797196613,
-        "narHash": "sha256-V5JF83d9I49neYImi7sUuk9KH6HmOjPZC9GIteZ+nd4=",
+        "lastModified": 1797865689,
+        "narHash": "sha256-/uokY/cEFur4kyoD8Nus8NbHMGAEVjB/s5v437RIGFE=",
         "owner": "TUM-DSE",
         "repo": "QShell",
-        "rev": "ae91eb0dd49fa4c56ee8a847d4a85ab1dd3440f4",
+        "rev": "14a42961d187ab6739870d1a54bf5ad2da6f99d6",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "QShell",
-        "rev": "ae91eb0dd49fa4c56ee8a847d4a85ab1dd3440f4",
+        "rev": "14a42961d187ab6739870d1a54bf5ad2da6f99d6",
         "type": "github"
       }
     },
