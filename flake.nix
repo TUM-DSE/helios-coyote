@@ -21,6 +21,23 @@
     };
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
+    # Constructors for the three-slot V80 shell and its per-slot application
+    # sets (nix/multislot-v80.nix), pinned to the revisions that built the
+    # hardware-tested packages: shells with f27cbae, applications with de7e241.
+    multislot-shell-coyote-nix = {
+      url = "github:TUM-DSE/coyote-nix/f27cbae788b63cd67eccd829ed03cf2f1355bdaf";
+      inputs.coyote.follows = "qshell/coyote";
+      inputs.coyoteDriver.follows = "qshell/coyote";
+      inputs.site.follows = "qshell/doctor-cluster-xilinx";
+      inputs.nixpkgs.follows = "qshell/nixpkgs";
+      inputs.flake-utils.follows = "qshell/flake-utils";
+    };
+    multislot-app-coyote-nix = {
+      url = "github:TUM-DSE/coyote-nix/de7e2412923c96f4ad0c3a343f043a01cf1db2d9";
+      inputs.coyote.follows = "qshell/coyote";
+      inputs.coyoteDriver.follows = "qshell/coyote";
+      inputs.site.follows = "qshell/doctor-cluster-xilinx";
+    };
     # Use the pinned package function with our explicit Coyote source, without
     # the pyCoyote flake's automatic submodule checkout.
     pycoyote = {
@@ -737,7 +754,17 @@
           helios-d3-phenom-qshell-v80-app-synth = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.synth;
           helios-d3-phenom-qshell-v80-app-routed = heliosQshellD3V80App.passthru.coyoteTwoStage.stages.routed;
           helios-qshell-v80-app = heliosQshellD3V80App;
-        };
+        }
+        // lib.optionalAttrs isX86_64 (
+          import ./nix/multislot-v80.nix {
+            inherit system qshell;
+            shellCoyoteNix = inputs.multislot-shell-coyote-nix;
+            appCoyoteNix = inputs.multislot-app-coyote-nix;
+            heliosRevision = inputs.self.rev or "uncommitted";
+            mixedSource = heliosQshellRegionConfiguration.heliosQshellRegionHwSource;
+            decoderSource = heliosQshellDecoderRegionConfiguration.heliosQshellRegionHwSource;
+          }
+        );
 
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
         heliosQshellD3CircuitU280IntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3CircuitU280Integrated.buildPhase;
