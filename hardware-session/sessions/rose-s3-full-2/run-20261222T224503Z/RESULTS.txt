@@ -1,0 +1,34 @@
+PREFLIGHT_HASHES PASS
+PREFLIGHT_FIXTURES PASS
+bindings-before: 0000:81:00.0=none e1=loom_coyote (module loom_coyote)
+PREFLIGHT PASS
+GATE_shell PASS 333MHz WNS 0.003
+CLAIM PASS
+LINK_shell PASS LnkSta:	Speed 16GT/s, Width x16
+GATE_shell-before-insert PASS 333MHz WNS 0.003
+DRIVER_multislot PASS
+CONTROL_STATUS PASS
+config-00-d3-loopback-loopback PASS byte-exact 48 records
+config-01-d3-d3-loopback PASS byte-exact 48 records
+config-02-loopback-d3-loopback PASS byte-exact 48 records
+config-03-loopback-d9-loopback PASS byte-exact 48 records
+config-04-loopback-d9-d9 PASS byte-exact 48 records
+PLACEMENT PASS [["d3", 0], ["d3", 1], ["d9", 1], ["d9", 2], ["loopback", 0], ["loopback", 1], ["loopback", 2]]
+swap-before PASS byte-exact 48 records
+during PASS byte-exact 65536 records
+SWAP_TRAFFIC PASS one byte-exact batch on regions 0+2 running from before 2026-12-22T22:46:17.151706619Z until after 2026-12-22T22:46:17.710134313Z (during-traffic.log, swap-window.txt)
+swap-after PASS byte-exact 48 records
+SWAP PASS
+LATENCY_MULTISLOT PASS {"check": "latency", "result": "/home/theo/research/qshell-project/.build/mixed-slot-v80/hw-multislot/sessions/rose-s3-full-2/run-20261222T224503Z/d9-latency-multislot.jsonl", "shots": 50000, "byte_exact_mismatches": 0, "first_mismatches": [], "service_ns": {"p50": 436.0, "p99": 576.0, "max": 836.0}, "host_ns": {"p50": 6580.0, "p99": 8100.0, "max": 242648.0}, "helios_decode_cycles": {"p50": 43.0, "p99": 78.0, "max": 143.0}, "byte_exact": true}
+UNLOAD_multislot PASS
+GATE_baseline PASS 333MHz WNS 0.043
+LINK_baseline PASS LnkSta:	Speed 16GT/s, Width x16
+DRIVER_baseline PASS
+LATENCY_BASELINE {"check": "latency", "result": "/home/theo/research/qshell-project/.build/mixed-slot-v80/hw-multislot/sessions/rose-s3-full-2/run-20261222T224503Z/d9-latency-baseline.jsonl", "shots": 50000, "byte_exact_mismatches": 0, "first_mismatches": [], "service_ns": {"p50": 404.0, "p99": 544.0, "max": 804.0}, "host_ns": {"p50": 5320.0, "p99": 6669.0, "max": 200367.0}, "helios_decode_cycles": {"p50": 43.0, "p99": 78.0, "max": 143.0}, "byte_exact": true}
+UNLOAD_baseline PASS
+ARCHIVED_BASELINE {'service_round_trip_ns_per_record': {'min': 292.0, 'p50': 404.0, 'p90': 460.0, 'p99': 544.0, 'p99.9': 680.0, 'max': 804.0, 'mean': 392.5064}, 'host_round_trip_ns': {'min': 4280.0, 'p50': 5290.0, 'p90': 5600.0, 'p99': 6770.0, 'p99.9': 13200.040000000154, 'max': 206440.0, 'mean': 5295.133222664454}}
+LINK_restore PASS LnkSta:	Speed 16GT/s, Width x16
+RESTORE PASS
+bindings-after: 0000:81:00.0=none e1=loom_coyote
+CLAIM released
+SESSION exit 0

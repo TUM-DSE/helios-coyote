@@ -1,0 +1,26 @@
+PREFLIGHT_HASHES PASS
+PREFLIGHT_FIXTURES PASS
+bindings-before: 0000:81:00.0=none e1=loom_coyote (module loom_coyote)
+PREFLIGHT PASS
+GATE_shell PASS 333MHz WNS 0.003
+CLAIM PASS
+LINK_shell PASS LnkSta:	Speed 16GT/s, Width x16
+GATE_shell-before-insert PASS 333MHz WNS 0.003
+DRIVER_multislot PASS
+CONTROL_STATUS PASS
+config-00-d3-loopback-loopback PASS byte-exact 48 records
+config-01-d3-d3-loopback PASS byte-exact 48 records
+config-02-loopback-d3-loopback PASS byte-exact 48 records
+config-03-loopback-d9-loopback PASS byte-exact 48 records
+config-04-loopback-d9-d9 PASS byte-exact 48 records
+PLACEMENT PASS [["d3", 0], ["d3", 1], ["d9", 1], ["d9", 2], ["loopback", 0], ["loopback", 1], ["loopback", 2]]
+swap-before PASS byte-exact 48 records
+during-1 PASS byte-exact 8192 records
+during-2 FAIL (qshell exit; data mismatch or timeout)
+SWAP FAIL: traffic batch failed
+UNLOAD PASS (cleanup)
+LINK_restore PASS LnkSta:	Speed 16GT/s, Width x16
+RESTORE PASS
+bindings-after: 0000:81:00.0=none e1=loom_coyote
+CLAIM released
+SESSION exit 1

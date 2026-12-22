@@ -1,0 +1,579 @@
+{
+ "schema": 1,
+ "board": {
+  "bdf": "0000:81:00.0",
+  "root_port": "0000:80:01.1",
+  "foreign_bdfs": [
+   "0000:e1:00.0"
+  ],
+  "fdev_name": "v80",
+  "part_hint": "xcv80",
+  "host": "rose",
+  "jtag_target": "XFL1EZVSAG4S",
+  "ttys": [
+   "/dev/ttyUSB1",
+   "/dev/ttyUSB2",
+   "/dev/ttyUSB3"
+  ]
+ },
+ "shell": {
+  "package": "/nix/store/8wdnxmdcg9ji54gqck7rm1lggy1x67bi-qshell-v80-populated-shell-0.1.0",
+  "pdi": "/nix/store/8wdnxmdcg9ji54gqck7rm1lggy1x67bi-qshell-v80-populated-shell-0.1.0/bitstreams/cyt_top.pdi",
+  "pdi_sha256": "0f53102d6e748ca647a3f5b0609df2af414ca9b7127ac03527c44824411432cc",
+  "compatibility_id": "17f439797a37be2f00d9f3f21bfac1e7359acba7b944251400a089c91c7fd76c",
+  "gate": {
+   "gate": "pass",
+   "shell_package": "/nix/store/8wdnxmdcg9ji54gqck7rm1lggy1x67bi-qshell-v80-populated-shell-0.1.0",
+   "report": "reports/config_0/shell_timing_summary_c0.rpt",
+   "report_sha256": "f4fa8de30a80efeb878efe22e7cd4e1dcac1746042565d60fcfb3b1bef1c4c79",
+   "static_clock": "clkout1_primitive",
+   "shell_clock": "clkout1_primitive_1",
+   "static": {
+    "period": 3.003,
+    "wns": 0.003,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 267446,
+    "whs": 0.015,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 267446
+   },
+   "shell": {
+    "period": 4.0,
+    "wns": 0.007,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 737590,
+    "whs": 0.013,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 737590
+   },
+   "design": {
+    "wns": 0.003,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 1007462,
+    "whs": 0.013,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 1006828
+   },
+   "inter": [
+    {
+     "from": "clkout1_primitive_1",
+     "to": "clkout1_primitive",
+     "wns": 8.807,
+     "tns": 0.0,
+     "setup_failing": 0,
+     "setup_total": 5668
+    },
+    {
+     "from": "clkout1_primitive",
+     "to": "clkout1_primitive_1",
+     "wns": 8.807,
+     "tns": 0.0,
+     "setup_failing": 0,
+     "setup_total": 6215
+    }
+   ],
+   "reasons": [],
+   "warnings": [],
+   "exit": 0
+  }
+ },
+ "catalogue": [
+  {
+   "region": 0,
+   "app": "d3",
+   "pdi": "/nix/store/3cl5gpjm8w261h67z3rl6asq5xxqvs91-helios-slots-d3-d9-lb-app-0.1.0/bitstreams/config_0/vfpga_c0_0.pdi",
+   "sha256": "d59deb34bdfac9898348f8571688ffef7626fc98e03991cd7ac4dce96a2d8a41",
+   "package": "/nix/store/3cl5gpjm8w261h67z3rl6asq5xxqvs91-helios-slots-d3-d9-lb-app-0.1.0",
+   "source": "/nix/store/86pm2qa35wmzqgchg5agzb2rcgz8vy7w-helios-slots-d3-d9-lb-hw-src"
+  },
+  {
+   "region": 1,
+   "app": "d9",
+   "pdi": "/nix/store/3cl5gpjm8w261h67z3rl6asq5xxqvs91-helios-slots-d3-d9-lb-app-0.1.0/bitstreams/config_0/vfpga_c0_1.pdi",
+   "sha256": "7113498b49acb10e68f816f5bc7a6b6ac53343adcb26521494a777125b4f38fa",
+   "package": "/nix/store/3cl5gpjm8w261h67z3rl6asq5xxqvs91-helios-slots-d3-d9-lb-app-0.1.0",
+   "source": "/nix/store/86pm2qa35wmzqgchg5agzb2rcgz8vy7w-helios-slots-d3-d9-lb-hw-src"
+  },
+  {
+   "region": 2,
+   "app": "loopback",
+   "pdi": "/nix/store/3cl5gpjm8w261h67z3rl6asq5xxqvs91-helios-slots-d3-d9-lb-app-0.1.0/bitstreams/config_0/vfpga_c0_2.pdi",
+   "sha256": "c751f4fbc6ba5f6e5fa23a9aafb2c1a935c4f733a26f37991bae3921329beb82",
+   "package": "/nix/store/3cl5gpjm8w261h67z3rl6asq5xxqvs91-helios-slots-d3-d9-lb-app-0.1.0",
+   "source": "/nix/store/86pm2qa35wmzqgchg5agzb2rcgz8vy7w-helios-slots-d3-d9-lb-hw-src"
+  },
+  {
+   "region": 0,
+   "app": "loopback",
+   "pdi": "/nix/store/03v68jchq8h0zwa984mky59rlgwhnd28-helios-slots-lb-d3-d9-app-0.1.0/bitstreams/config_0/vfpga_c0_0.pdi",
+   "sha256": "bfd2573862c9cd46c1e8f600d9d19f7e4a43ca4027bd52b99eb351e38ed9004f",
+   "package": "/nix/store/03v68jchq8h0zwa984mky59rlgwhnd28-helios-slots-lb-d3-d9-app-0.1.0",
+   "source": "/nix/store/ziwdiyjb40ljhii0664fiqi8j8rqy6p4-helios-slots-lb-d3-d9-hw-src"
+  },
+  {
+   "region": 1,
+   "app": "d3",
+   "pdi": "/nix/store/03v68jchq8h0zwa984mky59rlgwhnd28-helios-slots-lb-d3-d9-app-0.1.0/bitstreams/config_0/vfpga_c0_1.pdi",
+   "sha256": "812f7d71c7d38faa821c8fac32fb6918836ec894c7e35328e8db0184dc28560a",
+   "package": "/nix/store/03v68jchq8h0zwa984mky59rlgwhnd28-helios-slots-lb-d3-d9-app-0.1.0",
+   "source": "/nix/store/ziwdiyjb40ljhii0664fiqi8j8rqy6p4-helios-slots-lb-d3-d9-hw-src"
+  },
+  {
+   "region": 2,
+   "app": "d9",
+   "pdi": "/nix/store/03v68jchq8h0zwa984mky59rlgwhnd28-helios-slots-lb-d3-d9-app-0.1.0/bitstreams/config_0/vfpga_c0_2.pdi",
+   "sha256": "b5d9220f27a270ce8d2f13f7fbbe2eb2dee911f6443f0c1a94fb727fe7ec71ee",
+   "package": "/nix/store/03v68jchq8h0zwa984mky59rlgwhnd28-helios-slots-lb-d3-d9-app-0.1.0",
+   "source": "/nix/store/ziwdiyjb40ljhii0664fiqi8j8rqy6p4-helios-slots-lb-d3-d9-hw-src"
+  },
+  {
+   "region": 1,
+   "app": "loopback",
+   "pdi": "/nix/store/hvz8cy8iqi5glx9iml8n9skgy1z65qsq-helios-slots-d3-lb-d3-app-0.1.0/bitstreams/config_0/vfpga_c0_1.pdi",
+   "sha256": "f46a8f29d75d005bcb7056c1ef28ea5f537ad809227c81c22f095afd933363cc",
+   "package": "/nix/store/hvz8cy8iqi5glx9iml8n9skgy1z65qsq-helios-slots-d3-lb-d3-app-0.1.0",
+   "source": "/nix/store/qmpy5hwmcddy71gjy3nx24m3cajd8q92-helios-slots-d3-lb-d3-hw-src",
+   "selected_region_only": true
+  }
+ ],
+ "coverage": {
+  "0": [
+   "d3",
+   "loopback"
+  ],
+  "1": [
+   "d3",
+   "d9",
+   "loopback"
+  ],
+  "2": [
+   "d9",
+   "loopback"
+  ]
+ },
+ "placement_steps": [
+  {
+   "name": "config-00-d3-loopback-loopback",
+   "config": [
+    "d3",
+    "loopback",
+    "loopback"
+   ],
+   "manifest": "fixtures/config-00-d3-loopback-loopback.tsv"
+  },
+  {
+   "name": "config-01-d3-d3-loopback",
+   "config": [
+    "d3",
+    "d3",
+    "loopback"
+   ],
+   "manifest": "fixtures/config-01-d3-d3-loopback.tsv"
+  },
+  {
+   "name": "config-02-loopback-d3-loopback",
+   "config": [
+    "loopback",
+    "d3",
+    "loopback"
+   ],
+   "manifest": "fixtures/config-02-loopback-d3-loopback.tsv"
+  },
+  {
+   "name": "config-03-loopback-d9-loopback",
+   "config": [
+    "loopback",
+    "d9",
+    "loopback"
+   ],
+   "manifest": "fixtures/config-03-loopback-d9-loopback.tsv"
+  },
+  {
+   "name": "config-04-loopback-d9-d9",
+   "config": [
+    "loopback",
+    "d9",
+    "d9"
+   ],
+   "manifest": "fixtures/config-04-loopback-d9-d9.tsv"
+  }
+ ],
+ "swap": {
+  "base": [
+   "d3",
+   "loopback",
+   "d9"
+  ],
+  "target_region": 1,
+  "target_app": "d9",
+  "setup_manifest": "fixtures/swap-before.tsv",
+  "during_manifest": "fixtures/swap-during.tsv",
+  "after_manifest": "fixtures/swap-after.tsv",
+  "back_manifest": "fixtures/swap-before.tsv"
+ },
+ "d13": null,
+ "latency": {
+  "payloads": "/home/theo/research/qshell-project/.build/rebuttal-v80/d9-r8-payloads/p0.001/payloads.txt",
+  "payloads_sha256": "d58485676de34dcb25df091968c9b4f87f547adff47423116404fa95148cdc07",
+  "rtl_shards": [
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-00.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-01.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-02.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-03.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-04.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-05.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-06.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-07.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-08.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-09.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-10.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-11.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-12.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-13.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-14.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-15.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-16.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-17.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-18.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-19.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-20.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-21.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-22.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-23.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-24.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-25.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-26.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-27.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-28.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-29.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-30.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-31.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-32.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-33.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-34.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-35.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-36.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-37.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-38.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-39.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-40.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-41.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-42.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-43.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-44.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-45.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-46.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-47.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-48.resp",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-49.resp"
+  ],
+  "rtl_sha256": {
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-00.resp": "ca04c48c7f922b90dd62d6104fe4fd05be8190bbb509c4d2f6a336add4861323",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-01.resp": "45958b0014accc41bf2a16ef5ac9bbeb48add6d83b5100df70c77e4ec8a6b5b9",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-02.resp": "8fe43853cf2925caec8969c205371334aab602266ef23c76da364b212b4bfbf3",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-03.resp": "d1adc1a089604c099578f80d4e5c8cb0e01e85358fe1ec65e90e8d924a08590a",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-04.resp": "c0cbae0acab573acf539275586f3fbe8c74fde0f33f6609ea46c957d048ba33e",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-05.resp": "b3fd02c200002124ada70a67a7eada66aec7f50bcde93b5524c798bf94e43a9f",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-06.resp": "968a7a30c8e2a3074938104e3ee97d10da2c2d3788183f60c34e7e53b1235f34",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-07.resp": "f18a0d87a662f33be5497248ee23cb8bcef33604b5d47b6abf0162272449da63",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-08.resp": "eb5c09c6bb8357d783d1583bf289683c51254d4d66d702b34ff57e63267528bb",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-09.resp": "08fa5d05029d24f3b8039a5aaefce36eebe2296b43bf530f7ef2d3b2ee4d3252",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-10.resp": "22e332da6b3ab76ca60120ca169476f821f759d8612791ab20f952b7f1228cbd",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-11.resp": "c36115cfa34cb79c9552293c41cfe78a4ce95f7881e908ec3f88c398b364d63c",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-12.resp": "62afab4a1efd83268a8e5f9c7eac0ecfbcdaa1dc7833129cc0514e4183c5ea7a",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-13.resp": "ba1f64760212c919bc4fb503032c152e7d51b78216a9ff4f7f0981499efa63f0",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-14.resp": "878b8a3e43e2ec83179416dba78e9d9031213b5d18e7f679c3195bc757f48af5",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-15.resp": "999abd82081a6639719961f19bd86761fca35c5e11d5126166fb50cc22acd2f6",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-16.resp": "776ccafb33fb9821096629f88d379912d39c4cdc251932566a5293665ce62c70",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-17.resp": "5043088c2dfe385b8296b430f261b842521d0729ad9c0cd6c6c9eea50b3a7650",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-18.resp": "2567738637d06fc0f814f0103e938e09b63acea58130931840bc257695a5557a",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-19.resp": "673039ed011d2336da20bcc76dc531fd26cd87d26c823dbdb544d41b31b87522",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-20.resp": "f407aa565d315fc52c84ac7a9ea935327ee93b7a94ec4f19bdc6bcfe6d1d7906",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-21.resp": "5fdfef5d4f9ddff4dde9b6049b282ec29b0c56112baa3468d2c7ded0536e7dcb",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-22.resp": "2ee6f47cd5b4223b780b077895e711bac0b8cd71079444ff37fb4ebe3265d760",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-23.resp": "a35a8d551c6dee2f594cdc39c6190523aa0929293eb0c968f3beb386fea3e59e",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-24.resp": "0381bf1e152bfd182c4fca8747c83c65b26fd90c7d4e56787b6bbd37595a245d",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-25.resp": "c3e2deddd966425a118ca95f199298d81d0d67fac25bdecb2055c0d27fbdaa5e",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-26.resp": "0b480801ef7dee36f7154d48ab5101b2a93abcb958a53ac87a4309bc0d09d2ec",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-27.resp": "f41ccbdd9bc5b99f296e2faa1afc8544a7d95f0950e7aaa676a126b9ba99d97d",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-28.resp": "c2d786b879682d0ea9eff5d6a1626d8da708f0bb8ec8f9c25de2b178478f6d43",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-29.resp": "8c94e1e69c299717a669d66b9bf90bb6fabdd4d38e8d8c1ec550de92a7e2af6f",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-30.resp": "bf2c836dbf74f8a6138f55de37a289ed4cbe219a3a9cca3e2531d96ff55bccb4",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-31.resp": "73bde532ebb616956f08f4b8ff4f6f8189d657e3505c7aca5edf93ddf20def8c",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-32.resp": "0fda7bde4f0baf5ab28dd6d0d6037fec0994028725c8ce653c054df24473adff",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-33.resp": "6ed5ab078b2ac5009108e0cf73d13af58c02e5e7e7264f90c3a67c57a49633b7",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-34.resp": "487fbe9eafaa0600093e611c0c17dca9c6eab40f8ad72baa3d76010a30030eb8",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-35.resp": "99e120bf44992bf7118652a7b2eba5da849157c33886b783505825d1834b1e03",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-36.resp": "e30bb42d63807fc4f2a619295ce924692a29108bde6576e68dc9d79b21da429b",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-37.resp": "52985870cee8481b38e30868223c8d5c16e5606a94dbbd5a50bf8db8bb3b5870",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-38.resp": "7f49d39954f9da5a83496bcf8f22dce25c39b9d55ea442a85a9bfc25205d1144",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-39.resp": "1f7a644c70c606e4bc172b024bab561971645740ed312f0ec173f679bbad53b8",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-40.resp": "78ff2036fa05ed174312d4203c3d018290311571d6c59dad3b5ce32d8aa4d282",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-41.resp": "a8305ee082624fdbe9875065fbc66fa0f5b6501aaf39e2c7fd835dd5b0b69771",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-42.resp": "1d4e0f639034db4fd1f2da07be3e691568c1717c200b94099449f2027a55c2c2",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-43.resp": "bf31ab8283f2144fc5ed0625344c67cd38bbde5acd7c3dabf4ce9037413265df",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-44.resp": "cac3099b0a968a6940834fea73cbfe6eda5465baa1978f4728e48e5ab673e6d5",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-45.resp": "2556f2819d351e9b061705994bc0da88899985d5ad88abb423303499dc9e919b",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-46.resp": "211d82455d4477156918bc7896a1256fae14ab681b2f44dc68c2feb0bb395fc5",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-47.resp": "d9e5e4d7bad97caf38a264ae2e65dfd6ca2a677e001e725635d6711298e1937c",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-48.resp": "db4b6d81eb51636d2638825e50dbfdc28c282f1ceffa3d861b597f172a8e3a62",
+   "/home/theo/research/qshell-project/.build/rebuttal-v80/circuit-sim/shards/p0.001-49.resp": "5c904d1372faf18fdff5c13a369d5eeed0b09a59402209d501f0504ee4b18cd0"
+  },
+  "shots": 50000,
+  "multislot_replay": [
+   "--routes",
+   "1",
+   "--endpoint",
+   "2",
+   "--source",
+   "100",
+   "--correction-endpoint",
+   "100",
+   "--capability-base",
+   "302",
+   "--context-base",
+   "402",
+   "--mode",
+   "bounded",
+   "--syndrome-schema",
+   "65537",
+   "--correction-schema",
+   "65538",
+   "--response-bytes",
+   "276",
+   "--packed-return",
+   "--spin",
+   "--timeout-ms",
+   "1000"
+  ],
+  "baseline_replay": [
+   "--setup",
+   "--spin",
+   "--syndrome-schema",
+   "65537",
+   "--correction-schema",
+   "65538",
+   "--response-bytes",
+   "276",
+   "--timeout-ms",
+   "1000"
+  ],
+  "archived_baseline_summary": "/home/theo/research/qshell-project/.build/rebuttal-v80/hw-runs/d-a-d9-p0.001-k1.summary.json",
+  "compare_rtl": "/home/theo/research/qshell-project/.build/rebuttal-v80/tools/compare_rtl.py",
+  "summarize": "/home/theo/research/qshell-project/.build/rebuttal-v80/tools/summarize_replay.py"
+ },
+ "baseline": {
+  "shell": "/nix/store/dd7qixjlzpq58vrxhf384pa9g647yl8w-qshell-v80-shell-0.1.0",
+  "pdi": "/nix/store/dd7qixjlzpq58vrxhf384pa9g647yl8w-qshell-v80-shell-0.1.0/bitstreams/cyt_top.pdi",
+  "pdi_sha256": "628efb1ac58a897173880b43e6284948b06146c7c81a7e443545a3a9824d7ac8",
+  "app_pdi": "/nix/store/pm01xcbg0m1fz9n8x75gi82zcsqfxdr6-helios-d9-circuit-qshell-v80-app-0.1.0/bitstreams/config_0/vfpga_c0_0.pdi",
+  "app_pdi_sha256": "dff115ef47d5f8bca90a1dc6dfaa8608fcb3426bb5ceb07a99b2394ca616c1ac",
+  "gate": {
+   "gate": "pass",
+   "shell_package": "/nix/store/dd7qixjlzpq58vrxhf384pa9g647yl8w-qshell-v80-shell-0.1.0",
+   "report": "reports/config_0/shell_timing_summary_c0.rpt",
+   "report_sha256": "9739c6277e3bd51d6214dc55a25212eaa951cd7d172985a6b17dc9c5a4c3717a",
+   "static_clock": "clkout1_primitive",
+   "shell_clock": "clkout1_primitive_1",
+   "static": {
+    "period": 3.003,
+    "wns": 0.043,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 212812,
+    "whs": 0.01,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 212812
+   },
+   "shell": {
+    "period": 4.0,
+    "wns": 0.043,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 310858,
+    "whs": 0.01,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 310858
+   },
+   "design": {
+    "wns": 0.043,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 525780,
+    "whs": 0.01,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 525434
+   },
+   "inter": [
+    {
+     "from": "clkout1_primitive_1",
+     "to": "clkout1_primitive",
+     "wns": 8.694,
+     "tns": 0.0,
+     "setup_failing": 0,
+     "setup_total": 3408
+    },
+    {
+     "from": "clkout1_primitive",
+     "to": "clkout1_primitive_1",
+     "wns": 8.721,
+     "tns": 0.0,
+     "setup_failing": 0,
+     "setup_total": 3407
+    }
+   ],
+   "reasons": [],
+   "warnings": [],
+   "exit": 0
+  }
+ },
+ "restore": {
+  "shell": "/nix/store/652nng2vgyl5q94v799j808z5hs4aixx-qshell-v80-shell-0.1.0",
+  "pdi": "/nix/store/652nng2vgyl5q94v799j808z5hs4aixx-qshell-v80-shell-0.1.0/bitstreams/cyt_top.pdi",
+  "pdi_sha256": "ec0ea97e879777e19c15887663920b75b3664cc735dc6a18e4b3ca5582dce9c5",
+  "gate": {
+   "gate": "pass",
+   "shell_package": "/nix/store/652nng2vgyl5q94v799j808z5hs4aixx-qshell-v80-shell-0.1.0",
+   "report": "reports/config_0/shell_timing_summary_c0.rpt",
+   "report_sha256": "f399b6d3689c702994fcc45fe9212fc9e54fad46ab22a6bbf0d1d6a7ef14da8e",
+   "static_clock": "clkout1_primitive",
+   "shell_clock": "clkout1_primitive_1",
+   "static": {
+    "period": 3.003,
+    "wns": 0.004,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 212812,
+    "whs": 0.016,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 212812
+   },
+   "shell": {
+    "period": 4.0,
+    "wns": 0.006,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 309178,
+    "whs": 0.019,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 309178
+   },
+   "design": {
+    "wns": 0.004,
+    "tns": 0.0,
+    "setup_failing": 0,
+    "setup_total": 524100,
+    "whs": 0.016,
+    "ths": 0.0,
+    "hold_failing": 0,
+    "hold_total": 523754
+   },
+   "inter": [
+    {
+     "from": "clkout1_primitive_1",
+     "to": "clkout1_primitive",
+     "wns": 8.752,
+     "tns": 0.0,
+     "setup_failing": 0,
+     "setup_total": 3408
+    },
+    {
+     "from": "clkout1_primitive",
+     "to": "clkout1_primitive_1",
+     "wns": 8.69,
+     "tns": 0.0,
+     "setup_failing": 0,
+     "setup_total": 3407
+    }
+   ],
+   "reasons": [],
+   "warnings": [],
+   "exit": 0
+  }
+ },
+ "driver": {
+  "ko": "/nix/store/jlrlwcl87r54as11qrnbwjrlw277lv1k-coyote-driver-versal-rose-running-0.1.0/lib/modules/6.18.68/extra/coyote_driver.ko",
+  "sha256": "8c6c280a0a0f39242b2b4b843aaf666ba85dbbf5e5786295739ce4ffd5a3f1c4",
+  "name": "coyote_driver",
+  "vermagic": "6.18.68",
+  "aliases": [
+   "pci:v000010EEd0000B33Fsv*sd*bc*sc*i*",
+   "pci:v000010EEd0000B23Fsv*sd*bc*sc*i*",
+   "pci:v000010EEd0000B13Fsv*sd*bc*sc*i*",
+   "pci:v000010EEd0000B03Fsv*sd*bc*sc*i*"
+  ]
+ },
+ "tools": {
+  "program_cli": "/nix/store/pmpb7hqgjcjwy06si1qpfr0wcp46w8d1-program-cli/bin/program-cli",
+  "fpgahog": "/nix/store/1v24r0adqyxllqc3fbpl3g0qk1881ac1-fpgahog-runtime-0.5.0/bin/fpgahog",
+  "reconfigure_app": "/nix/store/fzaqd6xafdjbdg8ipzgxkyndjinjcpjc-coyote-reconfigure-app-0.1.0/bin/reconfigure-app",
+  "set_hugepages": "/nix/store/j0k4flgk5m4lv16lr6lj9mxlq5x1q3kv-set-hugepages/bin/set-hugepages",
+  "qshell": "/nix/store/0lhzp6dr0nwyaiy4sshmdbvj35zbxw2c-qshell-host-0.1.0/bin/qshell",
+  "baseline_qshell": "/nix/store/f7bdhxdfzn38c0j50axcppsbflaqyb6r-qshell-host-0.1.0/bin/qshell",
+  "python": "/nix/store/kbcpib3yikhcd9g7fxbdcigf55fhh6m7-python3-3.12.12-env/bin/python3",
+  "utils": "/nix/store/gd49hsnc6k7cy5cv5bb4hx2p9byz96rz-hw-multislot-utils/bin"
+ },
+ "files": {
+  "fixtures/config-00-d3-loopback-loopback.tsv": "8f8ef27f4630ae09ce7733d2a74a8af2029771fe837a4c5c12039d3e5b865696",
+  "fixtures/config-01-d3-d3-loopback.tsv": "3666263b35742fb0f598e18851b7697ab0bb0d360de990b1a6ae40c033e87eb0",
+  "fixtures/config-02-loopback-d3-loopback.tsv": "58edebcb7d96d6e102e7d1bcb0efaa47a0990aa2559a10dd1869b6212f14c0a6",
+  "fixtures/config-03-loopback-d9-loopback.tsv": "41000b99e44b1d7bc98fbb3183bb88590c05f0f9e6871852ca07d1172910ce53",
+  "fixtures/config-04-loopback-d9-d9.tsv": "162a766635412a934847c1faea7eb9ef0e24146a3badaca24200045fdaeccc4e",
+  "fixtures/d13-expected.hex": "65f9429411b9e230558dacef88a5f5e09a6170d98d3fc32a37e0478b37bef978",
+  "fixtures/d13-requests.hex": "2e005fb3d73662eff6dc6fe80782dad2fade73a0dadfeadf88ee06e7e79478e7",
+  "fixtures/d3-expected.hex": "a75bcaa7f49c28ea6f1ff105b6c39eaae548e56df0a738d36d7253c70c75c9fc",
+  "fixtures/d3-requests.hex": "ec8e9508c5fdac048267c4dcc260d92900f553aef206d0613129a391b9077d1a",
+  "fixtures/d9-expected.hex": "795ea260c055ce1a7a1475da7d2576841739d4163b99001b8520c087f9396563",
+  "fixtures/d9-requests.hex": "439c161e5c5eda59b6cdf886d1f2f470327b553a9b3addf0888120692ded4a6c",
+  "fixtures/during-d13-expected.hex": "3bc1070b3fc02d9057ec46e5028ef3ecea64a0c60283ed88e4be66de9b8564f8",
+  "fixtures/during-d13-requests.hex": "2e69f7921f94eb607b6a8af31f410084f9077dc2c7028f3ba5e0078d0c9306e1",
+  "fixtures/during-d3-expected.hex": "67992cd0e0c476e839aba25374c656e4fda705cc328feec44d00f307be58f86f",
+  "fixtures/during-d3-requests.hex": "d992fa5ba4368c20bf821a19c6260d704994356b7df7c61eeb6865bd5f519c68",
+  "fixtures/during-d9-expected.hex": "443971171562ca0765cc5ae6778c71670a81c3ba126ec65c19a674416b93f2c3",
+  "fixtures/during-d9-requests.hex": "e9004597347bfcfbbe4323cf5fdf22ed9f9c1ecfbfa43103addad672dca010ae",
+  "fixtures/during-loopback-expected.hex": "45add6a8346bc76a66ff9688a4d6fe8d202cf2646c4b62b60436d03d2cde97e9",
+  "fixtures/during-loopback-requests.hex": "45add6a8346bc76a66ff9688a4d6fe8d202cf2646c4b62b60436d03d2cde97e9",
+  "fixtures/loopback-expected.hex": "48ea38e3b10a0c6675e0cc76bfb513860de7555fe5685ac4a38daa9b9d31ef5d",
+  "fixtures/loopback-requests.hex": "48ea38e3b10a0c6675e0cc76bfb513860de7555fe5685ac4a38daa9b9d31ef5d",
+  "fixtures/swap-after.tsv": "cbcfcde282473ed6c190a2b912d78da3ca5e4d71c279bfa6f60d688a272bec58",
+  "fixtures/swap-before.tsv": "339451dc150cebc8ca2e3a8df53ccf3f2eb8d39295a94557defca49a9e1b9e07",
+  "fixtures/swap-during.tsv": "ad85bf834a2075bb7ebbd846c7068c41172afd596dc606da9b0ad11247dd9f41"
+ },
+ "scripts": {
+  "session.sh": "203e5061439729647585d83d664c843aabb38046808d0849d6477a578621a215",
+  "timing_gate.py": "99d45f1f0f11652bd7dfd97f8655ae6d3daca97279679d4c4e9c6b3e60edb2b6",
+  "check_results.py": "0239ff52eb942c5925a52225996ab958e5c81e8afc1d2343bccb7b3f970000c5"
+ },
+ "copy_to_host": [
+  "/nix/store/03v68jchq8h0zwa984mky59rlgwhnd28-helios-slots-lb-d3-d9-app-0.1.0",
+  "/nix/store/0lhzp6dr0nwyaiy4sshmdbvj35zbxw2c-qshell-host-0.1.0",
+  "/nix/store/1v24r0adqyxllqc3fbpl3g0qk1881ac1-fpgahog-runtime-0.5.0",
+  "/nix/store/3cl5gpjm8w261h67z3rl6asq5xxqvs91-helios-slots-d3-d9-lb-app-0.1.0",
+  "/nix/store/652nng2vgyl5q94v799j808z5hs4aixx-qshell-v80-shell-0.1.0",
+  "/nix/store/8wdnxmdcg9ji54gqck7rm1lggy1x67bi-qshell-v80-populated-shell-0.1.0",
+  "/nix/store/dd7qixjlzpq58vrxhf384pa9g647yl8w-qshell-v80-shell-0.1.0",
+  "/nix/store/f7bdhxdfzn38c0j50axcppsbflaqyb6r-qshell-host-0.1.0",
+  "/nix/store/fzaqd6xafdjbdg8ipzgxkyndjinjcpjc-coyote-reconfigure-app-0.1.0",
+  "/nix/store/gd49hsnc6k7cy5cv5bb4hx2p9byz96rz-hw-multislot-utils",
+  "/nix/store/hvz8cy8iqi5glx9iml8n9skgy1z65qsq-helios-slots-d3-lb-d3-app-0.1.0",
+  "/nix/store/j0k4flgk5m4lv16lr6lj9mxlq5x1q3kv-set-hugepages",
+  "/nix/store/jlrlwcl87r54as11qrnbwjrlw277lv1k-coyote-driver-versal-rose-running-0.1.0",
+  "/nix/store/kbcpib3yikhcd9g7fxbdcigf55fhh6m7-python3-3.12.12-env",
+  "/nix/store/pm01xcbg0m1fz9n8x75gi82zcsqfxdr6-helios-d9-circuit-qshell-v80-app-0.1.0",
+  "/nix/store/pmpb7hqgjcjwy06si1qpfr0wcp46w8d1-program-cli"
+ ],
+ "host_only_tools": [
+  "fpgahog"
+ ]
+}
