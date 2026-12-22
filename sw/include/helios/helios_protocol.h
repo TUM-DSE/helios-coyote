@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <stdexcept>
 #include <vector>
@@ -23,6 +24,7 @@ struct HeliosDecodeResponse {
 
 std::vector<uint8_t> encode_request(const HeliosDecodeRequest& req);
 HeliosDecodeResponse decode_response(const std::vector<uint8_t>& rx_bytes);
+std::size_t native_response_bytes_for_distance(int distance, bool circuit_noise);
 
 std::vector<uint8_t> parse_hex_bytes(const std::string& hex);
 std::string to_hex_string(const std::vector<uint8_t>& bytes, std::size_t max_bytes = 0);

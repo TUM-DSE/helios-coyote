@@ -38,7 +38,7 @@ localparam EW_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_X-1) * GRID_WIDTH_Z + 1;
 localparam UD_ERROR_COUNT_PER_ROUND = GRID_WIDTH_X * GRID_WIDTH_Z;
 localparam DIAG_NS_ERROR_COUNT_PER_ROUND = ((GRID_WIDTH_X-1) * GRID_WIDTH_Z) - GRID_WIDTH_Z;
 localparam DIAG_EW_ERROR_COUNT_PER_ROUND = ((GRID_WIDTH_X-1) * GRID_WIDTH_Z) - (GRID_WIDTH_Z + 1);
-localparam DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_U > 3) ? GRID_WIDTH_U-1 : 0;
+localparam DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_X-2) * (GRID_WIDTH_Z-1);
 localparam CORRECTION_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND + EW_ERROR_COUNT_PER_ROUND + UD_ERROR_COUNT_PER_ROUND + DIAG_NS_ERROR_COUNT_PER_ROUND + DIAG_EW_ERROR_COUNT_PER_ROUND + DIAG_HOOK_ERROR_COUNT_PER_ROUND;
 
 input clk;
@@ -58,9 +58,10 @@ wire [STAGE_WIDTH-1:0] global_stage;
 wire [CORRECTION_COUNT_PER_ROUND - 1 : 0] correction;
 
 wire [ALIGNED_PU_PER_ROUND-1:0] measurements;
-wire [PU_COUNT - 1 : 0] odd_clusters;
-wire [PU_COUNT - 1 : 0] busy;
-wire [STAGE_WIDTH -1 : 0] previous_global_stage;
+wire odd_clusters;
+wire busy;
+wire status_valid;
+wire [STAGE_WIDTH-1:0] status_stage;
 
 single_FPGA_decoding_graph_dynamic_rsc #(
     .GRID_WIDTH_X(GRID_WIDTH_X),
@@ -76,6 +77,8 @@ single_FPGA_decoding_graph_dynamic_rsc #(
     .roots(roots),
     .correction(correction),
     .busy(busy),
+    .status_valid(status_valid),
+    .status_stage(status_stage),
     .global_stage(global_stage)
 );
 
@@ -94,12 +97,13 @@ unified_controller #(
     .output_data(output_data),
     .output_valid(output_valid),
     .output_ready(output_ready),
-    .busy_PE(busy),
-    .odd_clusters_PE(odd_clusters),
+    .busy_status(busy),
+    .odd_clusters_status(odd_clusters),
+    .status_valid(status_valid),
+    .status_stage(status_stage),
     .global_stage(global_stage),
     .measurements(measurements),
-    .correction(correction),
-    .previous_global_stage(previous_global_stage)
+    .correction(correction)
 );
 
 assign debug_global_stage = global_stage;

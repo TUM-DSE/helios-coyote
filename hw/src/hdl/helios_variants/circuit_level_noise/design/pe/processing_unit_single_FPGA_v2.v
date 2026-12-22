@@ -29,6 +29,7 @@ module processing_unit #(
 `include "../../parameters/parameters.sv"
 
 localparam EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 1 + 1 + 1 + 1 + 3;
+localparam ROOT_INDEX_WIDTH = NEIGHBOR_COUNT > 1 ? $clog2(NEIGHBOR_COUNT) : 1;
 
 input clk;
 input reset;
@@ -81,7 +82,22 @@ reg peeling_parity_completed;
 
 generate
 for (i = 0; i < NEIGHBOR_COUNT; i=i+1) begin: output_2d
-    assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH-1 : i*EXPOSED_DATA_SIZE] = root ;
+    // Keep one physical root copy at each directional output. Every copy and
+    // the local root commit from the same registered comparator result, so
+    // distribution stays local while implementation remains free to place and
+    // optimize the copies.
+    reg [ADDRESS_WIDTH-1:0] root_to_neighbor_q;
+    always@(posedge clk) begin
+        if(stage == STAGE_MEASUREMENT_LOADING) begin
+            root_to_neighbor_q <= ADDRESS;
+        end else if(stage == STAGE_MERGE && root_update_pending) begin
+            root_to_neighbor_q <= root_candidate_value;
+        end else begin
+            root_to_neighbor_q <= root;
+        end
+    end
+
+    assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH-1 : i*EXPOSED_DATA_SIZE] = root_to_neighbor_q;
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 1 -1]  = parent_vector[i];
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 2 -1]  = odd_to_children[i];
     assign output_data[i*EXPOSED_DATA_SIZE + ADDRESS_WIDTH + 3 -1]  = cluster_parity;
@@ -121,33 +137,68 @@ assign measurement_out = m;
 // Increase growth during the growth stage
 assign neighbor_increase = odd && (stage == STAGE_GROW) && (last_stage != STAGE_GROW);
 
-// root is the minimum of valid roots
-// when root changes : change parent vector
-wire [NEIGHBOR_COUNT-1 : 0] valid_from_root_comparator;
-wire [ADDRESS_WIDTH - 1 : 0] result_from_root_comparator;
+// Root is the minimum of valid neighboring roots. Selection is split across
+// local pipeline boundaries: ordered group winners are registered near the
+// neighbor fan-in, the final winner/predicate is registered before PE commit,
+// and parent selection reaches commit as a selected one-hot vector instead of
+// a selected-index decode.
+wire root_candidate_valid;
+wire root_candidate_less_than_snapshot;
+wire root_candidate_less_than_root_next;
+wire [ADDRESS_WIDTH - 1 : 0] root_candidate_snapshot;
+wire [ADDRESS_WIDTH - 1 : 0] root_candidate_value;
+wire [ROOT_INDEX_WIDTH - 1 : 0] root_candidate_index;
+wire [NEIGHBOR_COUNT - 1 : 0] root_candidate_onehot;
+localparam [1:0] ROOT_UPDATE_SETTLE_CYCLES = 2'd3;
+reg [1:0] root_update_settle_counter;
+wire root_update_still_dominates = root_candidate_value < root;
+wire root_update_pending = root_candidate_valid && root_candidate_less_than_snapshot && root_update_still_dominates;
+wire root_update_precommit_pending = root_candidate_less_than_root_next;
+wire root_update_settle_pending = |root_update_settle_counter;
 
 min_val_less_8x_with_index #(
     .DATA_WIDTH(ADDRESS_WIDTH),
-    .CHANNEL_COUNT(NEIGHBOR_COUNT)
+    .CHANNEL_COUNT(NEIGHBOR_COUNT),
+    .INDEX_WIDTH(ROOT_INDEX_WIDTH)
 ) u_tree_compare_solver (
+    .clk(clk),
+    .clear(reset || stage != STAGE_MERGE),
     .values(neighbor_root),
     .valids(neighbor_fully_grown & ~neighbor_is_boundary),
-    .result(result_from_root_comparator),
-    .output_valids(valid_from_root_comparator)
+    .reference_value(root),
+    .result(root_candidate_value),
+    .selected_valid(root_candidate_valid),
+    .selected_less_than_reference(root_candidate_less_than_snapshot),
+    .selected_less_than_reference_next(root_candidate_less_than_root_next),
+    .selected_reference_value(root_candidate_snapshot),
+    .selected_index(root_candidate_index),
+    .output_valids(root_candidate_onehot)
 );
 
+// Keep global convergence busy while a committed root can still be propagating
+// through neighboring registered selection boundaries. This replaces the old
+// per-neighbor live root comparison on the busy path with a small local settle
+// counter.
 always@(posedge clk) begin
-    if(stage == STAGE_MEASUREMENT_LOADING) begin
-        root <= ADDRESS;
-        parent_vector <= 0;
-    end else begin
-        if (stage == STAGE_MERGE) begin
-            if( (|valid_from_root_comparator) && result_from_root_comparator < root) begin
-                root <= result_from_root_comparator;
-                parent_vector <= valid_from_root_comparator;
-            end
-        end
+    if(reset || stage != STAGE_MERGE) begin
+        root_update_settle_counter <= 2'd0;
+    end else if(root_update_pending) begin
+        root_update_settle_counter <= ROOT_UPDATE_SETTLE_CYCLES;
+    end else if(root_update_settle_pending) begin
+        root_update_settle_counter <= root_update_settle_counter - 1'b1;
     end
+end
+
+wire [ADDRESS_WIDTH-1:0] root_next =
+    (stage == STAGE_MEASUREMENT_LOADING) ? ADDRESS[ADDRESS_WIDTH-1:0] :
+    ((stage == STAGE_MERGE && root_update_pending) ? root_candidate_value : root);
+wire [NEIGHBOR_COUNT-1:0] parent_vector_next =
+    (stage == STAGE_MEASUREMENT_LOADING) ? {NEIGHBOR_COUNT{1'b0}} :
+    ((stage == STAGE_MERGE && root_update_pending) ? root_candidate_onehot : parent_vector);
+
+always@(posedge clk) begin
+    root <= root_next;
+    parent_vector <= parent_vector_next;
 end
 
 // Calculate the sub-tree parity and sub_tree touching boundary
@@ -336,7 +387,7 @@ always@(posedge clk) begin
         busy <= 0;
     end else begin
         if (stage == STAGE_MERGE) begin
-            if( ((|valid_from_root_comparator) && result_from_root_comparator < root) ||
+            if( root_update_pending || root_update_precommit_pending || root_update_settle_pending ||
                  next_cluster_parity != cluster_parity ||
                  next_cluster_touching_boundary != cluster_touching_boundary ||
                  (|(parent_vector) & (|(parent_vector & parent_odd) != odd)) ||

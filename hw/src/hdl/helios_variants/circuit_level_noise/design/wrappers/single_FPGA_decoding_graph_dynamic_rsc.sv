@@ -13,6 +13,8 @@ module single_FPGA_decoding_graph_dynamic_rsc #(
     odd_clusters,
     roots,
     busy,
+    status_valid,
+    status_stage,
     global_stage,
     correction
 );
@@ -35,7 +37,7 @@ localparam EW_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_X-1) * GRID_WIDTH_Z + 1;
 localparam UD_ERROR_COUNT_PER_ROUND = GRID_WIDTH_X * GRID_WIDTH_Z;
 localparam DIAG_NS_ERROR_COUNT_PER_ROUND = ((GRID_WIDTH_X-1) * GRID_WIDTH_Z) - GRID_WIDTH_Z;
 localparam DIAG_EW_ERROR_COUNT_PER_ROUND = ((GRID_WIDTH_X-1) * GRID_WIDTH_Z) - (GRID_WIDTH_Z + 1);
-localparam DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_U > 3) ? GRID_WIDTH_U-1 : 0;
+localparam DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_X-2) * (GRID_WIDTH_Z-1);
 localparam CORRECTION_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND + EW_ERROR_COUNT_PER_ROUND + UD_ERROR_COUNT_PER_ROUND + DIAG_NS_ERROR_COUNT_PER_ROUND + DIAG_EW_ERROR_COUNT_PER_ROUND + DIAG_HOOK_ERROR_COUNT_PER_ROUND;
 localparam EXPOSED_DATA_SIZE = ADDRESS_WIDTH + 1 + 1 + 1 + 1 + 3;
 
@@ -46,10 +48,15 @@ input reset;
 input [PU_COUNT_PER_ROUND-1:0] measurements;
 input [STAGE_WIDTH-1:0] global_stage;
 
-output [PU_COUNT - 1 : 0] odd_clusters;
+output odd_clusters;
 output [(ADDRESS_WIDTH * PU_COUNT)-1:0] roots;
-output [PU_COUNT - 1 : 0] busy;
+output busy;
+output status_valid;
+output [STAGE_WIDTH-1:0] status_stage;
 output [CORRECTION_COUNT_PER_ROUND - 1 : 0] correction;
+
+wire [PU_COUNT - 1 : 0] odd_cluster_sources;
+wire [PU_COUNT - 1 : 0] busy_sources;
 
 genvar i;
 genvar j;
@@ -59,8 +66,8 @@ genvar k;
 `define INDEX_PLANAR(i, j) (i * GRID_WIDTH_Z + j)
 `define ADDRESS(i,j,k) ( (k<< (X_BIT_WIDTH + Z_BIT_WIDTH)) + (i<< Z_BIT_WIDTH) + j)
 `define roots(i, j, k) roots[ADDRESS_WIDTH*(`INDEX(i, j, k)+1)-1:ADDRESS_WIDTH*`INDEX(i, j, k)]
-`define odd_clusters(i, j, k) odd_clusters[`INDEX(i, j, k)]
-`define busy(i, j, k) busy[`INDEX(i, j, k)]
+`define odd_clusters(i, j, k) odd_cluster_sources[`INDEX(i, j, k)]
+`define busy(i, j, k) busy_sources[`INDEX(i, j, k)]
 `define PU(i, j, k) pu_k[k].pu_i[i].pu_j[j]
 
 generate
@@ -111,7 +118,22 @@ generate
         end
     end
 endgenerate
-    
+
+helios_plane_status_reducer #(
+    .PLANE_COUNT(GRID_WIDTH_U),
+    .SOURCES_PER_PLANE(PU_COUNT_PER_ROUND),
+    .STAGE_WIDTH(STAGE_WIDTH)
+) status_reducer (
+    .clk(clk),
+    .reset(reset),
+    .global_stage(global_stage),
+    .busy_in(busy_sources),
+    .odd_in(odd_cluster_sources),
+    .status_busy(busy),
+    .status_odd(odd_clusters),
+    .status_valid(status_valid),
+    .status_stage(status_stage)
+);
 
 generate
     for (k=GRID_WIDTH_U-1; k >= 0; k=k-1) begin: pu_k_extra
@@ -347,11 +369,18 @@ generate
                     wire is_error_systolic_in;
                     wire is_error_out;
                     wire [LINK_BIT_WIDTH-1:0] weight_in;
-                    if(k == GRID_WIDTH_U && j < GRID_WIDTH_Z && i < GRID_WIDTH_X) begin
+                    if(k == GRID_WIDTH_U && j < GRID_WIDTH_Z && i < GRID_WIDTH_X &&
+                       !(i == 0 || (i % 2 == 1 && j == GRID_WIDTH_Z-1))) begin
+                        // The synthetic k==GRID_WIDTH_U layer wraps DIAG_EAST links back to k==0.
+                        // Spatial-boundary links at k==0 already own the first row and the east
+                        // edge of odd rows, so exclude those directions from the wrap layer.
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, 0, `NEIGHBOR_IDX_DIAG_EAST, 2)
                     end else if(i==0 && j < GRID_WIDTH_Z && k < GRID_WIDTH_U) begin // First row
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, k, `NEIGHBOR_IDX_DIAG_EAST, 2)
-                    end else if (k == GRID_WIDTH_U+1 && i < GRID_WIDTH_X && j < GRID_WIDTH_Z) begin
+                    end else if (k == GRID_WIDTH_U+1 && i < GRID_WIDTH_X && j < GRID_WIDTH_Z &&
+                                 !(i % 2 == 0 && j == 0)) begin
+                         // The synthetic closure owns DIAG_WEST links at k==GRID_WIDTH_U-1 except
+                         // for the west edge of even rows, which the ordinary boundary case owns.
                          `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, GRID_WIDTH_U-1, `NEIGHBOR_IDX_DIAG_WEST, 2)
                     end else if(i==GRID_WIDTH_X && j < GRID_WIDTH_Z && k < GRID_WIDTH_U-1) begin // Last row
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i-1, j, k, `NEIGHBOR_IDX_DIAG_WEST, 2)
@@ -388,9 +417,9 @@ generate
                     end else if (j == GRID_WIDTH_Z) begin
                         `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j-1, k, `NEIGHBOR_IDX_HOOK_RIGHT, 2);
                     end else if (k == 0 && j > GRID_WIDTH_Z) begin
-                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, (j % 2) + (j/2 - 1), k, `NEIGHBOR_IDX_HOOK_LEFT, 2);
+                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j - GRID_WIDTH_Z, k, `NEIGHBOR_IDX_HOOK_LEFT, 2);
                     end else if (k == GRID_WIDTH_U-1 && j > GRID_WIDTH_Z) begin
-                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, (j % 2) + (j/2 - 2), k, `NEIGHBOR_IDX_HOOK_RIGHT, 2);
+                        `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j - GRID_WIDTH_Z - 1, k, `NEIGHBOR_IDX_HOOK_RIGHT, 2);
                     end
                 end
             end
@@ -522,7 +551,10 @@ generate
         
         for (i=1; i < GRID_WIDTH_X-1; i=i+1) begin: diag_hook_i_output
             for (j=1; j < GRID_WIDTH_Z; j=j+1) begin: diag_hook_j_output
-                assign `CORRECTION_DIAG_HOOK(i,j) = circuit_noise_links.diag_hook_k[0].diag_hook_i[i].diag_hook_j[j].is_error_out;  
+                localparam integer DIAG_HOOK_OUTPUT_INDEX = (i-1)*(GRID_WIDTH_Z-1) + (j-1);
+                if (DIAG_HOOK_OUTPUT_INDEX < DIAG_HOOK_ERROR_COUNT_PER_ROUND) begin: mapped_hook_output
+                    assign `CORRECTION_DIAG_HOOK(i,j) = circuit_noise_links.diag_hook_k[0].diag_hook_i[i].diag_hook_j[j].is_error_out;
+                end
             end
         end
     end

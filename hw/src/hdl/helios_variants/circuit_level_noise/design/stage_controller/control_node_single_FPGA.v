@@ -16,12 +16,13 @@ module unified_controller #(
     output_valid,
     output_ready,
 
-    busy_PE, 
-    odd_clusters_PE,
+    busy_status,
+    odd_clusters_status,
+    status_valid,
+    status_stage,
     measurements,
     correction,
-    global_stage,
-    previous_global_stage
+    global_stage
 );
 
 `include "../../parameters/parameters.sv"
@@ -44,7 +45,7 @@ localparam EW_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_X-1) * GRID_WIDTH_Z + 1;
 localparam UD_ERROR_COUNT_PER_ROUND = GRID_WIDTH_X * GRID_WIDTH_Z;
 localparam DIAG_NS_ERROR_COUNT_PER_ROUND = ((GRID_WIDTH_X-1) * GRID_WIDTH_Z) - GRID_WIDTH_Z;
 localparam DIAG_EW_ERROR_COUNT_PER_ROUND = ((GRID_WIDTH_X-1) * GRID_WIDTH_Z) - (GRID_WIDTH_Z + 1);
-localparam DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_U > 3) ? GRID_WIDTH_U-1 : 0;
+localparam DIAG_HOOK_ERROR_COUNT_PER_ROUND = (GRID_WIDTH_X-2) * (GRID_WIDTH_Z-1);
 localparam CORRECTION_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND + EW_ERROR_COUNT_PER_ROUND + UD_ERROR_COUNT_PER_ROUND + DIAG_NS_ERROR_COUNT_PER_ROUND + DIAG_EW_ERROR_COUNT_PER_ROUND + DIAG_HOOK_ERROR_COUNT_PER_ROUND;
 
 
@@ -52,10 +53,14 @@ localparam CORRECTION_COUNT_PER_ROUND = NS_ERROR_COUNT_PER_ROUND + EW_ERROR_COUN
 input clk;
 input reset;
 output reg [STAGE_WIDTH-1:0] global_stage;
+// This history is controller recurrence state, not an interface signal. Keeping
+// it internal avoids creating a dead output sink for cross-hierarchy retiming.
 reg [STAGE_WIDTH-1:0] global_stage_previous;
 
-input [PU_COUNT - 1 : 0]  odd_clusters_PE;
-input [PU_COUNT - 1 : 0]  busy_PE;
+input odd_clusters_status;
+input busy_status;
+input status_valid;
+input [STAGE_WIDTH-1:0] status_stage;
 output reg [ALIGNED_PU_PER_ROUND-1:0] measurements;
 input [CORRECTION_COUNT_PER_ROUND-1:0] correction;
 
@@ -67,19 +72,16 @@ output reg [7 : 0] output_data;
 output reg output_valid;
 input output_ready;
 
-output wire [STAGE_WIDTH-1:0] previous_global_stage;
-assign previous_global_stage = global_stage_previous;
 reg result_valid;
+reg peeling_capture_complete;
 reg [ITERATION_COUNTER_WIDTH-1:0] iteration_counter;
 reg [31:0] cycle_counter;
 
-reg busy;
-reg odd_clusters;
-
-always@(posedge clk) begin
-    busy <= |busy_PE;
-    odd_clusters <= |odd_clusters_PE;
-end
+// A status value may only release the controller when it belongs to the
+// current stage. Treat pipeline fill and stage-transition drain cycles as busy.
+wire status_drain_pending = !status_valid || status_stage != global_stage;
+wire busy = status_drain_pending || busy_status;
+wire odd_clusters = odd_clusters_status;
 
 always @(posedge clk) begin
     if (reset) begin
@@ -116,6 +118,13 @@ end
 localparam DELAY_COUNTER_WIDTH = $clog2(MAXIMUM_DELAY + 1);
 reg [DELAY_COUNTER_WIDTH-1:0] delay_counter;
 
+// MERGE status can momentarily report idle while a neighboring root is being
+// captured by the registered group/final selection boundaries. Require a small
+// consecutive-idle window before leaving MERGE so those in-flight root
+// publication transactions can either assert busy or commit.
+localparam [1:0] MERGE_QUIESCE_CYCLES = 2'd2;
+reg [1:0] merge_quiesce_counter;
+
 reg [15:0] messages_per_round_of_measurement;
 reg [15:0] measurement_rounds;
 
@@ -132,6 +141,8 @@ always @(posedge clk) begin
         global_stage <= STAGE_IDLE;
         delay_counter <= 0;
         result_valid <= 0;
+        peeling_capture_complete <= 1'b0;
+        merge_quiesce_counter <= 2'd0;
     end else begin
         case (global_stage)
             STAGE_IDLE: begin // 0
@@ -191,14 +202,21 @@ always @(posedge clk) begin
                 global_stage <= STAGE_MERGE;
                 delay_counter <= 0;
                 measurement_rounds <= 0;
+                merge_quiesce_counter <= 2'd0;
             end
 
             STAGE_MERGE: begin //3
                 if (delay_counter >= MAXIMUM_DELAY) begin
-                    if(!busy) begin
+                    if(busy) begin
+                        merge_quiesce_counter <= 2'd0;
+                    end else if(merge_quiesce_counter != MERGE_QUIESCE_CYCLES) begin
+                        merge_quiesce_counter <= merge_quiesce_counter + 1'b1;
+                    end else begin
+                        merge_quiesce_counter <= 2'd0;
                         if(!odd_clusters) begin
                             global_stage <= STAGE_PEELING;
                             delay_counter <= 0;
+                            peeling_capture_complete <= 1'b0;
                         end else begin
                             global_stage <= STAGE_GROW;
                             delay_counter <= 0;
@@ -206,17 +224,26 @@ always @(posedge clk) begin
                     end
                 end else begin
                     delay_counter <= delay_counter + 1;
+                    merge_quiesce_counter <= 2'd0;
                 end
             end           
 
             STAGE_PEELING: begin //4
                 if (delay_counter >= MAXIMUM_DELAY) begin
-                    if(!busy) begin
+                    if(busy) begin
+                        peeling_capture_complete <= 1'b0;
+                    end else if(!peeling_capture_complete) begin
+                        // Keep the stage active for the link-capture edge after
+                        // status first reports that peeling work has quiesced.
+                        peeling_capture_complete <= 1'b1;
+                    end else begin
                         global_stage <= STAGE_RESULT_VALID;
                         delay_counter <= 0;
+                        peeling_capture_complete <= 1'b0;
                     end
                 end else begin
                     delay_counter <= delay_counter + 1;
+                    peeling_capture_complete <= 1'b0;
                 end
             end
 

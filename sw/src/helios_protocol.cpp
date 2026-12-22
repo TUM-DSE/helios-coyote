@@ -3,10 +3,40 @@
 #include <algorithm>
 #include <cctype>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 #include <string>
 
 namespace helios {
+
+std::size_t native_response_bytes_for_distance(int distance, bool circuit_noise) {
+    if (distance < 3 || (distance % 2) == 0) {
+        throw std::runtime_error("distance must be an odd integer >= 3");
+    }
+
+    // Quadratic bit counts for an int distance fit uint64_t; check the
+    // complete response size before multiplying by the number of rounds.
+    const uint64_t grid_width_u = static_cast<uint64_t>(distance);
+    const uint64_t grid_width_x = grid_width_u + 1;
+    const uint64_t grid_width_z = (grid_width_u - 1) / 2;
+    const uint64_t ns = (grid_width_x - 1) * grid_width_z;
+    const uint64_t ew = ns + 1;
+    const uint64_t ud = grid_width_x * grid_width_z;
+    uint64_t correction_bits = ns + ew + ud;
+
+    if (circuit_noise) {
+        const uint64_t diag_ns = ns - grid_width_z;
+        const uint64_t diag_ew = ns - (grid_width_z + 1);
+        const uint64_t diag_hook = (grid_width_x - 2) * (grid_width_z - 1);
+        correction_bits += diag_ns + diag_ew + diag_hook;
+    }
+
+    const uint64_t correction_bytes = (correction_bits + 7) / 8;
+    if (correction_bytes > (std::numeric_limits<std::size_t>::max() - 3) / grid_width_u) {
+        throw std::runtime_error("native response size overflows size_t");
+    }
+    return 3 + static_cast<std::size_t>(grid_width_u * correction_bytes);
+}
 
 std::vector<uint8_t> encode_request(const HeliosDecodeRequest& req) {
     std::vector<uint8_t> tx;

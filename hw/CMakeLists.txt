@@ -12,6 +12,8 @@ find_package(CoyoteHW REQUIRED)
 project(helios-coyote)
 message("*** Helios QEC decoder in Coyote ***")
 
+option(HELIOS_QSHELL_APP "Build Helios behind the QShell record interface" OFF)
+
 # Enable host streams. Keep card-memory streams disabled for now: the current
 # Helios integration only uses axis_host_* and does not consume U280 HBM. Leaving
 # EN_MEM enabled pulls in the full HBM shell and has been the dominant source of
@@ -25,15 +27,23 @@ set(N_REGIONS 1)
 # Since timing closure with HBM can be difficult, run place and route with optimizations 
 set(BUILD_OPT 1)
 
+# Keep the standalone Helios application unchanged. The QShell source derivation
+# assembles the adapter, Helios RTL, and shared ABI under one application source
+# directory because Coyote stages each load_apps source directory independently.
+# BUILD_APP then imports the exact resident-shell contract through SHELL_PATH.
+if(HELIOS_QSHELL_APP)
+    set(HELIOS_APP_SOURCES "src/qshell")
+    message("*** Helios QShell application adapter enabled ***")
+else()
+    set(HELIOS_APP_SOURCES "src")
+endif()
+
 # Confirm that the selected options are allowed
 validation_checks_hw()
 
-# Load a user application in Configuration #0, Region #0 
-# Configurations become important in partial reconfiguration (PR) flows, covered in example Example 10
-# Region is equal to zero, since we only have one vFPGA
-# The macro load_apps(...) will look for a file vfgpa_top.svh in the specified folder (in this case src/)
+# Load a user application in Configuration #0, Region #0
 load_apps (
-    VFPGA_C0_0 "src"
+    VFPGA_C0_0 "${HELIOS_APP_SOURCES}"
 )
 
 # Create the hardware project
