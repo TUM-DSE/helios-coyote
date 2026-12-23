@@ -3,10 +3,14 @@ module unified_controller #(
     parameter GRID_WIDTH_Z = 1,
     parameter GRID_WIDTH_U = 3,
     parameter ITERATION_COUNTER_WIDTH = 8,  // counts to 255 iterations
-    parameter MAXIMUM_DELAY = 2
+    parameter MAXIMUM_DELAY = 2,
+    // Accept temporal face selections in the start message (see
+    // single_FPGA_decoding_graph_dynamic_rsc).
+    parameter WINDOW_ENDS = 0
 ) (
     clk,
     reset,
+    window_ends,
 
     input_data,
     input_valid,
@@ -63,6 +67,10 @@ input status_valid;
 input [STAGE_WIDTH-1:0] status_stage;
 output reg [ALIGNED_PU_PER_ROUND-1:0] measurements;
 input [CORRECTION_COUNT_PER_ROUND-1:0] correction;
+// Face selection of the current decode, {future face open, past face closed}.
+// A start message START_DECODING_MSG | (window_ends << 2) sets it; the plain
+// START_DECODING_MSG selects the faces used without the option.
+output reg [1:0] window_ends;
 
 input [7 : 0] input_data;
 input input_valid;
@@ -139,6 +147,7 @@ wire output_fifo_ready_d;
 always @(posedge clk) begin
     if (reset) begin
         global_stage <= STAGE_IDLE;
+        window_ends <= 2'b00;
         delay_counter <= 0;
         result_valid <= 0;
         peeling_capture_complete <= 1'b0;
@@ -147,7 +156,10 @@ always @(posedge clk) begin
         case (global_stage)
             STAGE_IDLE: begin // 0
                 if (input_valid && input_ready) begin
-                    if(input_data == START_DECODING_MSG) begin
+                    if(input_data == START_DECODING_MSG ||
+                       (WINDOW_ENDS && input_data[7:4] == 0 &&
+                        input_data[1:0] == START_DECODING_MSG[1:0])) begin
+                        window_ends <= WINDOW_ENDS ? input_data[3:2] : 2'b00;
                         global_stage <= STAGE_PARAMETERS_LOADING;
                         delay_counter <= 0;
                         result_valid <= 0;

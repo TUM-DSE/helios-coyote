@@ -766,6 +766,10 @@
           }
         );
 
+        heliosWindowEnds = import ./nix/window-ends.nix {
+          inherit pkgs lib mkHeliosQshellHwSource;
+        };
+
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
         heliosQshellD3CircuitU280IntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3CircuitU280Integrated.buildPhase;
         heliosQshellD3CircuitU280IntegratedStrictBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3CircuitU280IntegratedStrict.buildPhase;
@@ -1982,6 +1986,10 @@
           hw_server = tools.hw_server;
           vitis_hls = tools.vitis_hls;
         }
+        // lib.optionalAttrs isX86_64 {
+          helios-window-peer-window = heliosWindowEnds.peers.window;
+          helios-window-peer-whole = heliosWindowEnds.peers.whole;
+        }
         // heliosHwPackages
         // heliosQshellHwPackages
         // coyoteDriverPackages;
@@ -2026,6 +2034,7 @@
           controller-status-reduction-test = heliosControllerStatusReductionTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
           root-comparator-register-structure-test = heliosRootComparatorRegisterStructureTest;
+          window-ends = heliosWindowEnds.check;
         };
 
         formatter = pkgs.nixfmt-rfc-style;
