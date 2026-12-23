@@ -3,7 +3,9 @@ module Helios_single_FPGA #(
     parameter GRID_WIDTH_Z = 1,
     parameter GRID_WIDTH_U = 3,
     parameter MAX_WEIGHT = 2,
-    parameter CIRCUIT_NOISE = 1
+    parameter CIRCUIT_NOISE = 1,
+    // Selectable temporal faces (single_FPGA_decoding_graph_dynamic_rsc).
+    parameter WINDOW_ENDS = 0
 ) (
     clk,
     reset,
@@ -56,6 +58,7 @@ wire [(ADDRESS_WIDTH * PU_COUNT)-1:0] roots;
 
 wire [STAGE_WIDTH-1:0] global_stage;
 wire [CORRECTION_COUNT_PER_ROUND - 1 : 0] correction;
+wire [1:0] window_ends;
 
 wire [ALIGNED_PU_PER_ROUND-1:0] measurements;
 wire odd_clusters;
@@ -68,10 +71,12 @@ single_FPGA_decoding_graph_dynamic_rsc #(
     .GRID_WIDTH_Z(GRID_WIDTH_Z),
     .GRID_WIDTH_U(GRID_WIDTH_U),
     .MAX_WEIGHT(MAX_WEIGHT),
-    .CIRCUIT_NOISE(CIRCUIT_NOISE)
+    .CIRCUIT_NOISE(CIRCUIT_NOISE),
+    .WINDOW_ENDS(WINDOW_ENDS)
 ) decoding_graph_rsc (
     .clk(clk),
     .reset(reset),
+    .window_ends(window_ends),
     .measurements(measurements[PU_COUNT_PER_ROUND-1:0]),
     .odd_clusters(odd_clusters),
     .roots(roots),
@@ -87,10 +92,12 @@ unified_controller #(
     .GRID_WIDTH_Z(GRID_WIDTH_Z),
     .GRID_WIDTH_U(GRID_WIDTH_U),
     .ITERATION_COUNTER_WIDTH(8),
-    .MAXIMUM_DELAY(3)
+    .MAXIMUM_DELAY(3),
+    .WINDOW_ENDS(WINDOW_ENDS)
 ) controller (
     .clk(clk),
     .reset(reset),
+    .window_ends(window_ends),
     .input_data(input_data),
     .input_valid(input_valid),
     .input_ready(input_ready),

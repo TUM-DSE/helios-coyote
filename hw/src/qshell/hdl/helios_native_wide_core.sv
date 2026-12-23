@@ -17,6 +17,9 @@
 //
 // A request whose length or leading bytes differ from the complete
 // START/MEASUREMENT_DATA_HEADER form is dropped without a response.
+//
+// With WINDOW_ENDS, the start byte may also carry the temporal face selection
+// of the request in bits 3:2 (see single_FPGA_decoding_graph_dynamic_rsc).
 module helios_native_wide_core #(
     parameter int GRID_WIDTH_X = 4,
     parameter int GRID_WIDTH_Z = 1,
@@ -24,7 +27,8 @@ module helios_native_wide_core #(
     parameter int MAX_WEIGHT = 2,
     parameter int DATA_W = 512,
     parameter int MAXIMUM_DELAY = 3,
-    parameter int RESPONSE_OFFSET_BYTES = 0
+    parameter int RESPONSE_OFFSET_BYTES = 0,
+    parameter int WINDOW_ENDS = 0
 ) (
     input  logic                clk,
     input  logic                reset,
@@ -100,15 +104,20 @@ logic [STAGE_WIDTH-1:0] status_stage;
 logic [(($clog2(GRID_WIDTH_X) + $clog2(GRID_WIDTH_Z) + $clog2(GRID_WIDTH_U)) *
         PU_COUNT_PER_ROUND * GRID_WIDTH_U)-1:0] roots;
 
+// Face selection of the request being decoded.
+logic [1:0] window_ends;
+
 single_FPGA_decoding_graph_dynamic_rsc #(
     .GRID_WIDTH_X(GRID_WIDTH_X),
     .GRID_WIDTH_Z(GRID_WIDTH_Z),
     .GRID_WIDTH_U(GRID_WIDTH_U),
     .MAX_WEIGHT(MAX_WEIGHT),
-    .CIRCUIT_NOISE(1)
+    .CIRCUIT_NOISE(1),
+    .WINDOW_ENDS(WINDOW_ENDS)
 ) decoding_graph_rsc (
     .clk(clk),
     .reset(reset),
+    .window_ends(window_ends),
     .measurements(measurements),
     .odd_clusters(odd_clusters),
     .roots(roots),
@@ -145,6 +154,10 @@ wire inner_beat_shape_ok =
 
 logic request_shape_ok; // every beat of the current request had the expected shape
 
+wire request_start_ok = request_bytes[7:0] == START_DECODING_MSG ||
+    (WINDOW_ENDS != 0 && request_bytes[7:4] == 4'd0 &&
+     request_bytes[1:0] == START_DECODING_MSG[1:0]);
+
 always_ff @(posedge clk) begin
     if (reset) begin
         request_beat <= '0;
@@ -164,7 +177,7 @@ always_ff @(posedge clk) begin
                 request_shape_ok <= request_shape_ok && inner_beat_shape_ok;
             end
         end else if (request_ready && global_stage == STAGE_IDLE &&
-                     (request_bytes[7:0] != START_DECODING_MSG ||
+                     (!request_start_ok ||
                       request_bytes[15:8] != MEASUREMENT_DATA_HEADER)) begin
             request_ready <= 1'b0;
         end else if (global_stage == STAGE_PARAMETERS_LOADING) begin
@@ -174,8 +187,15 @@ always_ff @(posedge clk) begin
 end
 
 wire request_accepted = request_ready && global_stage == STAGE_IDLE &&
-    request_bytes[7:0] == START_DECODING_MSG &&
+    request_start_ok &&
     request_bytes[15:8] == MEASUREMENT_DATA_HEADER;
+
+always_ff @(posedge clk) begin
+    if (reset)
+        window_ends <= 2'b00;
+    else if (request_accepted)
+        window_ends <= WINDOW_ENDS != 0 ? request_bytes[3:2] : 2'b00;
+end
 
 // --------------------------------------------------------- stage sequencing
 // Identical decoding-stage behavior to the byte-serial controller; only the

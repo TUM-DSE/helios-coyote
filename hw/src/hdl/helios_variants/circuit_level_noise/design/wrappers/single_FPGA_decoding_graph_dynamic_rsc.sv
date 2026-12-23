@@ -5,10 +5,15 @@ module single_FPGA_decoding_graph_dynamic_rsc #(
     parameter GRID_WIDTH_Z = 1,
     parameter GRID_WIDTH_U = 3,
     parameter MAX_WEIGHT = 2,
-    parameter CIRCUIT_NOISE = 1
+    parameter CIRCUIT_NOISE = 1,
+    // Selectable temporal faces of the decoding block. When 0, the past face
+    // (below the first-loaded layer) is a boundary and the future face (above
+    // the last-loaded layer) has no edges, as without the option.
+    parameter WINDOW_ENDS = 0
 ) (
     clk,
     reset,
+    window_ends,
     measurements,
     odd_clusters,
     roots,
@@ -47,6 +52,16 @@ input clk;
 input reset;
 input [PU_COUNT_PER_ROUND-1:0] measurements;
 input [STAGE_WIDTH-1:0] global_stage;
+// {future face open, past face closed}; with WINDOW_ENDS, sampled by the
+// links in STAGE_PARAMETERS_LOADING and held until the result is read out.
+input [1:0] window_ends;
+
+// Face link types (neighbor_link_internal: 1 boundary, 2 no edge). Errors
+// crossing the future face of a window end on one detector of the last
+// layer, so its vertical links alone represent them; the diagonal and hook
+// links at both faces stay without edges.
+wire [1:0] past_face_type = (WINDOW_ENDS && window_ends[0]) ? 2'd2 : 2'd1;
+wire [1:0] future_face_type = (WINDOW_ENDS && window_ends[1]) ? 2'd1 : 2'd2;
 
 output odd_clusters;
 output [(ADDRESS_WIDTH * PU_COUNT)-1:0] roots;
@@ -320,9 +335,9 @@ generate
                 wire [LINK_BIT_WIDTH-1:0] weight_in;
                 assign weight_in = `WEIGHT_UD(i,j);
                 if(k==0) begin
-                    `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, k, `NEIGHBOR_IDX_DOWN, 1)
+                    `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, k, `NEIGHBOR_IDX_DOWN, past_face_type)
                 end else if(k==GRID_WIDTH_U) begin
-                    `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, k-1, `NEIGHBOR_IDX_UP, 2)
+                    `NEIGHBOR_LINK_INTERNAL_SINGLE(i, j, k-1, `NEIGHBOR_IDX_UP, future_face_type)
                 end else if (k < GRID_WIDTH_U) begin
                     `NEIGHBOR_LINK_INTERNAL_0(i, j, k-1, i, j, k, `NEIGHBOR_IDX_UP, `NEIGHBOR_IDX_DOWN)
                 end
@@ -524,7 +539,24 @@ generate
 
     for (i=0; i < GRID_WIDTH_X; i=i+1) begin: ud_i_output
         for (j=0; j < GRID_WIDTH_Z; j=j+1) begin: ud_j_output
-            assign `CORRECTION_UD(i,j) = ud_k[0].ud_i[i].ud_j[j].is_error_out;
+            if (WINDOW_ENDS) begin: face_readout
+                // A closed past-face link holds no error, so it cannot relay
+                // the vertical corrections down to the readout. The relay
+                // register takes the link above instead and so reads out the
+                // same round order: nothing for round 0, then the vertical
+                // edge into each later round.
+                reg past_closed_readout;
+                always @(posedge clk) begin
+                    if (reset || global_stage == STAGE_MEASUREMENT_LOADING)
+                        past_closed_readout <= 0;
+                    else if (global_stage == STAGE_RESULT_VALID)
+                        past_closed_readout <= ud_k[1].ud_i[i].ud_j[j].is_error_out;
+                end
+                assign `CORRECTION_UD(i,j) = window_ends[0] ? past_closed_readout :
+                                             ud_k[0].ud_i[i].ud_j[j].is_error_out;
+            end else begin: fixed_readout
+                assign `CORRECTION_UD(i,j) = ud_k[0].ud_i[i].ud_j[j].is_error_out;
+            end
         end
     end
     
