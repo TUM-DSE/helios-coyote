@@ -5,14 +5,38 @@
 #
 # Fit (LUTs): d3 and loopback fit every slot, d9 needs slot 1 or 2, d13 only
 # slot 2 (and does not route there next to this shell's service area).
+#
+# Every argument after the sources is a default that callers may override
+# through the flake's `lib.<system>.mkMultislotV80`.
 {
   system,
   qshell,
-  shellCoyoteNix,
-  appCoyoteNix,
-  heliosRevision,
   mixedSource,
   decoderSource,
+  coyoteNix ? qshell.inputs.coyote-nix,
+  # QShell moves host traffic between regions, so the application wrappers
+  # forward host streams without per-vFPGA credits. A shell built without
+  # forwarding keeps the credits in its own initial partials; application
+  # sets always forward when their shell does.
+  shellHostForward ? true,
+  applicationHostForward ? true,
+  # Vivado directives of the shell's implementation stages (empty: defaults).
+  shellDirectives ? { },
+  # Application per slot (0, 1, 2).
+  placementApps ? {
+    slots-lb-d3-d9 = [ "loopback" "d3" "d9" ];
+    slots-d3-lb-d3 = [ "d3" "loopback" "d3" ];
+    slots-d3-lb-d13 = [ "d3" "loopback" "d13" ];
+    # Same placement as the shell's own initial partials.
+    slots-d3-d9-lb = [ "d3" "d9" "loopback" ];
+  },
+  # Vivado directives per application set. Versal place_design accepts only
+  # Default, Explore, AggressiveExplore and Quick; without an entry the
+  # Coyote flow's directives apply.
+  applicationDirectives ? {
+    slots-d3-d9-lb.place = "Explore";
+    slots-lb-d3-d9.place = "Default";
+  },
 }:
 let
   pkgs = qshell.inputs.nixpkgs.legacyPackages.${system};
@@ -20,11 +44,12 @@ let
   coyoteRoot = qshell.inputs.coyote;
   doctor = qshell.inputs.doctor-cluster-xilinx.lib.mkXilinxContext { inherit pkgs system; };
   inherit (doctor) xilinxShareRoot;
-  tools = shellCoyoteNix.lib.mkTools {
+  tools = coyoteNix.lib.mkTools {
     inherit pkgs coyoteRoot xilinxShareRoot;
     platforms = [ system ];
   };
   regions = qshell.lib.${system}.regionConfigurations.v80;
+  hostForwardFlag = enable: "-DEN_USER_HOST_FORWARD:BOOL=${if enable then "ON" else "OFF"}";
 
   # d3 / d9 from the decoder set, loopback (slot 1 of the mixed set) moved to slot 2.
   shellSource =
@@ -46,7 +71,7 @@ let
         cp -r ${mixedSource}/src/app/region_1 "$out/src/app/region_2"
       '';
 
-  shell = shellCoyoteNix.lib.mkCoyoteShellPackage {
+  shell = coyoteNix.lib.mkCoyoteShellPackage {
     inherit pkgs tools coyoteRoot xilinxShareRoot;
     xilinxShell = doctor.xilinxShell;
     xilinxVersion = qshell.lib.${system}.boards.v80.xilinxVersion;
@@ -59,12 +84,15 @@ let
     cmakeFlags = regions.layout.cmakeFlags ++ shellSource.cmakeFlags ++ [
       "-DQSHELL_PACKED_HOST_RETURN:BOOL=ON"
       "-DQSHELL_SLOT_TRACE_FIFO:BOOL=OFF"
+      (hostForwardFlag shellHostForward)
     ];
     implementation = {
       topology = regions.layout.topology;
       # Timing is reported, not enforced; check the routed summary before use.
       enforceTiming = false;
-    };
+    } // lib.optionalAttrs (shellDirectives != { }) { directives = shellDirectives; };
+    # The hardware source and the QShell revision identify the design; the
+    # Helios commit is not recorded, so unrelated Helios commits keep the shell.
     provenance = {
       service = "qshell";
       serviceAbi = "2";
@@ -72,7 +100,6 @@ let
       hardwareTraceObserver = false;
       initialApplications = [ "helios-d3-circuit" "helios-d9-circuit" "loopback" ];
       qshellRevision = qshell.rev or "uncommitted";
-      inherit heliosRevision;
       prSwapQualified = false;
       timingPolicy = "warn-by-default-explicit-strict-opt-in";
       postRouteReportRequired = true;
@@ -82,16 +109,6 @@ let
       physicalLayout = regions.layout.description;
     };
   };
-
-  mkApplication =
-    args:
-    appCoyoteNix.lib.mkCoyoteAppPackage (
-      {
-        inherit pkgs tools coyoteRoot xilinxShareRoot;
-        xilinxShell = doctor.xilinxShell;
-      }
-      // args
-    );
 
   slotApps = {
     d3 = { src = decoderSource; region = 0; parts = 1; };
@@ -129,23 +146,25 @@ let
         )
       );
 
-  # Application per slot (0, 1, 2).
-  placementApps = {
-    slots-lb-d3-d9 = [ "loopback" "d3" "d9" ];
-    slots-d3-lb-d3 = [ "d3" "loopback" "d3" ];
-    slots-d3-lb-d13 = [ "d3" "loopback" "d13" ];
-  };
   placementSources = builtins.mapAttrs mkPlacementSource placementApps;
   placements = builtins.mapAttrs (
     name: apps:
-    mkApplication {
+    coyoteNix.lib.mkCoyoteAppPackage {
+      inherit pkgs tools coyoteRoot xilinxShareRoot;
+      xilinxShell = doctor.xilinxShell;
       pname = "helios-${name}-app";
       board = "v80";
       shellPackage = shell;
       hwSource = placementSources.${name};
       strict = true;
-      cmakeFlags = regions.layout.cmakeFlags ++ placementSources.${name}.cmakeFlags;
-      implementation.enforceTiming = false;
+      cmakeFlags = regions.layout.cmakeFlags ++ placementSources.${name}.cmakeFlags ++ [
+        (hostForwardFlag applicationHostForward)
+      ];
+      implementation = {
+        enforceTiming = false;
+      } // lib.optionalAttrs (applicationDirectives ? ${name}) {
+        directives = applicationDirectives.${name};
+      };
       provenance = {
         applications = apps;
         constructionIsAcceptance = false;
@@ -154,6 +173,10 @@ let
   ) placementApps;
 in
 {
-  qshell-v80-multislot-shell = shell;
+  inherit shell placementSources;
+  applications = placements;
+  packages = {
+    qshell-v80-multislot-shell = shell;
+  }
+  // lib.mapAttrs' (name: lib.nameValuePair "qshell-v80-multislot-${name}") placements;
 }
-// lib.mapAttrs' (name: lib.nameValuePair "qshell-v80-multislot-${name}") placements
