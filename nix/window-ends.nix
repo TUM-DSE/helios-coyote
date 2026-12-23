@@ -35,13 +35,18 @@ let
   ];
 
   # Window adapter peer for a window of `layers` detector layers, the first
-  # `commit` of which are committed.
+  # `commit` of which are committed, built from a Helios QShell source tree.
   mkWindowPeer =
     {
       name,
       layers,
       commit,
+      hdlSource ? source,
     }:
+    let
+      hdl = "${hdlSource}/src/qshell/hdl";
+      abi = "${hdlSource}/src/abi/hdl";
+    in
     pkgs.stdenv.mkDerivation {
       pname = "helios-window-peer-${name}";
       version = "0.1.0";
@@ -162,6 +167,7 @@ let
 in
 {
   inherit
+    mkWindowPeer
     peers
     replays
     check

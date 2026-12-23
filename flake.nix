@@ -20,6 +20,12 @@
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
+    # Single-region V80 shell with residual-syndrome forwarding, for the
+    # sliding-window Helios applications (nix/window-ends-v80.nix).
+    residual-forwarding-qshell = {
+      url = "github:TUM-DSE/QShell/c4b96ca3c73f1918317182c9db4da2398e7f27e9";
+      inputs.flake-utils.follows = "flake-utils";
+    };
     qshell-coyote-nix.follows = "qshell/coyote-nix";
     # Constructors for the three-slot V80 shell and its per-slot application
     # sets (nix/multislot-v80.nix), pinned to the revisions that built the
@@ -768,6 +774,17 @@
 
         heliosWindowEnds = import ./nix/window-ends.nix {
           inherit pkgs lib mkHeliosQshellHwSource;
+        };
+        heliosWindowEndsV80 = import ./nix/window-ends-v80.nix {
+          inherit
+            pkgs
+            lib
+            qshellAdapterSource
+            mkHeliosHwSource
+            codeDistanceDims
+            ;
+          qshellLib = inputs.residual-forwarding-qshell.lib.${system};
+          peers = heliosWindowEnds.mkWindowPeer;
         };
 
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
@@ -1989,6 +2006,12 @@
         // lib.optionalAttrs isX86_64 {
           helios-window-peer-window = heliosWindowEnds.peers.window;
           helios-window-peer-whole = heliosWindowEnds.peers.whole;
+          helios-window-peer-v80-window = heliosWindowEndsV80.window.peer;
+          helios-window-peer-v80-whole = heliosWindowEndsV80.whole.peer;
+          helios-d5-window-qshell-v80-residual-forwarding-app = heliosWindowEndsV80.window.app;
+          helios-d5-whole-qshell-v80-residual-forwarding-app = heliosWindowEndsV80.whole.app;
+          qshell-v80-residual-forwarding-shell =
+            inputs.residual-forwarding-qshell.lib.${system}.shellPackages.v80-residual-forwarding;
         }
         // heliosHwPackages
         // heliosQshellHwPackages
