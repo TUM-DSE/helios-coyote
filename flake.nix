@@ -26,7 +26,7 @@
     # QShell lock supplies coyote-nix, nixpkgs and the site. The rest of this
     # flake keeps the pins above.
     multislot-qshell = {
-      url = "github:TUM-DSE/QShell/e26ad057d5da01a420c561e06172e921f51eed12";
+      url = "github:TUM-DSE/QShell/f62563c0add0746270aaaee3548dc0b980a007f2";
       inputs.coyote.url = "github:TUM-DSE/coyote/857956493456d5b568e3c2c3cf79aae48b826f79";
     };
     # Use the pinned package function with our explicit Coyote source, without
