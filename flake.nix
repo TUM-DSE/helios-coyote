@@ -31,7 +31,7 @@
     };
     # The V80 peer-link image (nix/peer-v80.nix): QShell with the Coyote peer
     # link on QSFP3, with its own Coyote and coyote-nix.
-    peer-qshell.url = "github:TUM-DSE/QShell/0bf3482ebdd968b2da12a3c17353d6ea057cad6e";
+    peer-qshell.url = "github:TUM-DSE/QShell/99f148be3121a8ba37c6818f45c38eb922771b8b";
     # Use the pinned package function with our explicit Coyote source, without
     # the pyCoyote flake's automatic submodule checkout.
     pycoyote = {
