@@ -21,22 +21,13 @@
     };
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
-    # Constructors for the three-slot V80 shell and its per-slot application
-    # sets (nix/multislot-v80.nix), pinned to the revisions that built the
-    # hardware-tested packages: shells with f27cbae, applications with de7e241.
-    multislot-shell-coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/f27cbae788b63cd67eccd829ed03cf2f1355bdaf";
-      inputs.coyote.follows = "qshell/coyote";
-      inputs.coyoteDriver.follows = "qshell/coyote";
-      inputs.site.follows = "qshell/doctor-cluster-xilinx";
-      inputs.nixpkgs.follows = "qshell/nixpkgs";
-      inputs.flake-utils.follows = "qshell/flake-utils";
-    };
-    multislot-app-coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/de7e2412923c96f4ad0c3a343f043a01cf1db2d9";
-      inputs.coyote.follows = "qshell/coyote";
-      inputs.coyoteDriver.follows = "qshell/coyote";
-      inputs.site.follows = "qshell/doctor-cluster-xilinx";
+    # The three-slot V80 shell and its per-slot application sets
+    # (nix/multislot-v80.nix) use their own QShell and Coyote revisions; the
+    # QShell lock supplies coyote-nix, nixpkgs and the site. The rest of this
+    # flake keeps the pins above.
+    multislot-qshell = {
+      url = "github:TUM-DSE/QShell/e26ad057d5da01a420c561e06172e921f51eed12";
+      inputs.coyote.url = "github:TUM-DSE/coyote/857956493456d5b568e3c2c3cf79aae48b826f79";
     };
     # Use the pinned package function with our explicit Coyote source, without
     # the pyCoyote flake's automatic submodule checkout.
@@ -191,8 +182,8 @@
             EOF
           '';
 
-        mkHeliosQshellHwSource =
-          d: noiseModel:
+        mkHeliosQshellHwSourceFor =
+          qshellLib: d: noiseModel:
           let
             dStr = toString d;
             generatedSource = mkHeliosHwSource d noiseModel;
@@ -213,6 +204,7 @@
             cp -r ${generatedSource}/src/hdl/helios/. "$out/src/qshell/hdl/"
             cp -r ${qshellLib.qshellAbiSource}/src/abi/hdl/. "$out/src/qshell/hdl/"
           '';
+        mkHeliosQshellHwSource = mkHeliosQshellHwSourceFor qshellLib;
 
         mkHeliosQshellIntegratedHwSource =
           d: noiseModel:
@@ -426,9 +418,10 @@
 
         # Each application is synthesized in its own Coyote user project, so
         # distance-specific module names and configuration headers stay isolated.
-        mkHeliosQshellRegionConfiguration =
-          middleDistance:
+        mkHeliosQshellRegionConfigurationFor =
+          qshellLib: middleDistance:
           let
+            mkHeliosQshellHwSource = mkHeliosQshellHwSourceFor qshellLib;
             heliosQshellRegionApplications = [
               {
                 source = mkHeliosQshellHwSource 3 "circuit";
@@ -540,6 +533,7 @@
           {
             inherit heliosQshellRegionHwSource heliosQshellRegionV80App;
           };
+        mkHeliosQshellRegionConfiguration = mkHeliosQshellRegionConfigurationFor qshellLib;
         heliosQshellRegionConfiguration = mkHeliosQshellRegionConfiguration null;
         heliosQshellDecoderRegionConfiguration = mkHeliosQshellRegionConfiguration 9;
 
@@ -756,15 +750,27 @@
           helios-qshell-v80-app = heliosQshellD3V80App;
         }
         // lib.optionalAttrs isX86_64 (
-          import ./nix/multislot-v80.nix {
-            inherit system qshell;
-            shellCoyoteNix = inputs.multislot-shell-coyote-nix;
-            appCoyoteNix = inputs.multislot-app-coyote-nix;
-            heliosRevision = inputs.self.rev or "uncommitted";
-            mixedSource = heliosQshellRegionConfiguration.heliosQshellRegionHwSource;
-            decoderSource = heliosQshellDecoderRegionConfiguration.heliosQshellRegionHwSource;
-          }
+          (mkMultislotV80 { }).packages
         );
+
+        # Region sources are assembled from the multi-slot QShell, so the
+        # service RTL, ABI and recorded QShell revision agree.
+        multislotQshell = inputs.multislot-qshell;
+        mkMultislotRegionSource =
+          middleDistance:
+          (mkHeliosQshellRegionConfigurationFor multislotQshell.lib.${system} middleDistance)
+          .heliosQshellRegionHwSource;
+        mkMultislotV80 =
+          args:
+          import ./nix/multislot-v80.nix (
+            {
+              inherit system;
+              qshell = multislotQshell;
+              mixedSource = mkMultislotRegionSource null;
+              decoderSource = mkMultislotRegionSource 9;
+            }
+            // args
+          );
 
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
         heliosQshellD3CircuitU280IntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3CircuitU280Integrated.buildPhase;
@@ -2029,6 +2035,11 @@
         };
 
         formatter = pkgs.nixfmt-rfc-style;
+      }
+      // lib.optionalAttrs isX86_64 {
+        # Override any default of nix/multislot-v80.nix, for example
+        # `(mkMultislotV80 { shellHostForward = false; }).packages`.
+        lib = { inherit mkMultislotV80; };
       }
     );
 
