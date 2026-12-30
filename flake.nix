@@ -40,7 +40,7 @@
     # doctor-cluster-xilinx; fold this into it once that input carries the
     # same facts.
     board-facts = {
-      url = "github:TUM-DSE/doctor-cluster-xilinx/ebc5c54fb73a8c87f4202c27b69409b3ffeaa39c";
+      url = "github:TUM-DSE/doctor-cluster-xilinx/develop";
       inputs.doctor-cluster-config.follows = "doctor-cluster-xilinx/doctor-cluster-config";
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
