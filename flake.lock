@@ -2188,6 +2188,23 @@
         "type": "github"
       }
     },
+    "host-coyote": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798633993,
+        "narHash": "sha256-WRuts2acTnjVLdnci8jRlTMYBvzH8Cj2XLzmODk7DdQ=",
+        "owner": "TUM-DSE",
+        "repo": "coyote",
+        "rev": "e395c2d648fcfd9c3666dbf0ff4ccdc908639dee",
+        "type": "github"
+      },
+      "original": {
+        "owner": "TUM-DSE",
+        "repo": "coyote",
+        "rev": "e395c2d648fcfd9c3666dbf0ff4ccdc908639dee",
+        "type": "github"
+      }
+    },
     "hosthog": {
       "inputs": {
         "fenix": "fenix_2",
@@ -3753,6 +3770,7 @@
           "doctor-cluster-xilinx"
         ],
         "flake-utils": "flake-utils_2",
+        "host-coyote": "host-coyote",
         "multislot-qshell": "multislot-qshell",
         "nixpkgs": "nixpkgs_4",
         "peer-qshell": "peer-qshell",

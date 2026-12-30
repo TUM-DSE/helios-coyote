@@ -1,12 +1,16 @@
 # Host protocol and deployment contract
 
 The hardware source and its matching shell stay frozen when updating this host.
-The host and deployment tools use the independently locked `deployment-coyote`
-and `deployment-coyote-nix` inputs; FPGA packages retain their existing source
-and shell inputs. Rebuild the C++ library and consumer together when changing
-that dependency. For isolated drivers, set `COYOTE_DEVICE_PREFIX` to
-`coyote_ultrascale_plus_fpga` or `coyote_versal_fpga`; leave it unset for legacy
-paths. The prefix must match the loaded driver. The wrapper never changes IPC
+The deployment tools use the independently locked `deployment-coyote` and
+`deployment-coyote-nix` inputs, `helios-host` the `host-coyote` input; FPGA
+packages retain their existing source and shell inputs. Rebuild the C++ library and consumer together when changing
+that dependency. The driver packages are the isolated per-platform drivers
+(`coyote_driver_versal`, `coyote_driver_ultrascale_plus`). Without
+`COYOTE_DEVICE_PREFIX`, the host library uses the device nodes that exist for the
+selected device: `/dev/coyote_fpga_<n>_*` (legacy driver) or
+`/dev/coyote_<family>_fpga_<n>_*` (isolated driver); it fails with a message if
+neither or both exist. Set the prefix (`coyote_fpga`, `coyote_versal_fpga`,
+`coyote_ultrascale_plus_fpga`) only to choose between both. The wrapper never changes IPC
 permissions or the caller's umask. Operators must establish appropriate device,
 mutex and hugepage access explicitly.
 

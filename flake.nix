@@ -14,6 +14,15 @@
     # Host software, drivers and deployment tools use the same Coyote and
     # coyote-nix as the QShell shell the applications are built against.
     deployment-coyote.follows = "qshell/coyote";
+    # helios-host only: Coyote whose host library selects the device namespace
+    # from the existing nodes, so it opens the legacy (coyote_fpga_*) or the
+    # isolated (coyote_<family>_fpga_*) driver's nodes without
+    # COYOTE_DEVICE_PREFIX. The ioctl/mmap ABI is unchanged. Let it follow
+    # deployment-coyote once that includes the change.
+    host-coyote = {
+      url = "github:TUM-DSE/coyote/e395c2d648fcfd9c3666dbf0ff4ccdc908639dee";
+      flake = false;
+    };
     deployment-coyote-nix.follows = "qshell/coyote-nix";
     qshell = {
       url = "github:TUM-DSE/QShell/14a42961d187ab6739870d1a54bf5ad2da6f99d6";
@@ -67,6 +76,7 @@
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
         deploymentCoyoteRoot = inputs.deployment-coyote;
+        hostCoyoteRoot = inputs.host-coyote;
         deploymentCoyoteNix = inputs.deployment-coyote-nix;
         qshellCoyoteRoot = inputs.qshell-coyote;
         qshellCoyoteNix = inputs.qshell-coyote-nix;
@@ -241,7 +251,7 @@
           ];
           buildInputs = with pkgs; [ boost ];
 
-          COYOTE_ROOT = deploymentCoyoteRoot;
+          COYOTE_ROOT = hostCoyoteRoot;
           QSHELL_ROOT = qshell;
           cmakeFlags = [
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
@@ -1897,6 +1907,9 @@
             inherit driverKernels;
             coyoteRoot = deploymentCoyoteRoot;
             inherit (doctor) targetPlatforms;
+            # The isolated per-platform drivers (coyote_driver_versal,
+            # coyote_driver_ultrascale_plus); "legacy" builds coyote_driver.
+            driverVariant = combo: combo.targetPlatform;
           }
         );
 
