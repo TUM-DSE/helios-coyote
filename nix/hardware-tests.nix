@@ -235,6 +235,12 @@ let
           example = examples.helios-d9;
           image = "shell";
           regions = 1;
+          # The single-slot shell links Coyote's shipped V80 static, which has
+          # no C2H CRC generator: host C2H traffic sets exactly this pair.
+          qdmaKnown = {
+            C2H_ERR_STAT = "0x40";
+            C2H_FATAL_ERR_STAT = "0x40000";
+          };
         };
       };
       applications = {
