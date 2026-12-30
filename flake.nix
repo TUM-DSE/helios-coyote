@@ -11,8 +11,8 @@
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Host software, drivers and deployment tools use the same Coyote and
-    # coyote-nix as the QShell shell the applications are built against.
+    # Host software and drivers use the same Coyote as the QShell shell the
+    # applications are built against.
     deployment-coyote.follows = "qshell/coyote";
     # helios-host only: Coyote whose host library selects the device namespace
     # from the existing nodes, so it opens the legacy (coyote_fpga_*) or the
@@ -23,7 +23,28 @@
       url = "github:TUM-DSE/coyote/bb2f2cd305df3a519b5cb77ddffcdc3a02cf609b";
       flake = false;
     };
-    deployment-coyote-nix.follows = "qshell/coyote-nix";
+    # Drivers, the dev shell and the hardware tools (deploy-hw, claim, ...):
+    # coyote-nix develop with the board tools and fpgahog 0.5.0 (state v5, as
+    # the hosts run), on the QShell shell's Coyote, nixpkgs and site. Let it
+    # follow qshell/coyote-nix again once the QShell pin carries them.
+    deployment-coyote-nix = {
+      url = "github:TUM-DSE/coyote-nix/4269e81a9f037c7eabedce9bf2ab3d53fd20796d";
+      inputs.coyote.follows = "deployment-coyote";
+      inputs.coyoteDriver.follows = "deployment-coyote";
+      inputs.site.follows = "doctor-cluster-xilinx";
+      inputs.nixpkgs.follows = "qshell/nixpkgs";
+      inputs.flake-utils.follows = "flake-utils";
+    };
+    # Board facts for the hardware tools' --board lookup only (PCIe address,
+    # root port, rescan method, UARTs, other FPGAs). Images keep
+    # doctor-cluster-xilinx; fold this into it once that input carries the
+    # same facts.
+    board-facts = {
+      url = "github:TUM-DSE/doctor-cluster-xilinx/ebc5c54fb73a8c87f4202c27b69409b3ffeaa39c";
+      inputs.doctor-cluster-config.follows = "doctor-cluster-xilinx/doctor-cluster-config";
+      inputs.flake-utils.follows = "flake-utils";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     qshell = {
       url = "github:TUM-DSE/QShell/14a42961d187ab6739870d1a54bf5ad2da6f99d6";
       inputs.flake-utils.follows = "flake-utils";
@@ -98,6 +119,7 @@
         };
         deploymentTools = deploymentCoyoteNix.lib.mkTools {
           inherit pkgs xilinxShareRoot;
+          boardFacts = inputs.board-facts.lib.hosts;
           coyoteRoot = deploymentCoyoteRoot;
           platforms = linuxSystems;
         };
