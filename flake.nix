@@ -28,7 +28,7 @@
     # result checker and the board-test runner). Separate from `qshell`, so
     # the images keep their derivations when the test layer changes.
     qshell-tests = {
-      url = "github:TUM-DSE/QShell/ba870be228265cc76a98604fa963e42cfb116274";
+      url = "github:TUM-DSE/QShell/1da13ecbb446bd6b6e72af083c4599fef77bb33a";
       inputs.flake-utils.follows = "flake-utils";
     };
     # Use the pinned package function with our explicit Coyote source, without
@@ -792,6 +792,7 @@
           singleSlotD9 = heliosQshellD9CircuitV80App;
           singleSlotD9Source = mkHeliosQshellHwSource 9 "circuit";
           peerHeliosD9 = heliosPeerV80.image;
+          peerHeliosD9Source = heliosPeerV80.applicationSource;
           peerPartner = peerQshell.packages.${system}.qshell-v80-peer-partner;
         };
 

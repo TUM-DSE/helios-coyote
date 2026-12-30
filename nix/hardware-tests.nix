@@ -14,6 +14,7 @@
   singleSlotD9Source,
   # Helios d9 behind the QShell peer dispatcher and its partner image.
   peerHeliosD9,
+  peerHeliosD9Source,
   peerPartner,
   drivers ? { },
 }:
@@ -145,6 +146,14 @@ let
   d9SingleSlotLatencySim = simulate {
     name = "d9-single-slot-latency";
     hdl = "${singleSlotD9Source}/src/qshell/hdl";
+    requests = ../tests/hardware/d9-si1000-p0.001-requests.hex.xz;
+    stallPercent = 10;
+    gapPercent = 10;
+  };
+
+  d9PeerSim = simulate {
+    name = "d9-peer";
+    hdl = "${peerHeliosD9Source}/src/qshell/hdl";
     requests = ../tests/hardware/d9-si1000-p0.001-requests.hex.xz;
     stallPercent = 10;
     gapPercent = 10;
@@ -305,6 +314,65 @@ let
         }
       ];
     };
+
+    # The V80 Aurora peer link between two hosts: a link soak, then circuit
+    # Helios d9 decoding over the link from the partner, once with one record
+    # in flight (round trip) and once loaded (four contexts, window two).
+    v80-peer = qshellTests.mkHardwareTest {
+      name = "v80-peer";
+      board = "v80";
+      inherit drivers;
+      images = {
+        helios-d9 = {
+          example = examples.v80-aurora-peer-helios-d9;
+          image = "helios-d9";
+        };
+        partner = {
+          example = examples.v80-aurora-peer-helios-d9;
+          image = "partner";
+          role = "partner";
+          control = false;
+        };
+      };
+      applications.d9 = application d9PeerSim (helios // { responseBound = 276; });
+      partials = [ ];
+      steps =
+        let
+          pair = {
+            board = "helios-d9";
+            partner = "partner";
+          };
+          decode =
+            extra:
+            pair
+            // {
+              application = "d9";
+              payloads = requestsOf d9PeerSim;
+              expected = "${d9PeerSim}/expected.hex";
+              records = 50000;
+            }
+            // extra;
+        in
+        [
+          {
+            name = "link-soak";
+            link = pair // {
+              soakSeconds = 600;
+            };
+          }
+          {
+            name = "d9-round-trip";
+            decode = decode { };
+          }
+          {
+            name = "d9-loaded";
+            decode = decode {
+              contexts = 4;
+              window = 2;
+            };
+          }
+        ];
+    };
   };
 in
 {
@@ -316,6 +384,7 @@ in
       loopbackSim
       d9LatencySim
       d9SingleSlotLatencySim
+      d9PeerSim
       ;
   };
 }
