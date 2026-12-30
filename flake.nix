@@ -29,6 +29,9 @@
       url = "github:TUM-DSE/QShell/92a514c41fd825d5a2608a5abc9f340f9ed6559a";
       inputs.coyote.url = "github:TUM-DSE/coyote/857956493456d5b568e3c2c3cf79aae48b826f79";
     };
+    # The V80 peer-link image (nix/peer-v80.nix): QShell with the Coyote peer
+    # link on QSFP3, with its own Coyote and coyote-nix.
+    peer-qshell.url = "github:TUM-DSE/QShell/5db8c4907842addb29ee1f3abb4f6806e2f0c62a";
     # Use the pinned package function with our explicit Coyote source, without
     # the pyCoyote flake's automatic submodule checkout.
     pycoyote = {
@@ -751,7 +754,22 @@
         }
         // lib.optionalAttrs isX86_64 (
           (mkMultislotV80 { }).packages
-        );
+        )
+        // lib.optionalAttrs isX86_64 {
+          helios-d9-circuit-qshell-v80-peer = heliosPeerV80.image;
+          helios-d9-circuit-qshell-v80-peer-synth = heliosPeerV80.synth;
+          helios-d9-circuit-qshell-v80-peer-route = heliosPeerV80.routed;
+          helios-d9-circuit-qshell-peer-hw-source = heliosPeerV80.hwSource;
+          helios-d9-circuit-qshell-peer-sim = heliosPeerV80.peerSimulation;
+        };
+
+        # Circuit Helios d9 behind the QShell peer dispatcher (nix/peer-v80.nix).
+        peerQshell = inputs.peer-qshell;
+        heliosPeerV80 = import ./nix/peer-v80.nix {
+          inherit pkgs lib mkHeliosQshellHwSourceFor;
+          qshell = peerQshell;
+          coyoteRoot = peerQshell.inputs.coyote;
+        };
 
         # Region sources are assembled from the multi-slot QShell, so the
         # service RTL, ABI and recorded QShell revision agree.
