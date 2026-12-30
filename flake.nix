@@ -20,7 +20,7 @@
     # COYOTE_DEVICE_PREFIX. The ioctl/mmap ABI is unchanged. Let it follow
     # deployment-coyote once that includes the change.
     host-coyote = {
-      url = "github:TUM-DSE/coyote/e395c2d648fcfd9c3666dbf0ff4ccdc908639dee";
+      url = "github:TUM-DSE/coyote/bb2f2cd305df3a519b5cb77ddffcdc3a02cf609b";
       flake = false;
     };
     deployment-coyote-nix.follows = "qshell/coyote-nix";
