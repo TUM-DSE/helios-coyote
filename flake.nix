@@ -46,19 +46,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "github:TUM-DSE/QShell/14a42961d187ab6739870d1a54bf5ad2da6f99d6";
+      url = "github:TUM-DSE/QShell/92063f5e8a526aec0f74f8239a5ffafe124ab527";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
-    # The three-slot V80 shell and its per-slot application sets
-    # (nix/multislot-v80.nix) use their own QShell and Coyote revisions; the
-    # QShell lock supplies coyote-nix, nixpkgs and the site. The rest of this
-    # flake keeps the pins above.
-    multislot-qshell = {
-      url = "github:TUM-DSE/QShell/92a514c41fd825d5a2608a5abc9f340f9ed6559a";
-      inputs.coyote.url = "github:TUM-DSE/coyote/857956493456d5b568e3c2c3cf79aae48b826f79";
-    };
     # The V80 peer-link image (nix/peer-v80.nix): QShell with the Coyote peer
     # link on QSFP3, with its own Coyote and coyote-nix.
     peer-qshell.url = "github:TUM-DSE/QShell/5db8c4907842addb29ee1f3abb4f6806e2f0c62a";
@@ -803,21 +795,16 @@
           coyoteRoot = peerQshell.inputs.coyote;
         };
 
-        # Region sources are assembled from the multi-slot QShell, so the
-        # service RTL, ABI and recorded QShell revision agree.
-        multislotQshell = inputs.multislot-qshell;
-        mkMultislotRegionSource =
-          middleDistance:
-          (mkHeliosQshellRegionConfigurationFor multislotQshell.lib.${system} middleDistance)
-          .heliosQshellRegionHwSource;
+        # The three-slot shell and its application sets use the region
+        # sources of this flake's QShell, so the service RTL, ABI and recorded
+        # QShell revision agree.
         mkMultislotV80 =
           args:
           import ./nix/multislot-v80.nix (
             {
-              inherit system;
-              qshell = multislotQshell;
-              mixedSource = mkMultislotRegionSource null;
-              decoderSource = mkMultislotRegionSource 9;
+              inherit system qshell;
+              mixedSource = heliosQshellRegionConfiguration.heliosQshellRegionHwSource;
+              decoderSource = heliosQshellDecoderRegionConfiguration.heliosQshellRegionHwSource;
             }
             // args
           );

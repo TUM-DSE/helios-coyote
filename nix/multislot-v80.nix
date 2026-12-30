@@ -80,7 +80,9 @@ let
     version = "0.1.0";
     strict = true;
     hwSource = shellSource;
-    staticPath = "${coyoteRoot}/hw/checkpoints";
+    # No staticPath: coyote-nix synthesizes the three-region static from this
+    # Coyote source instead of linking the shipped checkpoint, so the static
+    # carries the source's QDMA C2H CRC generator.
     cmakeFlags = regions.layout.cmakeFlags ++ shellSource.cmakeFlags ++ [
       "-DQSHELL_PACKED_HOST_RETURN:BOOL=ON"
       "-DQSHELL_SLOT_TRACE_FIFO:BOOL=OFF"
