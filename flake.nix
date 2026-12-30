@@ -28,7 +28,7 @@
     # the hosts run), on the QShell shell's Coyote, nixpkgs and site. Let it
     # follow qshell/coyote-nix again once the QShell pin carries them.
     deployment-coyote-nix = {
-      url = "github:TUM-DSE/coyote-nix/4269e81a9f037c7eabedce9bf2ab3d53fd20796d";
+      url = "github:TUM-DSE/coyote-nix/d86ee5ef2adbb91310448b278f14890d402fa825";
       inputs.coyote.follows = "deployment-coyote";
       inputs.coyoteDriver.follows = "deployment-coyote";
       inputs.site.follows = "doctor-cluster-xilinx";
