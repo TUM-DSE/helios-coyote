@@ -4,6 +4,10 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
     flake-utils.url = "github:numtide/flake-utils";
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix/0d6d739a833ba9a9c93034862e4a7b061a062a1c";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     coyote.follows = "qshell/coyote";
     coyote-nix = {
       url = "github:TUM-DSE/coyote-nix/de7e2412923c96f4ad0c3a343f043a01cf1db2d9";
@@ -132,6 +136,7 @@
           platforms = linuxSystems;
         };
         mkApp = coyoteNix.lib.mkApp;
+        treefmtEval = inputs.treefmt-nix.lib.evalModule pkgs ./nix/treefmt.nix;
         pycoyotePackage = (import (pycoyote + "/nix/mkPyCoyotePackage.nix")) {
           inherit pkgs coyoteRoot;
           pycoyoteSrc = pycoyote.outPath;
@@ -2074,6 +2079,7 @@
         };
 
         checks = {
+          formatting = treefmtEval.config.build.check inputs.self;
           helios-host = heliosHost;
           shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
             cd ${./.}
@@ -2117,7 +2123,7 @@
           );
         };
 
-        formatter = pkgs.nixfmt-rfc-style;
+        formatter = treefmtEval.config.build.wrapper;
       }
       // lib.optionalAttrs isX86_64 {
         # Override any default of nix/multislot-v80.nix, for example
