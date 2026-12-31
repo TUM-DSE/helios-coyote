@@ -62,8 +62,6 @@
         inputs.doctor-cluster-xilinx.follows = "qshell/doctor-cluster-xilinx";
       };
     };
-    qshell-coyote.follows = "qshell/coyote";
-    qshell-coyote-nix.follows = "qshell/coyote-nix";
     # The V80 peer-link image (nix/peer-v80.nix): QShell with the Coyote peer
     # link on QSFP3, with its own Coyote and coyote-nix.
     peer-qshell.url = "github:TUM-DSE/QShell/5db8c4907842addb29ee1f3abb4f6806e2f0c62a";

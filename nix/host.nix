@@ -1,3 +1,4 @@
+# The helios-host runner (sw/), with the Coyote host library it links.
 q:
 let
   inherit (q)
@@ -8,6 +9,13 @@ let
     pkgs
     qshell
     ;
+  rpath = "$out/lib:${
+    lib.makeLibraryPath [
+      pkgs.boost
+      pkgs.stdenv.cc.cc
+    ]
+  }";
+
   heliosHost = pkgs.stdenv.mkDerivation {
     pname = "helios-coyote-host";
     version = "0.1.0";
@@ -19,6 +27,7 @@ let
       pkg-config
       python3
       patchelf
+      makeWrapper
     ];
     buildInputs = with pkgs; [ boost ];
 
@@ -39,44 +48,8 @@ let
 
     installPhase = ''
       runHook preInstall
-
-      mkdir -p $out/bin $out/lib $out/libexec
-      install -m755 helios-host $out/libexec/helios-host
-
-      cat > $out/bin/helios-host <<EOF
-      #!${pkgs.runtimeShell}
-      set -euo pipefail
-
-      exec $out/libexec/helios-host "\$@"
-      EOF
-      chmod +x $out/bin/helios-host
-
-      copied=0
-      while IFS= read -r -d $'\0' lib; do
-        cp -d "$lib" $out/lib/
-        copied=$((copied + 1))
-      done < <(find . \( -type f -o -type l \) -path '*/coyote/*.so*' -print0)
-
-      if [ "$copied" -eq 0 ]; then
-        echo "ERROR: no Coyote shared libraries were found under the build tree." >&2
-        exit 1
-      fi
-
-      lib_path="$out/lib:${
-        lib.makeLibraryPath [
-          pkgs.boost
-          pkgs.stdenv.cc.cc
-        ]
-      }"
-      patchelf --set-rpath "$lib_path" $out/libexec/helios-host
-
-      for so in $out/lib/*.so*; do
-        [ -e "$so" ] || continue
-        if [ -f "$so" ]; then
-          patchelf --set-rpath "$lib_path" "$so" || true
-        fi
-      done
-
+      bash ${./scripts/install-helios-host.sh} $out ${rpath}
+      makeWrapper $out/libexec/helios-host $out/bin/helios-host
       runHook postInstall
     '';
 

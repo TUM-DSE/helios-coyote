@@ -65,6 +65,8 @@ let
     qshellLib: middleDistance:
     let
       mkHeliosQshellHwSource = mkHeliosQshellHwSourceFor qshellLib;
+      regions = qshellLib.regionConfigurations.v80;
+      mixedDistances = middleDistance != null;
       heliosQshellRegionApplications = [
         {
           source = mkHeliosQshellHwSource 3 "circuit";
@@ -120,7 +122,8 @@ let
       ]
       ++ map (
         entry:
-        "-DQSHELL_APPLICATION_SOURCE_DIRS_${toString entry.region}:STRING=${lib.concatStringsSep " " entry.sourceDirectories}"
+        "-DQSHELL_APPLICATION_SOURCE_DIRS_${toString entry.region}:STRING="
+        + lib.concatStringsSep " " entry.sourceDirectories
       ) heliosQshellRegionBindings;
       heliosQshellRegionHwSource =
         pkgs.runCommand "helios-qshell-region-applications-hw-src"
@@ -159,12 +162,11 @@ let
         hwSource = heliosQshellRegionHwSource;
         shellPackage = qshellLib.shellPackages.v80-regions-packed;
         strict = true;
-        cmakeFlags =
-          qshellLib.regionConfigurations.v80.layout.cmakeFlags ++ heliosQshellRegionApplicationCmakeFlags;
+        cmakeFlags = regions.layout.cmakeFlags ++ heliosQshellRegionApplicationCmakeFlags;
         provenance = {
-          application = if middleDistance == null then "helios-and-loopback" else "helios-mixed-distances";
+          application = if mixedDistances then "helios-mixed-distances" else "helios-and-loopback";
           qshellRecordAbi = 2;
-          slots = qshellLib.regionConfigurations.v80.slotDescriptors;
+          slots = regions.slotDescriptors;
           applications = map (entry: {
             inherit (entry) region application sourceDirectories;
             source = toString entry.source;

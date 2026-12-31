@@ -1,5 +1,5 @@
-# Shared values of every helios-coyote output: nixpkgs, the pinned QShell,
-# Coyote and coyote-nix revisions, the site's Xilinx context and the tools.
+# Shared values of every helios-coyote output: nixpkgs, the pinned QShell and
+# Coyote, the site's Xilinx context and the tools.
 {
   inputs,
   system,
@@ -17,8 +17,6 @@ let
   deploymentCoyoteRoot = inputs.deployment-coyote;
   hostCoyoteRoot = inputs.host-coyote;
   deploymentCoyoteNix = inputs.deployment-coyote-nix;
-  qshellCoyoteRoot = inputs.qshell-coyote;
-  qshellCoyoteNix = inputs.qshell-coyote-nix;
   qshellLib = qshell.lib.${system};
   doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
   driverPkgs =
@@ -41,8 +39,6 @@ in
     deploymentCoyoteRoot
     hostCoyoteRoot
     deploymentCoyoteNix
-    qshellCoyoteRoot
-    qshellCoyoteNix
     qshellLib
     doctor
     driverPkgs
@@ -50,11 +46,7 @@ in
     driverKernels
     ;
   inherit (inputs) xdb pycoyote;
-  qshellU280Shell = qshellLib.shellPackages.u280;
   qshellRevision = qshell.rev or qshell.narHash;
-  qshellCoyoteRevision = qshellCoyoteRoot.rev;
-  qshellCoyoteNixRevision = qshellCoyoteNix.rev;
-  coyoteNixRevision = coyoteNix.rev;
 
   tools = coyoteNix.lib.mkTools {
     inherit pkgs coyoteRoot xilinxShareRoot;

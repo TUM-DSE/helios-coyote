@@ -18,8 +18,7 @@ let
     }:
     let
       dStr = toString d;
-      pname =
-        "helios-d${dStr}-${noiseModel}-qshell-u280-integrated" + lib.optionalString strict "-strict";
+      pname = integratedPname d noiseModel strict;
       stagePnames = [
         "${pname}-static-synth"
         "${pname}-static-routed"
@@ -66,82 +65,69 @@ let
       };
     };
 
-  heliosQshellD3U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3 "phenom" { };
+  integratedPname =
+    d: noiseModel: strict:
+    let
+      suffix = lib.optionalString strict "-strict";
+    in
+    "helios-d${toString d}-${noiseModel}-qshell-u280-integrated${suffix}";
 
-  heliosQshellD9U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9 "phenom" { };
-
-  heliosQshellD13U280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 13 "phenom" { };
-
-  heliosQshellD3CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 3 "circuit" { };
-
-  heliosQshellD3CircuitU280IntegratedStrictPackages =
-    mkHeliosQshellU280IntegratedPackages 3 "circuit"
-      { strict = true; };
-
-  heliosQshellD9CircuitU280IntegratedPackages = mkHeliosQshellU280IntegratedPackages 9 "circuit" { };
-
-  heliosQshellD9CircuitU280IntegratedStrictPackages =
-    mkHeliosQshellU280IntegratedPackages 9 "circuit"
-      { strict = true; };
-
-  heliosQshellD13CircuitU280IntegratedPackages =
-    mkHeliosQshellU280IntegratedPackages 13 "circuit"
-      { };
-
-  heliosQshellD3U280Integrated =
-    heliosQshellD3U280IntegratedPackages.helios-d3-phenom-qshell-u280-integrated;
-
-  heliosQshellD9U280Integrated =
-    heliosQshellD9U280IntegratedPackages.helios-d9-phenom-qshell-u280-integrated;
-
-  heliosQshellD13U280Integrated =
-    heliosQshellD13U280IntegratedPackages.helios-d13-phenom-qshell-u280-integrated;
-
-  heliosQshellD3CircuitU280Integrated =
-    heliosQshellD3CircuitU280IntegratedPackages.helios-d3-circuit-qshell-u280-integrated;
-
-  heliosQshellD3CircuitU280Static =
-    heliosQshellD3CircuitU280IntegratedPackages.helios-d3-circuit-qshell-u280-integrated-static;
-
-  heliosQshellD3CircuitU280IntegratedStrict =
-    heliosQshellD3CircuitU280IntegratedStrictPackages.helios-d3-circuit-qshell-u280-integrated-strict;
-
-  heliosQshellD3CircuitU280StrictStatic =
-    heliosQshellD3CircuitU280IntegratedStrictPackages.helios-d3-circuit-qshell-u280-integrated-strict-static;
-
-  heliosQshellD9CircuitU280Integrated =
-    heliosQshellD9CircuitU280IntegratedPackages.helios-d9-circuit-qshell-u280-integrated;
-
-  heliosQshellD9CircuitU280IntegratedStrict =
-    heliosQshellD9CircuitU280IntegratedStrictPackages.helios-d9-circuit-qshell-u280-integrated-strict;
-
-  heliosQshellD9CircuitU280StrictStatic =
-    heliosQshellD9CircuitU280IntegratedStrictPackages.helios-d9-circuit-qshell-u280-integrated-strict-static;
-
-  heliosQshellD13CircuitU280Integrated =
-    heliosQshellD13CircuitU280IntegratedPackages.helios-d13-circuit-qshell-u280-integrated;
+  # The final U280 image of each built configuration, by its package name.
+  heliosQshellU280Packages = lib.listToAttrs (
+    map
+      (
+        {
+          d,
+          noiseModel,
+          strict ? false,
+        }:
+        let
+          pname = integratedPname d noiseModel strict;
+        in
+        lib.nameValuePair pname
+          (mkHeliosQshellU280IntegratedPackages d noiseModel { inherit strict; }).${pname}
+      )
+      [
+        {
+          d = 3;
+          noiseModel = "phenom";
+        }
+        {
+          d = 9;
+          noiseModel = "phenom";
+        }
+        {
+          d = 13;
+          noiseModel = "phenom";
+        }
+        {
+          d = 3;
+          noiseModel = "circuit";
+        }
+        {
+          d = 3;
+          noiseModel = "circuit";
+          strict = true;
+        }
+        {
+          d = 9;
+          noiseModel = "circuit";
+        }
+        {
+          d = 9;
+          noiseModel = "circuit";
+          strict = true;
+        }
+        {
+          d = 13;
+          noiseModel = "circuit";
+        }
+      ]
+  );
 in
 {
   inherit
     mkHeliosQshellU280IntegratedPackages
-    heliosQshellD3U280IntegratedPackages
-    heliosQshellD9U280IntegratedPackages
-    heliosQshellD13U280IntegratedPackages
-    heliosQshellD3CircuitU280IntegratedPackages
-    heliosQshellD3CircuitU280IntegratedStrictPackages
-    heliosQshellD9CircuitU280IntegratedPackages
-    heliosQshellD9CircuitU280IntegratedStrictPackages
-    heliosQshellD13CircuitU280IntegratedPackages
-    heliosQshellD3U280Integrated
-    heliosQshellD9U280Integrated
-    heliosQshellD13U280Integrated
-    heliosQshellD3CircuitU280Integrated
-    heliosQshellD3CircuitU280Static
-    heliosQshellD3CircuitU280IntegratedStrict
-    heliosQshellD3CircuitU280StrictStatic
-    heliosQshellD9CircuitU280Integrated
-    heliosQshellD9CircuitU280IntegratedStrict
-    heliosQshellD9CircuitU280StrictStatic
-    heliosQshellD13CircuitU280Integrated
+    heliosQshellU280Packages
     ;
 }
