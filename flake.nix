@@ -63,6 +63,13 @@
     # The V80 peer-link image (nix/peer-v80.nix): QShell with the Coyote peer
     # link on QSFP3, with its own Coyote and coyote-nix.
     peer-qshell.url = "github:TUM-DSE/QShell/5db8c4907842addb29ee1f3abb4f6806e2f0c62a";
+    # Examples and hardware tests (lib.mkExample, lib.mkHardwareTest, the
+    # result checker and the board-test runner). Separate from `qshell`, so
+    # the images keep their derivations when the test layer changes.
+    qshell-tests = {
+      url = "github:TUM-DSE/QShell/9c8fdb22c0a7b7ac7ffc7c8d47b0ac263c00d288";
+      inputs.flake-utils.follows = "flake-utils";
+    };
     # Use the pinned package function with our explicit Coyote source, without
     # the pyCoyote flake's automatic submodule checkout.
     pycoyote = {
@@ -817,6 +824,18 @@
             }
             // args
           );
+
+        heliosHardwareTests = import ./nix/hardware-tests.nix {
+          inherit pkgs lib;
+          qshellTests = inputs.qshell-tests.lib.${system};
+          multislot = mkMultislotV80 { };
+          singleSlotShell = qshellLib.shellPackages.v80;
+          singleSlotD9 = heliosQshellD9CircuitV80App;
+          singleSlotD9Source = mkHeliosQshellHwSource 9 "circuit";
+          peerHeliosD9 = heliosPeerV80.image;
+          peerHeliosD9Source = heliosPeerV80.applicationSource;
+          peerPartner = peerQshell.packages.${system}.qshell-v80-peer-partner;
+        };
 
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
         heliosQshellD3CircuitU280IntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3CircuitU280Integrated.buildPhase;
@@ -2081,6 +2100,21 @@
           controller-status-reduction-test = heliosControllerStatusReductionTest;
           minimum-root-comparator-test = heliosMinimumRootComparatorTest;
           root-comparator-register-structure-test = heliosRootComparatorRegisterStructureTest;
+          # The applications' RTL produces the hardware tests' expected results.
+          hardware-test-expected-results = pkgs.linkFarm "helios-hardware-test-expected-results" {
+            inherit (heliosHardwareTests.simulations) d3Sim d9Sim loopbackSim;
+          };
+          # Every example and hardware test evaluates; nothing is built.
+          examples-evaluate = pkgs.writeText "helios-examples-evaluate" (
+            lib.concatStringsSep "\n" (
+              lib.mapAttrsToList (
+                name: example:
+                "${name} ${builtins.unsafeDiscardOutputDependency example.drvPath} "
+                + lib.concatStringsSep " " (lib.mapAttrsToList (_: image: builtins.unsafeDiscardOutputDependency image.drvPath) example.images)
+              ) heliosHardwareTests.examples
+              ++ lib.mapAttrsToList (name: test: "${name} ${builtins.unsafeDiscardOutputDependency test.drvPath}") heliosHardwareTests.hardwareTests
+            )
+          );
         };
 
         formatter = pkgs.nixfmt-rfc-style;
@@ -2089,6 +2123,12 @@
         # Override any default of nix/multislot-v80.nix, for example
         # `(mkMultislotV80 { shellHostForward = false; }).packages`.
         lib = { inherit mkMultislotV80; };
+        # nix build .#examples.<name>; nix run .#hardwareTests.<name> -- --board v80
+        legacyPackages = {
+          inherit (heliosHardwareTests) examples hardwareTests;
+          # Expected results of the hardware tests, from RTL simulation.
+          hardwareTestExpectedResults = heliosHardwareTests.simulations;
+        };
       }
     );
 

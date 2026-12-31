@@ -103,7 +103,7 @@ let
   };
 in
 {
-  inherit hwSource peerSimulation;
+  inherit applicationSource hwSource peerSimulation;
   image = packages.${pname};
   synth = packages."${pname}-v80-synth";
   routed = packages."${pname}-v80-routed";
