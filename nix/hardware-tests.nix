@@ -110,7 +110,9 @@ let
   # Sources of each application as built into the multi-slot partials.
   regionHdl =
     set: region: part:
-    "${multislot.placementSources.${set}}/src/app/region_${toString region}/source_${toString part}/hdl";
+    "${
+      multislot.placementSources.${set}
+    }/src/app/region_${toString region}/source_${toString part}/hdl";
   application =
     sim: stream:
     stream
@@ -167,9 +169,21 @@ let
     "slots-d3-d9-lb"
   ];
   placementApps = {
-    slots-lb-d3-d9 = [ "loopback" "d3" "d9" ];
-    slots-d3-lb-d3 = [ "d3" "loopback" "d3" ];
-    slots-d3-d9-lb = [ "d3" "d9" "loopback" ];
+    slots-lb-d3-d9 = [
+      "loopback"
+      "d3"
+      "d9"
+    ];
+    slots-d3-lb-d3 = [
+      "d3"
+      "loopback"
+      "d3"
+    ];
+    slots-d3-d9-lb = [
+      "d3"
+      "d9"
+      "loopback"
+    ];
   };
 
   examples = {
@@ -183,7 +197,7 @@ let
     };
     helios-d9-forward = qshellTests.mkExample {
       name = "helios-d9-forward";
-      description = "Single-slot QShell V80 shell with circuit Helios d9 in region 0, host streams forwarded";
+      description = "Single-slot QShell V80 shell, circuit Helios d9 with forwarded host streams";
       images = {
         shell = singleSlotShell;
         d9 = singleSlotD9Forward;
@@ -191,7 +205,7 @@ let
     };
     v80-multislot = qshellTests.mkExample {
       name = "v80-multislot";
-      description = "Three-slot QShell V80 shell (d3, d9, loopback) and its per-slot application sets";
+      description = "Three-slot QShell V80 shell (d3, d9, loopback) and its per-slot applications";
       images = {
         shell = multislot.shell;
       }
@@ -274,32 +288,60 @@ let
         {
           name = "place-d3-lb-lb";
           image = "multislot";
-          place = [ "d3" "loopback" "loopback" ];
+          place = [
+            "d3"
+            "loopback"
+            "loopback"
+          ];
         }
         {
           name = "place-d3-d3-lb";
-          place = [ "d3" "d3" "loopback" ];
+          place = [
+            "d3"
+            "d3"
+            "loopback"
+          ];
         }
         {
           name = "place-d3-d3-d3";
-          place = [ "d3" "d3" "d3" ];
+          place = [
+            "d3"
+            "d3"
+            "d3"
+          ];
         }
         {
           name = "place-lb-d3-d3";
-          place = [ "loopback" "d3" "d3" ];
+          place = [
+            "loopback"
+            "d3"
+            "d3"
+          ];
         }
         {
           name = "place-lb-d9-d3";
-          place = [ "loopback" "d9" "d3" ];
+          place = [
+            "loopback"
+            "d9"
+            "d3"
+          ];
         }
         {
           name = "place-lb-d9-d9";
-          place = [ "loopback" "d9" "d9" ];
+          place = [
+            "loopback"
+            "d9"
+            "d9"
+          ];
         }
         {
           name = "swap-slot-1-to-d9";
           swap = {
-            base = [ "d3" "loopback" "d9" ];
+            base = [
+              "d3"
+              "loopback"
+              "d9"
+            ];
             region = 1;
             application = "d9";
             repeat = 2048;
@@ -308,7 +350,11 @@ let
         {
           name = "d9-latency-multislot";
           latency = {
-            place = [ "d3" "d9" "d9" ];
+            place = [
+              "d3"
+              "d9"
+              "d9"
+            ];
             region = 1;
             # Bounded on both sides: the single-slot baseline below runs the
             # same mode.

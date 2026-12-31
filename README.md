@@ -21,168 +21,51 @@ The project is currently bootstrapped from Coyote `examples/01_hello_world` and 
 - Access to cluster Xilinx environment (`xilinx-shell`) for hardware flows
 - Vendor tools and licenses available under `/share/xilinx`
 
-## Quick Start
+## Development shells
 
 ```bash
-# enter default dev shell
-nix develop
-
-# or enter platform-specific Xilinx shells
-nix develop .#ultrascale  # u280-oriented env
-nix develop .#versal      # v80-oriented env
-
-# inspect exported commands
-nix flake show
-
-# common commands
-check-xilinx-env
-nix build .#helios-host
-nix build .#helios-v80
-nix build .#helios-u280-static
-nix build .#helios-u280
-nix build .#helios-v80-sim
-nix build .#helios-u280-sim
-nix run .#vivado -- -version
+nix develop               # default shell
+nix develop .#ultrascale  # U280 Xilinx tools
+nix develop .#versal      # V80 Xilinx tools
 ```
 
-## QShell Migration
+`check-xilinx-env` is available inside `nix develop`. `devShells.xilinx` is an alias of `devShells.ultrascale`.
 
-The `qshell-migration` branch preserves every standalone Helios package. U280
-uses the accepted aggregate QShell flow, while V80 retains its separate
-application package:
+## Building
 
 ```bash
-# U280: imported static + QShell/Aurora + Helios, implemented together.
-nix build -L .#helios-d3-phenom-qshell-u280-integrated \
-  -o result-helios-u280-integrated --keep-failed
-
-# V80: build QShell once, then route Helios as an application.
-# Run the first command in the QShell repository.
-nix build -L .#qshell-v80-shell -o result-v80-shell
-nix build -L .#helios-d3-phenom-qshell-v80-app -o result-helios-v80-app
-
-# Short aliases:
-nix build -L .#helios-qshell-u280-integrated
-nix build -L .#helios-qshell-v80-app
+nix flake check                                  # tests and simulations, no board
+nix build .#helios-host                          # host runner
+nix build .#helios-d9-circuit-qshell-v80-app     # Helios d9 as a QShell V80 application
+nix build .#helios-d9-circuit-v80                # standalone Helios d9 image (no QShell)
 ```
 
-The U280 target pins QShell `u280-narrow-retry`
-`c4179da5303db1007a6c5ecdc69b8e51c70b1f14`, Coyote
-`6b9b0ae2b2928d9d0c9afce4313fcec3f128b705`, and coyote-nix
-`e5903283e89e0bff63be0cbc42788e94c8a7b758`. It imports Coyote's routed static
-checkpoint, synthesizes QShell/Aurora and Helios config 0, links all three
-layers before one implementation pass, and packages the aggregate routed
-checkpoint with final PR disabled. The result is a deployable full `.bit`/`.ltx`
-image, not a separately routed application partial.
+The QShell application builds against the QShell V80 shell of the pinned QShell revision and builds that shell too if it is not cached. Its timing summary is in `result/reports/config_0/shell_timing_summary_c0.rpt` and the outcome in `result/metadata/validation.json`. Timing misses are warnings: the build still produces the image and records the miss; routing and DRC errors fail the build.
 
-V80 remains a `BUILD_APP=1` package against the exact QShell shell from the same
-QShell revision. Helios has no co-processor dependency.
+Other distances, noise models, the U280 integrated image, the mixed multi-slot configurations and the intermediate stages are described in [docs/builds.md](docs/builds.md).
 
-The application supports the d3 phenomenological decoder in one QSH2
-request/response beat. Its adapter validates and removes the 48-byte ABI-2
-header before the unchanged Helios wrapper, then emits a correction record with
-the exact response length, correction schema, swapped endpoints, and preserved
-route identity. The circuit-noise path also has a multi-beat record adapter
-for larger distances.
+## Examples and hardware tests
 
-### Mixed-size V80 configuration
+Examples are tested configurations. Each builds all its images and fails if an image misses timing on the 333 MHz static clock; `result/timing.json` holds the timing of every image.
 
-`helios-mixed-qshell-v80-app` supplies one complete application configuration
-against the exact `qshell-v80-regions-shell` parent:
-
-| Physical region | Application |
+| Example | Contents |
 | --- | --- |
-| 0 | Helios d=3, circuit noise |
-| 1 | QShell loopback |
-| 2 | Helios d=13, circuit noise |
-
-Each region has a separate source directory and synthesis project, including
-its own distance-specific configuration header. Physical envelopes are declared
-by QShell through the generic Coyote region-layout API, not inferred from code
-distance or duplicated here. This configuration does not relocate partials or
-permit mixing images from unrelated parent shells.
+| `helios-d9` | Single-slot QShell V80 shell with Helios d9 |
+| `v80-multislot` | Three-slot QShell V80 shell (d3, d9, loopback) and its application sets |
+| `v80-aurora-peer-helios-d9` | Helios d9 behind the QShell peer link, and the partner image |
 
 ```bash
-# Source-only assembly; no FPGA tools or hardware access.
-nix build -L .#helios-mixed-qshell-hw-source
-# Strict implementation of every region against the locked parent shell.
-nix build -L .#helios-mixed-qshell-v80-app
+nix build .#examples.helios-d9
 ```
 
-Source assembly alone does not qualify fit, DFX compatibility, timing or runtime
-correctness. Hardware validation must retain exact image/source identities,
-compare each decoder's corrections with RTL simulation, and measure concurrent
-in-flight work at the common-clock slot boundaries. Such boundary traces do not
-directly observe internal decoder stages. The loopback is not a decoder.
-
-`helios-mixed-decoders-qshell-v80-app` instead installs Helios d=9 in region 1
-for the rebuttal workloads; its source-only target is
-`helios-mixed-decoders-qshell-hw-source`. Both variants retain d=3 in region 0
-and d=13 in region 2. Implement and qualify each complete configuration; this
-is not an independently validated target-only replacement workflow.
-
-Both mixed configurations use QShell's explicit packed-return parent and require
-`qshell mixed-replay --packed-return`. The matching strict single-region app
-outputs are `helios-d3-circuit-qshell-v80-packed-app`,
-`helios-d9-circuit-qshell-v80-packed-app`, and
-`helios-d13-circuit-qshell-v80-packed-app`, all against
-`qshell-v80-packed-shell`. Legacy app outputs retain their legacy parent.
-These are build configurations, not claims of routed or hardware qualification.
-
-The d3 native-wide QShell application oracle is an exhaustive, device-free
-check against the actual 4×1×3 circuit RTL wrapper. Each five-byte native
-request is `01 02 s0 s1 s2`, where the low nibbles of `s0..s2` carry syndrome
-bits `[3:0]`, `[7:4]`, `[11:8]` for separate rounds and each high nibble is
-zero. It compares all 4096 12-bit patterns with the actual byte-serial
-application, exercises response backpressure and reset recovery, and retains
-exact framed request/response fixtures plus source/tool/config hashes in the
-check output:
+Hardware tests run these images on a board and compare the results with RTL simulation:
 
 ```bash
-nix build -L .#checks.x86_64-linux.qshell-native-application
+nix run .#hardwareTests.v80-multislot -- --board v80
+nix run .#hardwareTests.v80-peer -- --board v80 --partner-host <host>
 ```
 
-The native-wide response fixture is the replay reference for later hardware
-comparison; the byte-serial run is an independent correction/counter
-cross-check. Native and serial d3 cycle and iteration bytes are compared
-explicitly, not assumed equivalent. The application preserves QSH2 context and
-route identities, swaps correction endpoints, and emits response
-`record_sequence=0` per its existing adapter contract.
-
-The host runner can generate and decode this record format:
-
-```bash
-nix run .#helios-host -- --qshell \
-  --distance 3 --noise-model phenom \
-  --context 4660 --round 1 --route 1 \
-  --source-endpoint 10 --decoder-endpoint 20 --route-version 1 \
-  --input-hex 01020304 --verbose
-```
-
-Do not treat the U280 integrated image as a runtime application replacement.
-The V80 application still requires its compatible QShell shell to be resident.
-
-Or directly:
-
-```bash
-nix build .#helios-host
-nix build .#helios-v80
-nix build .#helios-u280-static
-nix build .#helios-u280
-nix build .#helios-v80-sim
-nix build .#helios-u280-sim
-nix run .#vivado -- -version
-```
-
-`check-xilinx-env` is available inside `nix develop`.
-
-`devShells.xilinx` remains as a backward-compatible alias to `devShells.ultrascale`.
-
-Hardware and simulation package names use board-oriented naming (`u280`, `v80`). Only driver packages use platform-oriented naming (`ultrascale_plus`, `versal`).
-
-Hardware packages are emitted per code distance and noise model. The explicit names are `helios-d<d>-phenom-v80`, `helios-d<d>-phenom-v80-sim`, `helios-d<d>-phenom-u280`, `helios-d<d>-phenom-u280-static`, `helios-d<d>-phenom-u280-sim`, plus matching `helios-d<d>-circuit-*` packages. The configured distances are 3, 5, 7, 9, 11, 13, 15, 17, 19, and 21. Existing `helios-d<d>-v80`, `helios-d<d>-u280`, and related simulation/static names remain phenom aliases. The legacy `helios-v80`, `helios-u280`, and related simulation/static names remain aliases for distance-3 phenom builds.
-
-Both hardware flows are staged internally so long synthesis, routing, and bitgen steps can be reused without exposing intermediate packages in the public flake interface.
+See QShell's [hardware test documentation](https://github.com/TUM-DSE/QShell/blob/develop/docs/hardware-tests.md) for the options and results.
 
 `compile_commands.json` is maintained automatically for editor tooling by the Helios dev shell. By default, the CMake build tree lives outside the repository under `${XDG_CACHE_HOME:-$HOME/.cache}/helios-coyote/...`, and the repository root contains only a `compile_commands.json` symlink.
 
@@ -215,12 +98,6 @@ Exposed command-style tools include:
 - `check-xilinx-env` (dev shell tool)
 - `deploy-hw`
 - `helios-host` (build with `nix build .#helios-host`; pass `--distance <d>` for larger designs)
-- `helios-d<d>-phenom-v80` / `helios-d<d>-phenom-v80-sim` and `helios-d<d>-circuit-v80` / `helios-d<d>-circuit-v80-sim` (e.g. `nix build .#helios-d7-circuit-v80`)
-- `helios-d3-phenom-qshell-u280-integrated` (`helios-qshell-u280-integrated` alias) for the imported-static aggregate QShell/Aurora/Helios full image
-- `helios-d3-phenom-qshell-v80-app` (`helios-qshell-v80-app` alias) for the QSH2 V80 application-only build; `*-app-synth` and `*-app-routed` expose durable intermediate roots
-- `helios-d<d>-phenom-u280-static` / `helios-d<d>-phenom-u280` / `helios-d<d>-phenom-u280-sim` and matching `helios-d<d>-circuit-u280*` packages
-- `helios-d<d>-v80`, `helios-d<d>-u280`, and related simulation/static names as phenom aliases
-- `helios-v80`, `helios-u280-static`, `helios-u280`, `helios-v80-sim`, `helios-u280-sim` as distance-3 aliases
 - `coyote-driver-ultrascale_plus-<host>` (e.g. `nix build .#coyote-driver-ultrascale_plus-rose`)
 - `coyote-driver-versal-<host>` (e.g. `nix build .#coyote-driver-versal-rose`)
 - `program-cli`
@@ -228,21 +105,7 @@ Exposed command-style tools include:
 - `hot-reset`
 - `insert-driver`
 
-Use `nix flake show` for the exact package/app outputs.
-
-### Explicit physical export verification
-
-Default flake checks must not build a complete FPGA merely to inspect exported clock values.
-The d9 V80 profile's 250 MHz export contract is checked explicitly with:
-
-```sh
-nix build .#helios-d9-v80-export-clock-check
-```
-
-This opt-in package depends on the full parent shell and may build it. It verifies exported
-clock settings, not actual routed timing closure. The former default
-`d9-v80-recurrence-group-locality-profile` check is replaced by this explicit output;
-incidental directive, package-name and derivation-layout assertions are not retained.
+Hardware packages are listed in [docs/builds.md](docs/builds.md); `nix flake show` lists every output.
 
 ## Simulation Workflow
 
@@ -287,7 +150,7 @@ FPGA_BITSTREAM=$PWD/result/cyt_top.pdi deploy-hw
 
 Use `.bit` images on UltraScale+/U280 and `.pdi` images on Versal/V80.
 
-`insert-driver` and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`. Deployment tooling and driver source are pinned independently from standalone hardware-build inputs so kernel compatibility fixes do not perturb established FPGA build graphs. Driver packages use the host kernel and compiler set exported by the pinned `doctor-cluster-config`.
+`insert-driver` and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`. The driver, the deployment tools and the images use the same Coyote and coyote-nix as the pinned QShell. Driver packages use the host kernel and compiler set exported by the pinned `doctor-cluster-config`.
 
 `hw_server` and `program-cli` use separate default ports per platform so U280 and V80/Versal sessions do not have to kill each other's server: U280 uses `3121`, V80/Versal uses `3122`. Override with `COYOTE_NIX_HW_SERVER_PORT` or `HW_SERVER_PORT` if needed. `program-cli` only restarts same-port `hw_server` processes owned by the current user. Log files created by these wrappers are made world-writable to avoid cross-user failures from stale shared logs.
 
