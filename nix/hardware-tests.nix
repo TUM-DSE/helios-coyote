@@ -195,7 +195,7 @@ let
     };
     v80-multislot = qshellTests.mkExample {
       name = "v80-multislot";
-      description = "Three-slot QShell V80 shell (d3, d9, loopback) and its per-slot application sets";
+      description = "Three-slot QShell V80 shell (d3, d9, loopback) and its per-slot applications";
       images = {
         shell = multislot.shell;
       }

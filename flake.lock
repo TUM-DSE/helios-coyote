@@ -4366,14 +4366,6 @@
         "peer-qshell": "peer-qshell",
         "pycoyote": "pycoyote",
         "qshell": "qshell",
-        "qshell-coyote": [
-          "qshell",
-          "coyote"
-        ],
-        "qshell-coyote-nix": [
-          "qshell",
-          "coyote-nix"
-        ],
         "qshell-tests": "qshell-tests",
         "treefmt-nix": "treefmt-nix_19",
         "xdb": "xdb_6"

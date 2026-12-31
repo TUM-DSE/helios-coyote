@@ -55,6 +55,7 @@
   },
 }:
 let
+  regionOneSources = "-DQSHELL_APPLICATION_SOURCE_DIRS_1:";
   pkgs = qshell.inputs.nixpkgs.legacyPackages.${system};
   inherit (pkgs) lib;
   coyoteRoot = qshell.inputs.coyote;
@@ -76,7 +77,7 @@ let
             flag: !lib.hasPrefix "-DQSHELL_APPLICATION_SOURCE_DIRS_2:" flag
           ) decoderSource.cmakeFlags
           ++ map (lib.replaceStrings [ "region_1" "_DIRS_1:" ] [ "region_2" "_DIRS_2:" ]) (
-            builtins.filter (lib.hasPrefix "-DQSHELL_APPLICATION_SOURCE_DIRS_1:") mixedSource.cmakeFlags
+            builtins.filter (lib.hasPrefix regionOneSources) mixedSource.cmakeFlags
           );
       }
       ''
