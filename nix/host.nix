@@ -9,6 +9,18 @@ let
     pkgs
     qshell
     ;
+  # Only QShell's headers (the generated ABI), so QShell changes elsewhere
+  # keep the host.
+  qshellHeaders = builtins.path {
+    name = "qshell-headers";
+    path = qshell;
+    filter =
+      path: _:
+      let
+        include = "${qshell}/include";
+      in
+      path == include || lib.hasPrefix "${include}/" path;
+  };
   rpath = "$out/lib:${
     lib.makeLibraryPath [
       pkgs.boost
@@ -32,7 +44,7 @@ let
     buildInputs = with pkgs; [ boost ];
 
     COYOTE_ROOT = coyoteRoot;
-    QSHELL_ROOT = qshell;
+    QSHELL_ROOT = qshellHeaders;
     cmakeFlags = [
       "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
       "-DCMAKE_POLICY_DEFAULT_CMP0167=OLD"
