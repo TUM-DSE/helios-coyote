@@ -2,7 +2,7 @@
 q:
 let
   inherit (q)
-    hostCoyoteRoot
+    coyoteRoot
     isX86_64
     lib
     linuxSystems
@@ -31,7 +31,7 @@ let
     ];
     buildInputs = with pkgs; [ boost ];
 
-    COYOTE_ROOT = hostCoyoteRoot;
+    COYOTE_ROOT = coyoteRoot;
     QSHELL_ROOT = qshell;
     cmakeFlags = [
       "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"

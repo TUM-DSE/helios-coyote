@@ -154,7 +154,7 @@ FPGA_BITSTREAM=$PWD/result/cyt_top.pdi deploy-hw
 
 Use `.bit` images on UltraScale+/U280 and `.pdi` images on Versal/V80.
 
-`insert-driver` and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`. Deployment tooling and driver source are pinned independently from standalone hardware-build inputs so kernel compatibility fixes do not perturb established FPGA build graphs. Driver packages use the host kernel and compiler set exported by the pinned `doctor-cluster-config`.
+`insert-driver` and `deploy-hw` default to the host-specific driver package for the resolved target platform, i.e. `coyote-driver-<target-platform>-<hostname>`. The driver, the deployment tools and the images use the same Coyote and coyote-nix as the pinned QShell. Driver packages use the host kernel and compiler set exported by the pinned `doctor-cluster-config`.
 
 `hw_server` and `program-cli` use separate default ports per platform so U280 and V80/Versal sessions do not have to kill each other's server: U280 uses `3121`, V80/Versal uses `3122`. Override with `COYOTE_NIX_HW_SERVER_PORT` or `HW_SERVER_PORT` if needed. `program-cli` only restarts same-port `hw_server` processes owned by the current user. Log files created by these wrappers are made world-writable to avoid cross-user failures from stale shared logs.
 
