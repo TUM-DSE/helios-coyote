@@ -4293,17 +4293,16 @@
       "locked": {
         "lastModified": 1798194548,
         "narHash": "sha256-2f0/Jo66/LJUHd0IJKdfJfhZDcLHm6hCZ24o0DvetF0=",
-        "ref": "feat/r5-provider-pl-mover",
+        "owner": "TUM-DSE",
+        "repo": "QShell",
         "rev": "081b68a1bd87981b0506a9fa12bd6a8996fb4179",
-        "revCount": 354,
-        "type": "git",
-        "url": "ssh://git@github.com/TUM-DSE/QShell.git"
+        "type": "github"
       },
       "original": {
-        "ref": "feat/r5-provider-pl-mover",
+        "owner": "TUM-DSE",
+        "repo": "QShell",
         "rev": "081b68a1bd87981b0506a9fa12bd6a8996fb4179",
-        "type": "git",
-        "url": "ssh://git@github.com/TUM-DSE/QShell.git"
+        "type": "github"
       }
     },
     "r5-mover-static_2": {
