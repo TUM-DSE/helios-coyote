@@ -4349,17 +4349,17 @@
         "xdb": "xdb_5"
       },
       "locked": {
-        "lastModified": 1798712777,
-        "narHash": "sha256-VLxQ0IQ+SSjfiMYREFWlpugWLG9Xut/YdJhokxoRqgI=",
+        "lastModified": 1798712915,
+        "narHash": "sha256-bNTyuEKmyl4oRjymgShKj6Bwu2M2D/XqEv9u+k+/N2s=",
         "owner": "TUM-DSE",
         "repo": "QShell",
-        "rev": "f8de589bcaa0f36499ce4271819d036b024acd9c",
+        "rev": "b3ff266eab846b83549fcbdf5672f6e6e04db247",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "QShell",
-        "rev": "f8de589bcaa0f36499ce4271819d036b024acd9c",
+        "rev": "b3ff266eab846b83549fcbdf5672f6e6e04db247",
         "type": "github"
       }
     },
