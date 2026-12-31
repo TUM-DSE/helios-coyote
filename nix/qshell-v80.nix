@@ -19,6 +19,7 @@ let
       shellPackage ? qshellLib.shellPackages.v80,
       strict ? false,
       pnameSuffix ? "",
+      extraCmakeFlags ? [ ],
     }:
     qshellLib.mkQshellAppPackage {
       pname = "helios-d${toString d}-${noiseModel}-qshell-v80${pnameSuffix}-app";
@@ -26,7 +27,7 @@ let
       version = "0.1.0";
       hwSource = mkHeliosQshellHwSource d noiseModel;
       board = "v80";
-      cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
+      cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ] ++ extraCmakeFlags;
       provenance = {
         application = "helios";
         codeDistance = d;
@@ -56,6 +57,17 @@ let
   heliosQshellD3CircuitV80App = mkHeliosQshellV80App 3 "circuit";
 
   heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
+
+  # The same application with its host streams forwarded instead of
+  # credited in its wrapper (the wrapper belongs to the application
+  # partition, so the single-slot shell is unchanged). QShell owns the
+  # host flow control, as on the multi-slot shell.
+  heliosQshellD9CircuitV80ForwardApp = mkHeliosQshellV80AppForShell {
+    d = 9;
+    noiseModel = "circuit";
+    pnameSuffix = "-forward";
+    extraCmakeFlags = [ "-DEN_USER_HOST_FORWARD:BOOL=ON" ];
+  };
 
   heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
 
@@ -246,6 +258,7 @@ in
     heliosQshellD3V80App
     heliosQshellD3CircuitV80App
     heliosQshellD9CircuitV80App
+    heliosQshellD9CircuitV80ForwardApp
     heliosQshellD13CircuitV80App
     mkHeliosQshellRegionConfigurationFor
     mkHeliosQshellRegionConfiguration

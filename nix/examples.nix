@@ -3,6 +3,7 @@ let
   inherit (q)
     coyoteRoot
     heliosQshellD9CircuitV80App
+    heliosQshellD9CircuitV80ForwardApp
     heliosQshellDecoderRegionConfiguration
     heliosQshellRegionConfiguration
     inputs
@@ -45,6 +46,7 @@ let
     multislot = mkMultislotV80 { };
     singleSlotShell = qshellLib.shellPackages.v80;
     singleSlotD9 = heliosQshellD9CircuitV80App;
+    singleSlotD9Forward = heliosQshellD9CircuitV80ForwardApp;
     singleSlotD9Source = mkHeliosQshellHwSource 9 "circuit";
     peerHeliosD9 = heliosPeerV80.image;
     peerHeliosD9Source = heliosPeerV80.applicationSource;
