@@ -15,12 +15,14 @@ let
     system
     ;
   # Circuit Helios d9 behind the QShell peer dispatcher (nix/peer-v80.nix).
-  peerQshell = inputs.peer-qshell;
-
   heliosPeerV80 = import ./peer-v80.nix {
-    inherit pkgs lib mkHeliosQshellHwSourceFor;
-    qshell = peerQshell;
-    coyoteRoot = peerQshell.inputs.coyote;
+    inherit
+      pkgs
+      lib
+      mkHeliosQshellHwSourceFor
+      qshell
+      coyoteRoot
+      ;
   };
 
   # The three-slot shell and its application sets use the region
@@ -39,19 +41,18 @@ let
 
   heliosHardwareTests = import ./hardware-tests.nix {
     inherit pkgs lib;
-    qshellTests = inputs.qshell-tests.lib.${system};
+    qshellTests = qshellLib;
     multislot = mkMultislotV80 { };
     singleSlotShell = qshellLib.shellPackages.v80;
     singleSlotD9 = heliosQshellD9CircuitV80App;
     singleSlotD9Source = mkHeliosQshellHwSource 9 "circuit";
     peerHeliosD9 = heliosPeerV80.image;
     peerHeliosD9Source = heliosPeerV80.applicationSource;
-    peerPartner = peerQshell.packages.${system}.qshell-v80-peer-partner;
+    peerPartner = qshell.packages.${system}.qshell-v80-peer-partner;
   };
 in
 {
   inherit
-    peerQshell
     heliosPeerV80
     mkMultislotV80
     heliosHardwareTests
