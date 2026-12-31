@@ -60,7 +60,9 @@ def main() -> int:
     parser.add_argument("--grid-width-u", type=int, required=True)
     args = parser.parse_args()
 
-    assignments = hook_assignments(args.grid_width_x, args.grid_width_z, args.grid_width_u)
+    assignments = hook_assignments(
+        args.grid_width_x, args.grid_width_z, args.grid_width_u
+    )
     expected = {
         (i, j, k, direction)
         for i in range(args.grid_width_x)
@@ -68,17 +70,25 @@ def main() -> int:
         for k in range(args.grid_width_u)
         for direction in (HOOK_LEFT, HOOK_RIGHT)
     }
-    duplicates = {key: owners for key, owners in assignments.items() if len(owners) != 1}
+    duplicates = {
+        key: owners for key, owners in assignments.items() if len(owners) != 1
+    }
     missing = sorted(expected - set(assignments))
     unexpected = sorted(set(assignments) - expected)
     if duplicates or missing or unexpected:
         print(f"{args.label}: diagonal-hook PE-direction ownership mismatch")
         for key, owners in sorted(duplicates.items())[:32]:
-            print(f"  duplicate PE(i={key[0]}, j={key[1]}, k={key[2]}) direction={key[3]} owners={owners}")
+            print(
+                f"  duplicate PE(i={key[0]}, j={key[1]}, k={key[2]}) direction={key[3]} owners={owners}"
+            )
         for key in missing[:32]:
-            print(f"  missing PE(i={key[0]}, j={key[1]}, k={key[2]}) direction={key[3]}")
+            print(
+                f"  missing PE(i={key[0]}, j={key[1]}, k={key[2]}) direction={key[3]}"
+            )
         for key in unexpected[:32]:
-            print(f"  unexpected PE(i={key[0]}, j={key[1]}, k={key[2]}) direction={key[3]}")
+            print(
+                f"  unexpected PE(i={key[0]}, j={key[1]}, k={key[2]}) direction={key[3]}"
+            )
         return 1
 
     print(f"{args.label}: {len(assignments)} unique diagonal-hook PE-direction owners")

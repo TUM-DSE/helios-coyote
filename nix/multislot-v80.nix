@@ -24,11 +24,27 @@
   shellDirectives ? { },
   # Application per slot (0, 1, 2).
   placementApps ? {
-    slots-lb-d3-d9 = [ "loopback" "d3" "d9" ];
-    slots-d3-lb-d3 = [ "d3" "loopback" "d3" ];
-    slots-d3-lb-d13 = [ "d3" "loopback" "d13" ];
+    slots-lb-d3-d9 = [
+      "loopback"
+      "d3"
+      "d9"
+    ];
+    slots-d3-lb-d3 = [
+      "d3"
+      "loopback"
+      "d3"
+    ];
+    slots-d3-lb-d13 = [
+      "d3"
+      "loopback"
+      "d13"
+    ];
     # Same placement as the shell's own initial partials.
-    slots-d3-d9-lb = [ "d3" "d9" "loopback" ];
+    slots-d3-d9-lb = [
+      "d3"
+      "d9"
+      "loopback"
+    ];
   },
   # Vivado directives per application set. Versal place_design accepts only
   # Default, Explore, AggressiveExplore and Quick; without an entry the
@@ -72,7 +88,12 @@ let
       '';
 
   shell = coyoteNix.lib.mkCoyoteShellPackage {
-    inherit pkgs tools coyoteRoot xilinxShareRoot;
+    inherit
+      pkgs
+      tools
+      coyoteRoot
+      xilinxShareRoot
+      ;
     xilinxShell = doctor.xilinxShell;
     xilinxVersion = qshell.lib.${system}.boards.v80.xilinxVersion;
     board = "v80";
@@ -83,16 +104,20 @@ let
     # No staticPath: coyote-nix synthesizes the three-region static from this
     # Coyote source instead of linking the shipped checkpoint, so the static
     # carries the source's QDMA C2H CRC generator.
-    cmakeFlags = regions.layout.cmakeFlags ++ shellSource.cmakeFlags ++ [
-      "-DQSHELL_PACKED_HOST_RETURN:BOOL=ON"
-      "-DQSHELL_SLOT_TRACE_FIFO:BOOL=OFF"
-      (hostForwardFlag shellHostForward)
-    ];
+    cmakeFlags =
+      regions.layout.cmakeFlags
+      ++ shellSource.cmakeFlags
+      ++ [
+        "-DQSHELL_PACKED_HOST_RETURN:BOOL=ON"
+        "-DQSHELL_SLOT_TRACE_FIFO:BOOL=OFF"
+        (hostForwardFlag shellHostForward)
+      ];
     implementation = {
       topology = regions.layout.topology;
       # Timing is reported, not enforced; check the routed summary before use.
       enforceTiming = false;
-    } // lib.optionalAttrs (shellDirectives != { }) { directives = shellDirectives; };
+    }
+    // lib.optionalAttrs (shellDirectives != { }) { directives = shellDirectives; };
     # The hardware source and the QShell revision identify the design; the
     # Helios commit is not recorded, so unrelated Helios commits keep the shell.
     provenance = {
@@ -100,7 +125,11 @@ let
       serviceAbi = "2";
       packedHostReturn = true;
       hardwareTraceObserver = false;
-      initialApplications = [ "helios-d3-circuit" "helios-d9-circuit" "loopback" ];
+      initialApplications = [
+        "helios-d3-circuit"
+        "helios-d9-circuit"
+        "loopback"
+      ];
       qshellRevision = qshell.rev or "uncommitted";
       prSwapQualified = false;
       timingPolicy = "warn-by-default-explicit-strict-opt-in";
@@ -113,17 +142,36 @@ let
   };
 
   slotApps = {
-    d3 = { src = decoderSource; region = 0; parts = 1; };
-    d9 = { src = decoderSource; region = 1; parts = 1; };
-    d13 = { src = decoderSource; region = 2; parts = 1; };
-    loopback = { src = mixedSource; region = 1; parts = 2; };
+    d3 = {
+      src = decoderSource;
+      region = 0;
+      parts = 1;
+    };
+    d9 = {
+      src = decoderSource;
+      region = 1;
+      parts = 1;
+    };
+    d13 = {
+      src = decoderSource;
+      region = 2;
+      parts = 1;
+    };
+    loopback = {
+      src = mixedSource;
+      region = 1;
+      parts = 2;
+    };
   };
 
   mkPlacementSource =
     name: apps:
     pkgs.runCommand "helios-${name}-hw-src"
       {
-        passthru.cmakeFlags = [ "-DN_REGIONS:STRING=3" ] ++ lib.imap0 (
+        passthru.cmakeFlags = [
+          "-DN_REGIONS:STRING=3"
+        ]
+        ++ lib.imap0 (
           region: app:
           "-DQSHELL_APPLICATION_SOURCE_DIRS_${toString region}:STRING="
           + lib.concatStringsSep " " (
@@ -142,7 +190,9 @@ let
         ''
         + lib.concatStrings (
           lib.imap0 (region: app: ''
-            cp -r ${slotApps.${app}.src}/src/app/region_${toString slotApps.${app}.region} "$out/src/app/region_${toString region}"
+            cp -r ${slotApps.${app}.src}/src/app/region_${
+              toString slotApps.${app}.region
+            } "$out/src/app/region_${toString region}"
             chmod -R u+w "$out/src/app/region_${toString region}"
           '') apps
         )
@@ -152,19 +202,28 @@ let
   placements = builtins.mapAttrs (
     name: apps:
     coyoteNix.lib.mkCoyoteAppPackage {
-      inherit pkgs tools coyoteRoot xilinxShareRoot;
+      inherit
+        pkgs
+        tools
+        coyoteRoot
+        xilinxShareRoot
+        ;
       xilinxShell = doctor.xilinxShell;
       pname = "helios-${name}-app";
       board = "v80";
       shellPackage = shell;
       hwSource = placementSources.${name};
       strict = true;
-      cmakeFlags = regions.layout.cmakeFlags ++ placementSources.${name}.cmakeFlags ++ [
-        (hostForwardFlag applicationHostForward)
-      ];
+      cmakeFlags =
+        regions.layout.cmakeFlags
+        ++ placementSources.${name}.cmakeFlags
+        ++ [
+          (hostForwardFlag applicationHostForward)
+        ];
       implementation = {
         enforceTiming = false;
-      } // lib.optionalAttrs (applicationDirectives ? ${name}) {
+      }
+      // lib.optionalAttrs (applicationDirectives ? ${name}) {
         directives = applicationDirectives.${name};
       };
       provenance = {

@@ -51,7 +51,9 @@ def output_ports(cell: dict[str, Any]) -> set[str]:
     }
 
 
-def driver_map(module: dict[str, Any]) -> dict[int, tuple[str, dict[str, Any], str, int]]:
+def driver_map(
+    module: dict[str, Any],
+) -> dict[int, tuple[str, dict[str, Any], str, int]]:
     drivers: dict[int, tuple[str, dict[str, Any], str, int]] = {}
     for cell_name, cell in module.get("cells", {}).items():
         for port in output_ports(cell):
@@ -93,7 +95,9 @@ def check_netlist(path: Path, data_width: int, buffer_beats: int) -> None:
     if len(live_data) != data_width or len(captured_data) != data_width:
         raise AssertionError("capture payload width does not match the timing contract")
     if len(stored_beats) != data_width * buffer_beats:
-        raise AssertionError("wide storage width does not match the configured beat count")
+        raise AssertionError(
+            "wide storage width does not match the configured beat count"
+        )
     if len(store_enable) != buffer_beats:
         raise AssertionError("storage does not have one enable token per beat")
 
@@ -102,13 +106,17 @@ def check_netlist(path: Path, data_width: int, buffer_beats: int) -> None:
         try:
             cell_name, cell, port, cell_offset = drivers[bit]
         except KeyError as error:
-            raise AssertionError(f"captured_data[{offset}] is not registered") from error
+            raise AssertionError(
+                f"captured_data[{offset}] is not registered"
+            ) from error
         cell_type = cell.get("type", "")
         if not sequential_type(cell_type) or enabled_type(cell_type):
             raise AssertionError(
                 f"captured_data[{offset}] uses {cell_type}, not an unconditional DFF"
             )
-        if any(name in cell.get("connections", {}) for name in ("EN", "E", "SRST", "ARST")):
+        if any(
+            name in cell.get("connections", {}) for name in ("EN", "E", "SRST", "ARST")
+        ):
             raise AssertionError(
                 f"captured_data[{offset}] has enable/reset control on the wide boundary"
             )
@@ -123,7 +131,9 @@ def check_netlist(path: Path, data_width: int, buffer_beats: int) -> None:
         try:
             cell_name, cell, _port, _cell_offset = drivers[bit]
         except KeyError as error:
-            raise AssertionError(f"store_enable_q[{offset}] is not registered") from error
+            raise AssertionError(
+                f"store_enable_q[{offset}] is not registered"
+            ) from error
         if not sequential_type(cell.get("type", "")):
             raise AssertionError(f"store_enable_q[{offset}] is combinational")
         enable_register_cells.add(cell_name)
@@ -136,7 +146,9 @@ def check_netlist(path: Path, data_width: int, buffer_beats: int) -> None:
         try:
             cell_name, cell, _port, cell_offset = drivers[bit]
         except KeyError as error:
-            raise AssertionError(f"stored_beats[{output_offset}] is not registered") from error
+            raise AssertionError(
+                f"stored_beats[{output_offset}] is not registered"
+            ) from error
         cell_type = cell.get("type", "")
         if not enabled_type(cell_type):
             raise AssertionError(
@@ -253,7 +265,9 @@ def check_sources(capture_path: Path, wrapper_path: Path) -> None:
         if captured_signal not in synthesis_wrapper:
             raise AssertionError(f"wrapper does not consume {captured_signal}")
 
-    print("request capture source boundary: no wrapper FSM write or live ingress decode")
+    print(
+        "request capture source boundary: no wrapper FSM write or live ingress decode"
+    )
 
 
 def main() -> None:
