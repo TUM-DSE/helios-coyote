@@ -44,6 +44,7 @@ let
     inherit pkgs lib;
     qshellTests = qshellLib;
     multislot = mkMultislotV80 { };
+    multislotA72 = mkMultislotV80 { a72 = true; };
     singleSlotShell = qshellLib.shellPackages.v80;
     singleSlotD9 = heliosQshellD9CircuitV80App;
     singleSlotD9Forward = heliosQshellD9CircuitV80ForwardApp;

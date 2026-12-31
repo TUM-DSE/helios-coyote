@@ -52,6 +52,7 @@ Examples are tested configurations. Each builds all its images and fails if an i
 | --- | --- |
 | `helios-d9` | Single-slot QShell V80 shell with Helios d9 |
 | `v80-multislot` | Three-slot QShell V80 shell (d3, d9, loopback) and its application sets |
+| `v80-multislot-a72` | The same three slots on a static with the V80's A72, and the A72 boot image |
 | `v80-aurora-peer-helios-d9` | Helios d9 behind the QShell peer link, and the partner image |
 
 ```bash
@@ -62,8 +63,11 @@ Hardware tests run these images on a board and compare the results with RTL simu
 
 ```bash
 nix run .#hardwareTests.v80-multislot -- --board v80
+nix run .#hardwareTests.v80-multislot-a72 -- --board v80 --driver <coyote_driver.ko>
 nix run .#hardwareTests.v80-peer -- --board v80 --partner-host <host>
 ```
+
+`v80-multislot-a72` boots Linux on the A72 and checks the A72's reads of the shell registers and QShell's control identity (expected from the shell's configuration), decodes on all three slots, and reloads slot 0 under traffic while the A72 polls the other slots' TLB windows and a shell register.
 
 See QShell's [hardware test documentation](https://github.com/TUM-DSE/QShell/blob/develop/docs/hardware-tests.md) for the options and results.
 

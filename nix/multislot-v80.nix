@@ -22,6 +22,10 @@
   applicationHostForward ? true,
   # Vivado directives of the shell's implementation stages (empty: defaults).
   shellDirectives ? { },
+  # The shell's static with the V80's A72 (QShell's A72 region layout and
+  # Coyote EN_APU), and its A72 boot image. The A72 reaches each slot's
+  # Coyote windows; slot 0 keeps d3, 1 d9 and 2 loopback.
+  a72 ? false,
   # Application per slot (0, 1, 2).
   placementApps ? {
     slots-lb-d3-d9 = [
@@ -65,7 +69,8 @@ let
     inherit pkgs coyoteRoot xilinxShareRoot;
     platforms = [ system ];
   };
-  regions = qshell.lib.${system}.regionConfigurations.v80;
+  regions = qshell.lib.${system}.regionConfigurations.${if a72 then "v80-a72" else "v80"};
+  a72Shell = qshell.lib.${system}.a72.v80;
   hostForwardFlag = enable: "-DEN_USER_HOST_FORWARD:BOOL=${if enable then "ON" else "OFF"}";
 
   # d3 / d9 from the decoder set, loopback (slot 1 of the mixed set) moved to slot 2.
@@ -98,7 +103,7 @@ let
     xilinxShell = doctor.xilinxShell;
     xilinxVersion = qshell.lib.${system}.boards.v80.xilinxVersion;
     board = "v80";
-    pname = "qshell-v80-populated-shell";
+    pname = if a72 then "qshell-v80-a72-populated-shell" else "qshell-v80-populated-shell";
     version = "0.1.0";
     strict = true;
     hwSource = shellSource;
@@ -112,7 +117,8 @@ let
         "-DQSHELL_PACKED_HOST_RETURN:BOOL=ON"
         "-DQSHELL_SLOT_TRACE_FIFO:BOOL=OFF"
         (hostForwardFlag shellHostForward)
-      ];
+      ]
+      ++ lib.optionals a72 a72Shell.shellCmakeFlags;
     implementation = {
       topology = regions.layout.topology;
       # Timing is reported, not enforced; check the routed summary before use.
@@ -139,7 +145,18 @@ let
       constructionIsAcceptance = false;
       slotDescriptors = regions.slotDescriptors;
       physicalLayout = regions.layout.description;
+    }
+    // lib.optionalAttrs a72 {
+      a72 = true;
+      a72SlotWindows = a72Shell.slotWindows;
     };
+  };
+  # The shell's full image with the A72 boot chain (cyt_top_apu.pdi), and
+  # the Linux the hardware tests push to the A72.
+  v80Apu = coyoteNix.legacyPackages.${system}.v80Apu;
+  bootImage = v80Apu.mkShellBootImage {
+    inherit shell;
+    pname = "qshell-v80-a72-populated-shell-boot-image";
   };
 
   slotApps = {
@@ -236,6 +253,19 @@ let
 in
 {
   inherit shell placementSources;
+}
+// lib.optionalAttrs a72 {
+  inherit bootImage;
+  a72Software = v80Apu;
+  # The static musl toolchain of the A72 Linux's own userland (busybox).
+  a72CrossStatic =
+    let
+      cross = coyoteNix.inputs.nixpkgs.legacyPackages.${system}.pkgsCross;
+    in
+    cross.aarch64-multiplatform-musl.pkgsStatic;
+  inherit (a72Shell) slotWindows;
+}
+// {
   applications = placements;
   packages = {
     qshell-v80-multislot-shell = shell;

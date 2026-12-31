@@ -8,6 +8,9 @@
   qshellTests,
   # mkMultislotV80 { } of this flake: the three-slot shell and its sets.
   multislot,
+  # mkMultislotV80 { a72 = true; }: the same slots on a static with the A72,
+  # its boot image and the A72's Linux software.
+  multislotA72,
   # Single-slot QShell V80 shell and the circuit Helios d9 application on it.
   singleSlotShell,
   singleSlotD9,
@@ -186,6 +189,83 @@ let
     ];
   };
 
+  # The A72's view of the A72 multi-slot shell: expected registers from the
+  # shell's configuration, and a Linux with the slot poller.
+  a72View = "${pkgs.python3}/bin/python3 -I ${../tests/hardware/a72_shell_view.py}";
+  a72Expected = pkgs.runCommand "helios-a72-multislot-expected" { } ''
+    mkdir -p "$out"
+    ${a72View} expected ${multislotA72.shell}/export.cmake "$out/shell"
+    printf 'POLL_STARTED addresses=3\n' > "$out/poll.status"
+    {
+      echo "running-at-collect yes"
+      echo "poll ${pollAddress.slot1} stopped=collector errors=0"
+      echo "poll ${pollAddress.slot2} stopped=collector errors=0"
+      echo "poll ${pollAddress.regions} stopped=collector errors=0 value=0x3 changed=0"
+    } > "$out/poll.result"
+  '';
+  a72Poller = multislotA72.a72CrossStatic.stdenv.mkDerivation {
+    name = "a72-slot-poll";
+    dontUnpack = true;
+    src = ../tests/hardware/a72_slot_poll.c;
+    buildPhase = "$CC -static -O2 -Wall -Werror -o a72_slot_poll $src";
+    installPhase = "install -Dm0755 a72_slot_poll $out/bin/a72_slot_poll";
+  };
+  a72Linux =
+    let
+      inherit (multislotA72.a72Software) kernel linuxDtb initramfs;
+    in
+    pkgs.runCommand "helios-a72-multislot-linux" { } ''
+      mkdir -p "$out"
+      ln -s ${kernel}/Image "$out/Image"
+      ln -s ${linuxDtb}/v80-coyote-apu-linux.dtb "$out/v80-coyote-apu-linux.dtb"
+      echo "file /usr/bin/a72_slot_poll ${a72Poller}/bin/a72_slot_poll 0755 0 0" > extra.list
+      ${kernel}/bin/gen_init_cpio extra.list > extra.cpio
+      cat ${initramfs}/initramfs.cpio extra.cpio > "$out/initramfs.cpio"
+    '';
+  # Slot i's Coyote control block on the A72: large-page TLB at
+  # 0x4_0010_0000 + 0x40000 i, small-page TLB 0x10000 above.
+  slotTlbs = lib.concatMap (
+    i:
+    let
+      base = 17179869184 + 1048576 + 262144 * i;
+    in
+    [
+      base
+      (base + 65536)
+    ]
+  ) (lib.range 0 2);
+  hex = n: "0x${lib.toLower (lib.toHexString n)}";
+  pollAddress = {
+    slot1 = hex (builtins.elemAt slotTlbs 3);
+    slot2 = hex (builtins.elemAt slotTlbs 5);
+    # N_REGIONS of the shell registers: constant 3.
+    regions = "0x400000010";
+  };
+  shellRegisters = lib.genList (n: hex (17179869184 + 8 * n)) 13;
+  a72ReadCommand = lib.concatStringsSep "; " (
+    map (a: "echo SHELL ${a} $(devmem ${a} 64)") shellRegisters
+    ++ map (a: "echo QSHELL ${a} $(devmem ${a} 64)") [
+      "0x400001000"
+      "0x400001008"
+    ]
+    ++ map (a: "echo TLB ${hex a} $(devmem ${hex a} 32)") slotTlbs
+  );
+  a72Registers = name: {
+    inherit name;
+    console = {
+      command = a72ReadCommand;
+      process = [
+        "${pkgs.python3}/bin/python3"
+        "-I"
+        "${../tests/hardware/a72_shell_view.py}"
+        "registers"
+      ];
+      outputs.registers = "${a72Expected}/shell.registers";
+      timeoutSeconds = 120;
+    };
+  };
+  a72PollFiles = "/tmp/a72-poll";
+
   examples = {
     helios-d9 = qshellTests.mkExample {
       name = "helios-d9";
@@ -210,6 +290,15 @@ let
         shell = multislot.shell;
       }
       // lib.genAttrs placementSets (set: multislot.applications.${set});
+    };
+    v80-multislot-a72 = qshellTests.mkExample {
+      name = "v80-multislot-a72";
+      description = lib.concatStrings [
+        "Three-slot QShell V80 shell (d3, d9, loopback) on a static with the A72,"
+        " and its A72 boot image"
+      ];
+      images.shell = multislotA72.shell;
+      extras.boot-image = multislotA72.bootImage;
     };
     v80-aurora-peer-helios-d9 = qshellTests.mkExample {
       name = "v80-aurora-peer-helios-d9";
@@ -242,7 +331,109 @@ let
     ) { } placementSets
   );
 
+  multislotApplications = {
+    d3 = application d3Sim (helios // { responseBound = 57; });
+    d9 = application d9Sim (helios // { responseBound = 276; });
+    loopback = application loopbackSim {
+      syndromeSchema = loopbackSchema;
+      correctionSchema = loopbackSchema;
+      responseBound = 112;
+    };
+  };
+
   hardwareTests = {
+    # The multi-slot shell with the A72 (the A72 + QShell slots session):
+    # the A72 boots Linux and reads the shell registers, QShell's control
+    # identity and the slot TLB windows; the host decodes on all three slots
+    # byte for byte; slot 0 reloads its d3 partial under traffic while the
+    # A72 polls the other slots' TLB windows and a shell register, which must
+    # keep answering; the A72's reads are the same afterwards.
+    v80-multislot-a72 = qshellTests.mkHardwareTest {
+      name = "v80-multislot-a72";
+      board = "v80";
+      inherit drivers;
+      images.a72 = {
+        example = examples.v80-multislot-a72;
+        image = "shell";
+        regions = 3;
+        pdi = "${multislotA72.bootImage}/bitstreams/cyt_top_apu.pdi";
+        apu = {
+          linux = a72Linux;
+          inherit (multislotA72.a72Software) bootTool;
+        };
+        # Shell probe, channels and regions through host BAR4.
+        identity = {
+          bar = 4;
+          offset = "0x0";
+          words = "${a72Expected}/shell.identity";
+        };
+      };
+      applications = multislotApplications;
+      partials = lib.imap0 (region: app: {
+        image = "a72";
+        inherit region;
+        application = app;
+        package = multislotA72.shell;
+      }) placementApps.slots-d3-d9-lb;
+      steps = [
+        (a72Registers "a72-registers")
+        {
+          name = "place-d3-d9-lb";
+          place = placementApps.slots-d3-d9-lb;
+        }
+        {
+          name = "a72-poll-start";
+          console = {
+            command = lib.concatStringsSep " " [
+              "rm -f ${a72PollFiles}.stop ${a72PollFiles}.done;"
+              "( a72_slot_poll ${a72PollFiles}.stop 900"
+              "${pollAddress.slot1}:32 ${pollAddress.slot2}:32 ${pollAddress.regions}:64:0x3"
+              "> ${a72PollFiles}.out 2>&1; touch ${a72PollFiles}.done ) > /dev/null 2>&1 &"
+              "sleep 2; test ! -e ${a72PollFiles}.done && echo POLL_STARTED addresses=3"
+            ];
+            process = [
+              "${pkgs.python3}/bin/python3"
+              "-I"
+              "${../tests/hardware/a72_shell_view.py}"
+              "poll-started"
+            ];
+            outputs.status = "${a72Expected}/poll.status";
+            timeoutSeconds = 60;
+          };
+        }
+        {
+          name = "swap-slot-0-reload-d3";
+          swap = {
+            base = placementApps.slots-d3-d9-lb;
+            region = 0;
+            application = "d3";
+            repeat = 2048;
+          };
+        }
+        {
+          name = "a72-poll-collect";
+          console = {
+            command = lib.concatStringsSep " " [
+              "if test -e ${a72PollFiles}.done; then r=no; else r=yes; fi;"
+              "echo POLL_RUNNING_AT_COLLECT $r; touch ${a72PollFiles}.stop; i=0;"
+              "while test ! -e ${a72PollFiles}.done && test $i -lt 60;"
+              "do sleep 1; i=$((i+1)); done;"
+              "cat ${a72PollFiles}.out"
+            ];
+            process = [
+              "${pkgs.python3}/bin/python3"
+              "-I"
+              "${../tests/hardware/a72_shell_view.py}"
+              "poll"
+            ];
+            outputs.result = "${a72Expected}/poll.result";
+            timeoutSeconds = 120;
+          };
+        }
+        (a72Registers "a72-registers-after")
+      ];
+    };
+
     # Every decoder in every slot it fits, a live slot swap with traffic on
     # the other slots, and d9 latency against the single-slot baseline.
     v80-multislot = qshellTests.mkHardwareTest {
@@ -267,15 +458,7 @@ let
           };
         };
       };
-      applications = {
-        d3 = application d3Sim (helios // { responseBound = 57; });
-        d9 = application d9Sim (helios // { responseBound = 276; });
-        loopback = application loopbackSim {
-          syndromeSchema = loopbackSchema;
-          correctionSchema = loopbackSchema;
-          responseBound = 112;
-        };
-      };
+      applications = multislotApplications;
       partials = multislotPartials ++ [
         {
           image = "single-slot";
