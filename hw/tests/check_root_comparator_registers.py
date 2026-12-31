@@ -97,7 +97,9 @@ def check_netlist(label: str, path: Path, data_width: int, channel_count: int) -
         "root_selection_result_q",
     ):
         if any(forbidden in name for name in module.get("netnames", {})):
-            raise AssertionError(f"{label}: obsolete output capture {forbidden} was inferred")
+            raise AssertionError(
+                f"{label}: obsolete output capture {forbidden} was inferred"
+            )
 
     print(
         f"{label}: generated {group_count} ordered group-winner registers "
@@ -120,19 +122,17 @@ def check_processing_unit(path: Path) -> None:
         "root_selection_result_q",
     ):
         if re.search(rf"\b{forbidden}\b", source):
-            raise AssertionError(f"{path}: obsolete full-tree capture {forbidden} remains")
+            raise AssertionError(
+                f"{path}: obsolete full-tree capture {forbidden} remains"
+            )
 
     required = {
         "midpoint clock": r"\.clk\s*\(\s*clk\s*\)",
         "stage-scoped comparator clear": (
             r"\.clear\s*\(\s*reset\s*\|\|\s*stage\s*!=\s*STAGE_MERGE\s*\)"
         ),
-        "compact valid output": (
-            r"\.selected_valid\s*\(\s*root_candidate_valid\s*\)"
-        ),
-        "live reference input": (
-            r"\.reference_value\s*\(\s*root\s*\)"
-        ),
+        "compact valid output": (r"\.selected_valid\s*\(\s*root_candidate_valid\s*\)"),
+        "live reference input": (r"\.reference_value\s*\(\s*root\s*\)"),
         "registered less-than-snapshot output": (
             r"\.selected_less_than_reference\s*\(\s*root_candidate_less_than_snapshot\s*\)"
         ),
@@ -142,9 +142,7 @@ def check_processing_unit(path: Path) -> None:
         "decision reference snapshot output": (
             r"\.selected_reference_value\s*\(\s*root_candidate_snapshot\s*\)"
         ),
-        "compact index output": (
-            r"\.selected_index\s*\(\s*root_candidate_index\s*\)"
-        ),
+        "compact index output": (r"\.selected_index\s*\(\s*root_candidate_index\s*\)"),
         "compact one-hot output": (
             r"\.output_valids\s*\(\s*root_candidate_onehot\s*\)"
         ),
@@ -202,7 +200,9 @@ def check_processing_unit(path: Path) -> None:
             raise AssertionError(f"{path}: {error}") from error
 
     if re.search(r"root_candidate_(?:valid|value|index)\s*<=", source):
-        raise AssertionError(f"{path}: processing unit still captures full-tree outputs")
+        raise AssertionError(
+            f"{path}: processing unit still captures full-tree outputs"
+        )
 
     print(f"{path}: direct midpoint-result commit structure verified")
 

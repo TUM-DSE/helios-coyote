@@ -7,22 +7,22 @@ OUT="${1:-verible.filelist}"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   mapfile -t sv_files < <(
     git ls-files \
-      '*.sv' '*.svh' '*.v' '*.vh' \
-      | sort -u
+      '*.sv' '*.svh' '*.v' '*.vh' |
+      sort -u
   )
 else
   mapfile -t sv_files < <(
-    find . -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' \) \
-      | sed 's#^\./##' \
-      | sort -u
+    find . -type f \( -name '*.sv' -o -name '*.svh' -o -name '*.v' -o -name '*.vh' \) |
+      sed 's#^\./##' |
+      sort -u
   )
 fi
 
 # Build include dirs from file parent dirs.
 mapfile -t incdirs < <(
-  printf '%s\n' "${sv_files[@]}" \
-    | xargs -n1 dirname \
-    | sort -u
+  printf '%s\n' "${sv_files[@]}" |
+    xargs -n1 dirname |
+    sort -u
 )
 
 {
@@ -36,4 +36,4 @@ mapfile -t incdirs < <(
 
   echo
   printf '%s\n' "${sv_files[@]}"
-} > "$OUT"
+} >"$OUT"
