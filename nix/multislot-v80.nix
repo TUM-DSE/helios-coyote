@@ -125,8 +125,8 @@ let
       enforceTiming = false;
     }
     // lib.optionalAttrs (shellDirectives != { }) { directives = shellDirectives; };
-    # The hardware source and the QShell revision identify the design; the
-    # Helios commit is not recorded, so unrelated Helios commits keep the shell.
+    # The sources identify the design. Neither the Helios nor the QShell commit
+    # is recorded, so commits that leave the sources unchanged keep the shell.
     provenance = {
       service = "qshell";
       serviceAbi = "2";
@@ -137,7 +137,6 @@ let
         "helios-d9-circuit"
         "loopback"
       ];
-      qshellRevision = qshell.rev or "uncommitted";
       prSwapQualified = false;
       timingPolicy = "warn-by-default-explicit-strict-opt-in";
       postRouteReportRequired = true;
