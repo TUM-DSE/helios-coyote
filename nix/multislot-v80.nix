@@ -71,7 +71,9 @@ let
         cp -r ${mixedSource}/src/app/region_1 "$out/src/app/region_2"
       '';
 
-  shell = coyoteNix.lib.mkCoyoteShellPackage {
+  # The shell reports its identity in QShell's control registers; the
+  # application packages record it from the shell's metadata.
+  shell = qshell.lib.${system}.mkIdentifiedShellPackage coyoteNix.lib.mkCoyoteShellPackage {
     inherit pkgs tools coyoteRoot xilinxShareRoot;
     xilinxShell = doctor.xilinxShell;
     xilinxVersion = qshell.lib.${system}.boards.v80.xilinxVersion;

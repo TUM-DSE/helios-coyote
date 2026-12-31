@@ -46,7 +46,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     qshell = {
-      url = "github:TUM-DSE/QShell/92063f5e8a526aec0f74f8239a5ffafe124ab527";
+      url = "github:TUM-DSE/QShell/83a8a47ec55cedc4e962b6cfc6527596a67f4e5a";
       inputs.flake-utils.follows = "flake-utils";
       # Same revision as QShell's own pin, fetched over https so CI can
       # evaluate (QShell pins it as git+ssh).
