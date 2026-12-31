@@ -67,7 +67,7 @@
     # result checker and the board-test runner). Separate from `qshell`, so
     # the images keep their derivations when the test layer changes.
     qshell-tests = {
-      url = "github:TUM-DSE/QShell/b3ff266eab846b83549fcbdf5672f6e6e04db247";
+      url = "github:TUM-DSE/QShell/0834476d66085199335df44bdbe6d8e32693ea63";
       inputs.flake-utils.follows = "flake-utils";
     };
     # Use the pinned package function with our explicit Coyote source, without
