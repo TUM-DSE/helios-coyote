@@ -37,7 +37,12 @@ let
   # come from a request file and every correction payload is written out in
   # shot order for comparison with the native Helios reference.
   h = "${applicationSource}/src/qshell/hdl";
-  q = "${qshell}/hw";
+  # Only QShell's hardware sources, so QShell changes elsewhere keep the
+  # simulation.
+  q = builtins.path {
+    name = "qshell-hw";
+    path = "${qshell}/hw";
+  };
   peerSimulation = pkgs.stdenv.mkDerivation {
     pname = "helios-d${dStr}-${noiseModel}-qshell-peer-sim";
     version = "0.1.0";

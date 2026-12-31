@@ -1,13 +1,11 @@
 q:
 let
   inherit (q)
-    inputs
     lib
     mkHeliosQshellHwSource
     mkHeliosQshellHwSourceFor
     pkgs
     qshellLib
-    qshellRevision
     ;
   # V80 retains the separately implemented application flow. U280 uses
   # the accepted aggregate imported-static flow below instead of nested
@@ -210,11 +208,7 @@ let
         id = "recurrence-group-locality";
         intent = "spread-logic-for-localized-recurrence-control-load";
         inherit stageStrategies;
-        applicationSource = {
-          revision = inputs.self.rev or "dirty";
-        };
         parentShell = {
-          inherit qshellRevision;
           outputPath = toString qshellLib.shellPackages.v80;
           staticPath = toString qshellLib.shellPackages.v80.coyoteTwoStage.staticPath;
           qualification = "not-claimed";

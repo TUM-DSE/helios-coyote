@@ -40,7 +40,6 @@ in
     driverKernels
     ;
   inherit (inputs) xdb pycoyote;
-  qshellRevision = qshell.rev or qshell.narHash;
 
   tools = coyoteNix.lib.mkTools {
     inherit pkgs coyoteRoot xilinxShareRoot;
