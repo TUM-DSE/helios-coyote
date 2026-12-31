@@ -14,6 +14,8 @@
   # Single-slot QShell V80 shell and the circuit Helios d9 application on it.
   singleSlotShell,
   singleSlotD9,
+  # The same d9 application with forwarded (uncredited) host streams.
+  singleSlotD9Forward,
   singleSlotD9Source,
   # Helios d9 behind the QShell peer dispatcher and its partner image.
   peerHeliosD9,
@@ -273,6 +275,14 @@ let
         d9 = singleSlotD9;
       };
     };
+    helios-d9-forward = qshellTests.mkExample {
+      name = "helios-d9-forward";
+      description = "Single-slot QShell V80 shell, circuit Helios d9 with forwarded host streams";
+      images = {
+        shell = singleSlotShell;
+        d9 = singleSlotD9Forward;
+      };
+    };
     v80-multislot = qshellTests.mkExample {
       name = "v80-multislot";
       description = "Three-slot QShell V80 shell (d3, d9, loopback) and its per-slot applications";
@@ -529,6 +539,9 @@ let
               "d9"
             ];
             region = 1;
+            # Bounded on both sides: the single-slot baseline below runs the
+            # same mode.
+            mode = "bounded";
             payloads = requestsOf d9LatencySim;
             expected = "${d9LatencySim}/expected.hex";
             records = 50000;
@@ -542,6 +555,7 @@ let
             place = [ "d9" ];
             region = 0;
             setup = "replay";
+            mode = "bounded";
             payloads = requestsOf d9SingleSlotLatencySim;
             expected = "${d9SingleSlotLatencySim}/expected.hex";
             records = 50000;
@@ -549,6 +563,65 @@ let
         }
       ];
     };
+
+    # Single-slot d9 with credited (Coyote's per-vFPGA credits) and forwarded
+    # host streams in its wrapper, on the same shell, in both scheduler modes.
+    v80-single-slot-forward =
+      let
+        d9 = application d9SingleSlotLatencySim (helios // { responseBound = 276; });
+        latency = app: mode: extra: {
+          name = "${app}-${mode}";
+          latency = {
+            place = [ app ];
+            region = 0;
+            setup = "replay";
+            inherit mode;
+            payloads = requestsOf d9SingleSlotLatencySim;
+            expected = "${d9SingleSlotLatencySim}/expected.hex";
+            records = 50000;
+          }
+          // extra;
+        };
+      in
+      qshellTests.mkHardwareTest {
+        name = "v80-single-slot-forward";
+        board = "v80";
+        inherit drivers;
+        images.single-slot = {
+          example = examples.helios-d9-forward;
+          image = "shell";
+          regions = 1;
+          # Coyote's shipped V80 static (no C2H CRC generator), as above.
+          qdmaKnown = {
+            C2H_ERR_STAT = "0x40";
+            C2H_FATAL_ERR_STAT = "0x40000";
+          };
+        };
+        applications = {
+          inherit d9;
+          d9-forward = d9;
+        };
+        partials = [
+          {
+            image = "single-slot";
+            region = 0;
+            application = "d9";
+            package = singleSlotD9;
+          }
+          {
+            image = "single-slot";
+            region = 0;
+            application = "d9-forward";
+            package = singleSlotD9Forward;
+          }
+        ];
+        steps = [
+          ((latency "d9" "exclusive" { }) // { image = "single-slot"; })
+          (latency "d9-forward" "exclusive" { baseline = "d9-exclusive"; })
+          (latency "d9-forward" "bounded" { baseline = "d9-bounded"; })
+          (latency "d9" "bounded" { })
+        ];
+      };
 
     # The V80 Aurora peer link between two hosts: a link soak, then circuit
     # Helios d9 decoding over the link from the partner, once with one record
