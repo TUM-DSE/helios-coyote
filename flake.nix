@@ -67,7 +67,7 @@
     # result checker and the board-test runner). Separate from `qshell`, so
     # the images keep their derivations when the test layer changes.
     qshell-tests = {
-      url = "github:TUM-DSE/QShell/9c8fdb22c0a7b7ac7ffc7c8d47b0ac263c00d288";
+      url = "github:TUM-DSE/QShell/f8de589bcaa0f36499ce4271819d036b024acd9c";
       inputs.flake-utils.follows = "flake-utils";
     };
     # Use the pinned package function with our explicit Coyote source, without
@@ -835,6 +835,7 @@
           peerHeliosD9 = heliosPeerV80.image;
           peerHeliosD9Source = heliosPeerV80.applicationSource;
           peerPartner = peerQshell.packages.${system}.qshell-v80-peer-partner;
+          sourceRevision = inputs.self.rev or "0000000";
         };
 
         heliosQshellIntegratedBuildPhase = builtins.unsafeDiscardStringContext heliosQshellD3U280Integrated.buildPhase;
@@ -2125,7 +2126,8 @@
         lib = { inherit mkMultislotV80; };
         # nix build .#examples.<name>; nix run .#hardwareTests.<name> -- --board v80
         legacyPackages = {
-          inherit (heliosHardwareTests) examples hardwareTests;
+          # qshelld catalogs: nix build .#catalogs.v80-multislot
+          inherit (heliosHardwareTests) examples hardwareTests catalogs;
           # Expected results of the hardware tests, from RTL simulation.
           hardwareTestExpectedResults = heliosHardwareTests.simulations;
         };

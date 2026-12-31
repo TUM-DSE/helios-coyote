@@ -17,6 +17,8 @@
   peerHeliosD9Source,
   peerPartner,
   drivers ? { },
+  # Revision recorded in the catalog's decoder contracts.
+  sourceRevision ? "0000000",
 }:
 let
   helios = {
@@ -218,6 +220,72 @@ let
     ) { } placementSets
   );
 
+  # The decoders of the three-slot shell for qshelld: each with the per-slot
+  # images of the placement sets that hold it.
+  partialsOf =
+    app:
+    map (p: { inherit (p) region package; }) (
+      lib.filter (p: p.application == app) multislotPartials
+    );
+  heliosContract =
+    distance: syndromeBytes: correctionBytes:
+    qshellTests.decoderContract {
+      serviceName = "helios-d${toString distance}-circuit";
+      family = "helios";
+      codeFamily = "surface_code";
+      problemSizes = [ distance ];
+      decoderClass = "helios";
+      syndromeSchema = helios.syndromeSchema;
+      syndromeSchemaName = "helios-circuit-syndrome";
+      inherit syndromeBytes correctionBytes sourceRevision;
+      correctionSchema = helios.correctionSchema;
+      correctionSchemaName = "helios-circuit-correction";
+      # Routes that may share one loaded Helios.
+      maxStreams = 2;
+      # Above the d9 service maximum measured on the three-slot shell (840 ns).
+      latencyBoundNs = 2000;
+      serviceRate = 1000000;
+    };
+  catalogs.v80-multislot = qshellTests.mkDecoderCatalog {
+    name = "qshell-v80-multislot";
+    inherit (multislot) shell;
+    regions = 3;
+    decoders = [
+      {
+        name = "helios-d3-circuit";
+        contract = heliosContract 3 5 9;
+        images = partialsOf "d3";
+      }
+      {
+        name = "helios-d9-circuit";
+        contract = heliosContract 9 47 228;
+        images = partialsOf "d9";
+      }
+      {
+        name = "loopback";
+        contract = qshellTests.decoderContract {
+          serviceName = "qshell-loopback";
+          family = "loopback";
+          codeFamily = "opaque_loopback";
+          problemSizes = [ 1 ];
+          decoderClass = "loopback";
+          syndromeSchema = loopbackSchema;
+          syndromeSchemaName = "opaque-loopback";
+          correctionSchema = loopbackSchema;
+          correctionSchemaName = "opaque-loopback";
+          # Corrections echo the 64-byte requests of the test corpus.
+          syndromeBytes = 64;
+          correctionBytes = 64;
+          maxStreams = 1;
+          latencyBoundNs = 1000;
+          serviceRate = 1000000;
+          inherit sourceRevision;
+        };
+        images = partialsOf "loopback";
+      }
+    ];
+  };
+
   hardwareTests = {
     # Every decoder in every slot it fits, a live slot swap with traffic on
     # the other slots, and d9 latency against the single-slot baseline.
@@ -321,6 +389,87 @@ let
       ];
     };
 
+    # qshelld on the three-slot shell: clients request decoders, share one,
+    # are refused when the board is full, crash, and survive a restart of the
+    # service; every decode through a handle is byte-exact.
+    v80-decoder-service = qshellTests.mkHardwareTest {
+      name = "v80-decoder-service";
+      board = "v80";
+      inherit drivers;
+      images.multislot = {
+        example = examples.v80-multislot;
+        image = "shell";
+        regions = 3;
+      };
+      applications = {
+        d3 = application d3Sim (helios // { responseBound = 57; });
+        d9 = application d9Sim (helios // { responseBound = 276; });
+        loopback = application loopbackSim {
+          syndromeSchema = loopbackSchema;
+          correctionSchema = loopbackSchema;
+          responseBound = 112;
+        };
+      };
+      partials = [ ];
+      steps = [
+        {
+          name = "decoder-service";
+          image = "multislot";
+          service = {
+            catalog = catalogs.v80-multislot;
+            actions =
+              let
+                d9 = {
+                  family = "surface_code";
+                  distance = 9;
+                  decode = "d9";
+                };
+                d3 = {
+                  family = "surface_code";
+                  distance = 3;
+                  decode = "d3";
+                };
+              in
+              [
+                { start = "fresh"; }
+                (d9 // { request = "a"; expect.reconfigured = true; })
+                (d3 // { request = "b"; expect.reconfigured = true; })
+                # Helios allows two routes per loaded decoder.
+                (d9 // { request = "c"; expect.sharesWith = "a"; })
+                {
+                  request = "d";
+                  family = "opaque_loopback";
+                  distance = 1;
+                  decode = "loopback";
+                  expect.reconfigured = true;
+                }
+                # Every slot is busy and the route table is full.
+                {
+                  request = "e";
+                  family = "surface_code";
+                  distance = 3;
+                  expect.refused = true;
+                }
+                { crash = "b"; }
+                # The crashed client's slot is free again and keeps its d3.
+                (d3 // { request = "f"; expect = { reconfigured = false; sameSlotAs = "b"; }; })
+                { release = "c"; }
+                { stop = "kill"; }
+                # The state file and the board agree: every slot keeps its decoder.
+                { start = "restart"; }
+                (d9 // { request = "g"; expect = { reconfigured = false; sameSlotAs = "a"; }; })
+                (d9 // { request = "h"; expect.sharesWith = "g"; })
+                # A third d9 route takes the slot of the idle loopback.
+                (d9 // { request = "i"; expect.reconfigured = true; })
+                { stop = "term"; }
+                # A state file recorded for another shell is refused.
+                { start = "foreign-state"; }
+              ];
+          };
+        }
+      ];
+    };
+
     # The V80 Aurora peer link between two hosts: a link soak, then circuit
     # Helios d9 decoding over the link from the partner, once with one record
     # in flight (round trip) and once loaded (four contexts, window two).
@@ -382,7 +531,7 @@ let
   };
 in
 {
-  inherit examples hardwareTests;
+  inherit examples hardwareTests catalogs;
   simulations = {
     inherit
       d3Sim
