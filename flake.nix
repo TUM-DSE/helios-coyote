@@ -48,6 +48,15 @@
     qshell = {
       url = "github:TUM-DSE/QShell/92063f5e8a526aec0f74f8239a5ffafe124ab527";
       inputs.flake-utils.follows = "flake-utils";
+      # Same revision as QShell's own pin, fetched over https so CI can
+      # evaluate (QShell pins it as git+ssh).
+      inputs.r5-mover-static = {
+        url = "github:TUM-DSE/QShell/081b68a1bd87981b0506a9fa12bd6a8996fb4179";
+        inputs.coyote.follows = "qshell/coyote";
+        inputs.coyote-nix.follows = "qshell/coyote-nix";
+        inputs.nixpkgs.follows = "qshell/nixpkgs";
+        inputs.doctor-cluster-xilinx.follows = "qshell/doctor-cluster-xilinx";
+      };
     };
     qshell-coyote.follows = "qshell/coyote";
     qshell-coyote-nix.follows = "qshell/coyote-nix";
