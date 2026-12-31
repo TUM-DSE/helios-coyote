@@ -67,7 +67,7 @@
     # result checker and the board-test runner). Separate from `qshell`, so
     # the images keep their derivations when the test layer changes.
     qshell-tests = {
-      url = "github:TUM-DSE/QShell/9c8fdb22c0a7b7ac7ffc7c8d47b0ac263c00d288";
+      url = "github:TUM-DSE/QShell/42527c70b11508fcfd8aa6ceb90ea0c7e1e746ad";
       inputs.flake-utils.follows = "flake-utils";
     };
     # Use the pinned package function with our explicit Coyote source, without
@@ -423,6 +423,7 @@
             shellPackage ? qshellLib.shellPackages.v80,
             strict ? false,
             pnameSuffix ? "",
+            extraCmakeFlags ? [ ],
           }:
           qshellLib.mkQshellAppPackage {
             pname = "helios-d${toString d}-${noiseModel}-qshell-v80${pnameSuffix}-app";
@@ -430,7 +431,7 @@
             version = "0.1.0";
             hwSource = mkHeliosQshellHwSource d noiseModel;
             board = "v80";
-            cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ];
+            cmakeFlags = [ "-DHELIOS_QSHELL_APP:BOOL=ON" ] ++ extraCmakeFlags;
             provenance = {
               application = "helios";
               codeDistance = d;
@@ -457,6 +458,16 @@
         heliosQshellD3V80App = mkHeliosQshellV80App 3 "phenom";
         heliosQshellD3CircuitV80App = mkHeliosQshellV80App 3 "circuit";
         heliosQshellD9CircuitV80App = mkHeliosQshellV80App 9 "circuit";
+        # The same application with its host streams forwarded instead of
+        # credited in its wrapper (the wrapper belongs to the application
+        # partition, so the single-slot shell is unchanged). QShell owns the
+        # host flow control, as on the multi-slot shell.
+        heliosQshellD9CircuitV80ForwardApp = mkHeliosQshellV80AppForShell {
+          d = 9;
+          noiseModel = "circuit";
+          pnameSuffix = "-forward";
+          extraCmakeFlags = [ "-DEN_USER_HOST_FORWARD:BOOL=ON" ];
+        };
         heliosQshellD13CircuitV80App = mkHeliosQshellV80App 13 "circuit";
 
         # Each application is synthesized in its own Coyote user project, so
@@ -831,6 +842,7 @@
           multislot = mkMultislotV80 { };
           singleSlotShell = qshellLib.shellPackages.v80;
           singleSlotD9 = heliosQshellD9CircuitV80App;
+          singleSlotD9Forward = heliosQshellD9CircuitV80ForwardApp;
           singleSlotD9Source = mkHeliosQshellHwSource 9 "circuit";
           peerHeliosD9 = heliosPeerV80.image;
           peerHeliosD9Source = heliosPeerV80.applicationSource;

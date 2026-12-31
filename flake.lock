@@ -4253,17 +4253,17 @@
         "xdb": "xdb_5"
       },
       "locked": {
-        "lastModified": 1798700880,
-        "narHash": "sha256-UwZuQwcoNYY9L8C70zZfvZSMiodvRpmIWH2Ry3qpNnI=",
+        "lastModified": 1798709154,
+        "narHash": "sha256-foYxwLrAdIE162ekaggA4MR2GNDQAJ+s6WK6NkdiPOI=",
         "owner": "TUM-DSE",
         "repo": "QShell",
-        "rev": "9c8fdb22c0a7b7ac7ffc7c8d47b0ac263c00d288",
+        "rev": "42527c70b11508fcfd8aa6ceb90ea0c7e1e746ad",
         "type": "github"
       },
       "original": {
         "owner": "TUM-DSE",
         "repo": "QShell",
-        "rev": "9c8fdb22c0a7b7ac7ffc7c8d47b0ac263c00d288",
+        "rev": "42527c70b11508fcfd8aa6ceb90ea0c7e1e746ad",
         "type": "github"
       }
     },
