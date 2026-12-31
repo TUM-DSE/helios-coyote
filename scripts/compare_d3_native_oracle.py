@@ -15,8 +15,12 @@ def load(path: Path) -> list[tuple[int, bytes]]:
     for number, line in enumerate(path.read_text().splitlines(), 1):
         fields = line.split()
         if len(fields) != ROW_BYTES + 9:
-            raise SystemExit(f"{path}:{number}: expected identity, handshakes, framing, and {ROW_BYTES} bytes")
-        syndrome, request_tid, response_tid, request_cycle, response_cycle = map(int, fields[:5])
+            raise SystemExit(
+                f"{path}:{number}: expected identity, handshakes, framing, and {ROW_BYTES} bytes"
+            )
+        syndrome, request_tid, response_tid, request_cycle, response_cycle = map(
+            int, fields[:5]
+        )
         request_keep, request_last = int(fields[5], 16), int(fields[6])
         response_keep, response_last = int(fields[7], 16), int(fields[8])
         if request_tid != (syndrome & 0x3F) or response_tid != request_tid:
@@ -49,15 +53,19 @@ def main() -> None:
         if n[:REQUEST_FRAME_BYTES] != s[:REQUEST_FRAME_BYTES]:
             raise SystemExit(f"paired QSH2 requests differ at syndrome {idx}")
         native_payload = n[48:53]
-        expected = bytes((
-            0x01,
-            0x02,
-            idx & 0x0F,
-            (idx >> 4) & 0x0F,
-            (idx >> 8) & 0x0F,
-        ))
+        expected = bytes(
+            (
+                0x01,
+                0x02,
+                idx & 0x0F,
+                (idx >> 4) & 0x0F,
+                (idx >> 8) & 0x0F,
+            )
+        )
         if native_payload != expected:
-            raise SystemExit(f"request payload is not the expected syndrome at index {idx}")
+            raise SystemExit(
+                f"request payload is not the expected syndrome at index {idx}"
+            )
         rounds = tuple(value & 0x0F for value in native_payload[2:])
         if any(value & 0xF0 for value in native_payload[2:]):
             raise SystemExit(f"nonzero padding bits in syndrome rounds at index {idx}")
@@ -65,7 +73,9 @@ def main() -> None:
         if decoded_index != idx:
             raise SystemExit(f"round tuple does not map bijectively to syndrome {idx}")
         if rounds in syndrome_round_tuples:
-            raise SystemExit(f"duplicate 3-round syndrome tuple at index {idx}: {rounds}")
+            raise SystemExit(
+                f"duplicate 3-round syndrome tuple at index {idx}: {rounds}"
+            )
         syndrome_round_tuples.add(rounds)
         nr = n[REQUEST_FRAME_BYTES:]
         sr = s[REQUEST_FRAME_BYTES:]
@@ -85,14 +95,18 @@ def main() -> None:
             f"iteration mismatches={iteration_mismatches[:8]}"
         )
     if len(syndrome_round_tuples) != COUNT:
-        raise SystemExit(f"expected {COUNT} unique 3-round 4-bit tuples, got {len(syndrome_round_tuples)}")
+        raise SystemExit(
+            f"expected {COUNT} unique 3-round 4-bit tuples, got {len(syndrome_round_tuples)}"
+        )
     if syndrome_round_tuples != {
         (index & 0x0F, (index >> 4) & 0x0F, (index >> 8) & 0x0F)
         for index in range(COUNT)
     }:
         raise SystemExit("syndrome tuple set is not a bijection over 0..4095")
     if nonzero_corrections == 0 or len(native_corrections) < 2:
-        raise SystemExit("vacuous correction set: expected nonzero and distinct outputs")
+        raise SystemExit(
+            "vacuous correction set: expected nonzero and distinct outputs"
+        )
     report = [
         "d3 QSH2 application RTL comparison",
         f"inputs={COUNT} unique_3x4bit_round_tuples={len(syndrome_round_tuples)} request_bytes=5 native_response_bytes=9 serial_response_bytes=9",
@@ -101,10 +115,13 @@ def main() -> None:
         f"cycle_counter_byte_mismatches={len(cycle_mismatches)}",
     ]
     if cycle_mismatches:
-        report.append("cycle_counter_first_differences=" + ",".join(
-            f"{idx}:native={native_hex}:serial={serial_hex}"
-            for idx, native_hex, serial_hex in cycle_mismatches[:16]
-        ))
+        report.append(
+            "cycle_counter_first_differences="
+            + ",".join(
+                f"{idx}:native={native_hex}:serial={serial_hex}"
+                for idx, native_hex, serial_hex in cycle_mismatches[:16]
+            )
+        )
         report.append(
             "cycle counters are reported as distinct RTL observables; this fixture "
             "does not claim full-response equivalence when they differ"

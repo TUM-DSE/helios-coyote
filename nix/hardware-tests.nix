@@ -110,7 +110,9 @@ let
   # Sources of each application as built into the multi-slot partials.
   regionHdl =
     set: region: part:
-    "${multislot.placementSources.${set}}/src/app/region_${toString region}/source_${toString part}/hdl";
+    "${
+      multislot.placementSources.${set}
+    }/src/app/region_${toString region}/source_${toString part}/hdl";
   application =
     sim: stream:
     stream
@@ -167,9 +169,21 @@ let
     "slots-d3-d9-lb"
   ];
   placementApps = {
-    slots-lb-d3-d9 = [ "loopback" "d3" "d9" ];
-    slots-d3-lb-d3 = [ "d3" "loopback" "d3" ];
-    slots-d3-d9-lb = [ "d3" "d9" "loopback" ];
+    slots-lb-d3-d9 = [
+      "loopback"
+      "d3"
+      "d9"
+    ];
+    slots-d3-lb-d3 = [
+      "d3"
+      "loopback"
+      "d3"
+    ];
+    slots-d3-d9-lb = [
+      "d3"
+      "d9"
+      "loopback"
+    ];
   };
 
   examples = {
@@ -183,7 +197,7 @@ let
     };
     v80-multislot = qshellTests.mkExample {
       name = "v80-multislot";
-      description = "Three-slot QShell V80 shell (d3, d9, loopback) and its per-slot application sets";
+      description = "Three-slot QShell V80 shell (d3, d9, loopback) and its per-slot applications";
       images = {
         shell = multislot.shell;
       }
@@ -224,9 +238,10 @@ let
   # images of the placement sets that hold it.
   partialsOf =
     app:
-    map (p: { inherit (p) region package; }) (
-      lib.filter (p: p.application == app) multislotPartials
-    );
+    let
+      holding = lib.filter (p: p.application == app) multislotPartials;
+    in
+    map (p: { inherit (p) region package; }) holding;
   heliosContract =
     distance: syndromeBytes: correctionBytes:
     qshellTests.decoderContract {
@@ -332,32 +347,60 @@ let
         {
           name = "place-d3-lb-lb";
           image = "multislot";
-          place = [ "d3" "loopback" "loopback" ];
+          place = [
+            "d3"
+            "loopback"
+            "loopback"
+          ];
         }
         {
           name = "place-d3-d3-lb";
-          place = [ "d3" "d3" "loopback" ];
+          place = [
+            "d3"
+            "d3"
+            "loopback"
+          ];
         }
         {
           name = "place-d3-d3-d3";
-          place = [ "d3" "d3" "d3" ];
+          place = [
+            "d3"
+            "d3"
+            "d3"
+          ];
         }
         {
           name = "place-lb-d3-d3";
-          place = [ "loopback" "d3" "d3" ];
+          place = [
+            "loopback"
+            "d3"
+            "d3"
+          ];
         }
         {
           name = "place-lb-d9-d3";
-          place = [ "loopback" "d9" "d3" ];
+          place = [
+            "loopback"
+            "d9"
+            "d3"
+          ];
         }
         {
           name = "place-lb-d9-d9";
-          place = [ "loopback" "d9" "d9" ];
+          place = [
+            "loopback"
+            "d9"
+            "d9"
+          ];
         }
         {
           name = "swap-slot-1-to-d9";
           swap = {
-            base = [ "d3" "loopback" "d9" ];
+            base = [
+              "d3"
+              "loopback"
+              "d9"
+            ];
             region = 1;
             application = "d9";
             repeat = 2048;
@@ -366,7 +409,11 @@ let
         {
           name = "d9-latency-multislot";
           latency = {
-            place = [ "d3" "d9" "d9" ];
+            place = [
+              "d3"
+              "d9"
+              "d9"
+            ];
             region = 1;
             payloads = requestsOf d9LatencySim;
             expected = "${d9LatencySim}/expected.hex";
@@ -432,10 +479,28 @@ let
               in
               [
                 { start = "fresh"; }
-                (d9 // { request = "a"; expect.reconfigured = true; })
-                (d3 // { request = "b"; expect.reconfigured = true; })
+                (
+                  d9
+                  // {
+                    request = "a";
+                    expect.reconfigured = true;
+                  }
+                )
+                (
+                  d3
+                  // {
+                    request = "b";
+                    expect.reconfigured = true;
+                  }
+                )
                 # Helios allows two routes per loaded decoder.
-                (d9 // { request = "c"; expect.sharesWith = "a"; })
+                (
+                  d9
+                  // {
+                    request = "c";
+                    expect.sharesWith = "a";
+                  }
+                )
                 {
                   request = "d";
                   family = "opaque_loopback";
@@ -452,15 +517,45 @@ let
                 }
                 { crash = "b"; }
                 # The crashed client's slot is free again and keeps its d3.
-                (d3 // { request = "f"; expect = { reconfigured = false; sameSlotAs = "b"; }; })
+                (
+                  d3
+                  // {
+                    request = "f";
+                    expect = {
+                      reconfigured = false;
+                      sameSlotAs = "b";
+                    };
+                  }
+                )
                 { release = "c"; }
                 { stop = "kill"; }
                 # The state file and the board agree: every slot keeps its decoder.
                 { start = "restart"; }
-                (d9 // { request = "g"; expect = { reconfigured = false; sameSlotAs = "a"; }; })
-                (d9 // { request = "h"; expect.sharesWith = "g"; })
+                (
+                  d9
+                  // {
+                    request = "g";
+                    expect = {
+                      reconfigured = false;
+                      sameSlotAs = "a";
+                    };
+                  }
+                )
+                (
+                  d9
+                  // {
+                    request = "h";
+                    expect.sharesWith = "g";
+                  }
+                )
                 # A third d9 route takes the slot of the idle loopback.
-                (d9 // { request = "i"; expect.reconfigured = true; })
+                (
+                  d9
+                  // {
+                    request = "i";
+                    expect.reconfigured = true;
+                  }
+                )
                 { stop = "term"; }
                 # A state file recorded for another shell is refused.
                 { start = "foreign-state"; }

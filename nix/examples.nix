@@ -1,0 +1,60 @@
+q:
+let
+  inherit (q)
+    coyoteRoot
+    heliosQshellD9CircuitV80App
+    heliosQshellDecoderRegionConfiguration
+    heliosQshellRegionConfiguration
+    inputs
+    lib
+    mkHeliosQshellHwSource
+    mkHeliosQshellHwSourceFor
+    pkgs
+    qshell
+    qshellLib
+    system
+    ;
+  # Circuit Helios d9 behind the QShell peer dispatcher (nix/peer-v80.nix).
+  peerQshell = inputs.peer-qshell;
+
+  heliosPeerV80 = import ./peer-v80.nix {
+    inherit pkgs lib mkHeliosQshellHwSourceFor;
+    qshell = peerQshell;
+    coyoteRoot = peerQshell.inputs.coyote;
+  };
+
+  # The three-slot shell and its application sets use the region
+  # sources of this flake's QShell, so the service RTL, ABI and recorded
+  # QShell revision agree.
+  mkMultislotV80 =
+    args:
+    import ./multislot-v80.nix (
+      {
+        inherit system qshell;
+        mixedSource = heliosQshellRegionConfiguration.heliosQshellRegionHwSource;
+        decoderSource = heliosQshellDecoderRegionConfiguration.heliosQshellRegionHwSource;
+      }
+      // args
+    );
+
+  heliosHardwareTests = import ./hardware-tests.nix {
+    inherit pkgs lib;
+    qshellTests = inputs.qshell-tests.lib.${system};
+    multislot = mkMultislotV80 { };
+    singleSlotShell = qshellLib.shellPackages.v80;
+    singleSlotD9 = heliosQshellD9CircuitV80App;
+    singleSlotD9Source = mkHeliosQshellHwSource 9 "circuit";
+    peerHeliosD9 = heliosPeerV80.image;
+    peerHeliosD9Source = heliosPeerV80.applicationSource;
+    peerPartner = peerQshell.packages.${system}.qshell-v80-peer-partner;
+    sourceRevision = inputs.self.rev or "0000000";
+  };
+in
+{
+  inherit
+    peerQshell
+    heliosPeerV80
+    mkMultislotV80
+    heliosHardwareTests
+    ;
+}
