@@ -11,12 +11,42 @@
       inputs.flake-utils.follows = "flake-utils";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Host software, drivers and deployment tools use the same Coyote and
-    # coyote-nix as the QShell shell the applications are built against.
+    # Host software and drivers use the same Coyote as the QShell shell the
+    # applications are built against.
     deployment-coyote.follows = "qshell/coyote";
-    deployment-coyote-nix.follows = "qshell/coyote-nix";
+    # helios-host only: Coyote whose host library selects the device namespace
+    # from the existing nodes, so it opens the legacy (coyote_fpga_*) or the
+    # isolated (coyote_<family>_fpga_*) driver's nodes without
+    # COYOTE_DEVICE_PREFIX. The ioctl/mmap ABI is unchanged. Let it follow
+    # deployment-coyote once that includes the change.
+    host-coyote = {
+      url = "github:TUM-DSE/coyote/bb2f2cd305df3a519b5cb77ddffcdc3a02cf609b";
+      flake = false;
+    };
+    # Drivers, the dev shell and the hardware tools (deploy-hw, claim, ...):
+    # coyote-nix develop with the board tools and fpgahog 0.5.0 (state v5, as
+    # the hosts run), on the QShell shell's Coyote, nixpkgs and site. Let it
+    # follow qshell/coyote-nix again once the QShell pin carries them.
+    deployment-coyote-nix = {
+      url = "github:TUM-DSE/coyote-nix/d86ee5ef2adbb91310448b278f14890d402fa825";
+      inputs.coyote.follows = "deployment-coyote";
+      inputs.coyoteDriver.follows = "deployment-coyote";
+      inputs.site.follows = "doctor-cluster-xilinx";
+      inputs.nixpkgs.follows = "qshell/nixpkgs";
+      inputs.flake-utils.follows = "flake-utils";
+    };
+    # Board facts for the hardware tools' --board lookup only (PCIe address,
+    # root port, rescan method, UARTs, other FPGAs). Images keep
+    # doctor-cluster-xilinx; fold this into it once that input carries the
+    # same facts.
+    board-facts = {
+      url = "github:TUM-DSE/doctor-cluster-xilinx/develop";
+      inputs.doctor-cluster-config.follows = "doctor-cluster-xilinx/doctor-cluster-config";
+      inputs.flake-utils.follows = "flake-utils";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     qshell = {
-      url = "github:TUM-DSE/QShell/ae14a5c5cfcb877f4b68ede546c7806a1a07c76c";
+      url = "github:TUM-DSE/QShell/92063f5e8a526aec0f74f8239a5ffafe124ab527";
       inputs.flake-utils.follows = "flake-utils";
     };
     qshell-coyote.follows = "qshell/coyote";
@@ -66,6 +96,7 @@
         isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
         coyoteRoot = coyote;
         deploymentCoyoteRoot = inputs.deployment-coyote;
+        hostCoyoteRoot = inputs.host-coyote;
         deploymentCoyoteNix = inputs.deployment-coyote-nix;
         qshellCoyoteRoot = inputs.qshell-coyote;
         qshellCoyoteNix = inputs.qshell-coyote-nix;
@@ -87,6 +118,7 @@
         };
         deploymentTools = deploymentCoyoteNix.lib.mkTools {
           inherit pkgs xilinxShareRoot;
+          boardFacts = inputs.board-facts.lib.hosts;
           coyoteRoot = deploymentCoyoteRoot;
           platforms = linuxSystems;
         };
@@ -240,7 +272,7 @@
           ];
           buildInputs = with pkgs; [ boost ];
 
-          COYOTE_ROOT = deploymentCoyoteRoot;
+          COYOTE_ROOT = hostCoyoteRoot;
           QSHELL_ROOT = qshell;
           cmakeFlags = [
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.10"
@@ -1903,6 +1935,9 @@
             inherit driverKernels;
             coyoteRoot = deploymentCoyoteRoot;
             inherit (doctor) targetPlatforms;
+            # The isolated per-platform drivers (coyote_driver_versal,
+            # coyote_driver_ultrascale_plus); "legacy" builds coyote_driver.
+            driverVariant = combo: combo.targetPlatform;
           }
         );
 
