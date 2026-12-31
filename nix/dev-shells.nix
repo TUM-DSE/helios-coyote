@@ -3,10 +3,8 @@
 q:
 let
   inherit (q)
+    coyoteNix
     coyoteRoot
-    deploymentCoyoteNix
-    deploymentCoyoteRoot
-    deploymentTools
     doctor
     pkgs
     tools
@@ -33,10 +31,13 @@ let
 
   mkXilinxDevShell =
     board:
-    deploymentCoyoteNix.lib.mkCoyoteDevShell {
-      inherit pkgs board;
-      tools = deploymentTools;
-      coyoteRoot = deploymentCoyoteRoot;
+    coyoteNix.lib.mkCoyoteDevShell {
+      inherit
+        pkgs
+        board
+        tools
+        coyoteRoot
+        ;
       withXilinx = true;
       packages = [ (mkXdbWrapper board.simXilinxVersion) ];
       sim = {
@@ -51,19 +52,17 @@ let
     };
 in
 {
-  default = deploymentCoyoteNix.lib.mkCoyoteDevShell {
-    inherit pkgs;
-    tools = deploymentTools;
-    coyoteRoot = deploymentCoyoteRoot;
+  default = coyoteNix.lib.mkCoyoteDevShell {
+    inherit pkgs tools coyoteRoot;
     packages = [
-      deploymentTools.checkXilinxEnv
-      deploymentTools.program-cli
-      deploymentTools.deploy-hw
-      deploymentTools.unload-driver
-      deploymentTools.hot-reset
-      deploymentTools.insert-driver
-      deploymentTools.set-hugepages
-      deploymentTools.gen-verible-filelist
+      tools.checkXilinxEnv
+      tools.program-cli
+      tools.deploy-hw
+      tools.unload-driver
+      tools.hot-reset
+      tools.insert-driver
+      tools.set-hugepages
+      tools.gen-verible-filelist
       xdbPackage
     ];
     shellHook = heliosCompileCommandsHook;
