@@ -20,8 +20,12 @@
   # sets always forward when their shell does.
   shellHostForward ? true,
   applicationHostForward ? true,
-  # Vivado directives of the shell's implementation stages (empty: defaults).
-  shellDirectives ? { },
+  # Vivado directives of the shell's implementation stages. With the default
+  # placer, the identified shell missed the CPM DMA shim timing rule at
+  # 333 MHz; Explore placement meets it.
+  shellDirectives ? {
+    place = "Explore";
+  },
   # Application per slot (0, 1, 2).
   placementApps ? {
     slots-lb-d3-d9 = [
