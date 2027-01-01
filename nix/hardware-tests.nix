@@ -415,6 +415,9 @@ let
               "d9"
             ];
             region = 1;
+            # Bounded on both sides: the single-slot baseline below runs the
+            # same mode.
+            mode = "bounded";
             payloads = requestsOf d9LatencySim;
             expected = "${d9LatencySim}/expected.hex";
             records = 50000;
@@ -428,6 +431,7 @@ let
             place = [ "d9" ];
             region = 0;
             setup = "replay";
+            mode = "bounded";
             payloads = requestsOf d9SingleSlotLatencySim;
             expected = "${d9SingleSlotLatencySim}/expected.hex";
             records = 50000;

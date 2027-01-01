@@ -14,9 +14,6 @@ let
   lib = pkgs.lib;
   isX86_64 = pkgs.stdenv.hostPlatform.isx86_64;
   coyoteRoot = coyote;
-  deploymentCoyoteRoot = inputs.deployment-coyote;
-  hostCoyoteRoot = inputs.host-coyote;
-  deploymentCoyoteNix = inputs.deployment-coyote-nix;
   qshellLib = qshell.lib.${system};
   doctor = doctorClusterXilinx.lib.mkXilinxContext { inherit pkgs system; };
   driverPkgs =
@@ -36,9 +33,6 @@ in
     lib
     isX86_64
     coyoteRoot
-    deploymentCoyoteRoot
-    hostCoyoteRoot
-    deploymentCoyoteNix
     qshellLib
     doctor
     driverPkgs
@@ -46,16 +40,10 @@ in
     driverKernels
     ;
   inherit (inputs) xdb pycoyote;
-  qshellRevision = qshell.rev or qshell.narHash;
 
   tools = coyoteNix.lib.mkTools {
     inherit pkgs coyoteRoot xilinxShareRoot;
-    platforms = linuxSystems;
-  };
-  deploymentTools = deploymentCoyoteNix.lib.mkTools {
-    inherit pkgs xilinxShareRoot;
-    boardFacts = inputs.board-facts.lib.hosts;
-    coyoteRoot = deploymentCoyoteRoot;
+    boardFacts = doctorClusterXilinx.lib.hosts;
     platforms = linuxSystems;
   };
   mkApp = coyoteNix.lib.mkApp;
@@ -67,10 +55,10 @@ in
   };
 
   coyoteDriverPackages = lib.optionalAttrs isX86_64 (
-    deploymentCoyoteNix.lib.mkCoyoteDriverPackages {
+    coyoteNix.lib.mkCoyoteDriverPackages {
       pkgs = driverPkgs;
       inherit driverKernels;
-      coyoteRoot = deploymentCoyoteRoot;
+      inherit coyoteRoot;
       inherit (doctor) targetPlatforms;
       # The isolated per-platform drivers (coyote_driver_versal,
       # coyote_driver_ultrascale_plus); "legacy" builds coyote_driver.
