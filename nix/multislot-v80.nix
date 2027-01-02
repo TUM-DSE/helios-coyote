@@ -21,10 +21,12 @@
   shellHostForward ? true,
   applicationHostForward ? true,
   # Vivado directives of the shell's implementation stages. With the default
-  # placer, the identified shell missed the CPM DMA shim timing rule at
-  # 333 MHz; Explore placement meets it.
+  # placer, or with Explore placement alone, the shell misses the CPM DMA shim
+  # timing rule at 333 MHz; Explore placement followed by an aggressive
+  # post-route physical optimization meets it.
   shellDirectives ? {
     place = "Explore";
+    postRoutePhysOpt = "AggressiveExplore";
   },
   # Application per slot (0, 1, 2).
   placementApps ? {
